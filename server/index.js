@@ -4,9 +4,12 @@ import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import http from 'http';
+import { Server as SocketIOServer } from 'socket.io';
 import { createCompanyRouter } from './companyRoutes.js';
 import { createSuperAdminRouter } from './superAdminRoutes.js';
 import { createExamRouter } from './examRoutes.js';
+import { createMessagingRouter } from './messagingRoutes.js';
 import { initPostgresSchema, checkPostgresHealth } from './db/postgres.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -1015,7 +1018,43 @@ app.use(
   })
 );
 
+const httpServer = http.createServer(app);
+const io = new SocketIOServer(httpServer, { cors: { origin: '*', methods: ['GET', 'POST'] } });
+const onlineUsers = new Set();
+
+io.use((socket, next) => {
+  const token = socket.handshake.auth?.token;
+  const payload = verifyToken(token);
+  if (payload?.id) {
+    socket.userId = payload.id;
+  }
+  next();
+});
+
+io.on('connection', (socket) => {
+  if (socket.userId) {
+    onlineUsers.add(socket.userId);
+    io.emit('user_online', { userId: socket.userId });
+  }
+  socket.on('join_conversation', (convId) => {
+    if (convId) socket.join(convId);
+  });
+  socket.on('typing_start', ({ conversationId }) => {
+    if (conversationId) socket.to(conversationId).emit('typing_start', { conversationId, userId: socket.userId });
+  });
+  socket.on('typing_stop', ({ conversationId }) => {
+    if (conversationId) socket.to(conversationId).emit('typing_stop', { conversationId, userId: socket.userId });
+  });
+  socket.on('disconnect', () => {
+    if (socket.userId) {
+      onlineUsers.delete(socket.userId);
+      io.emit('user_offline', { userId: socket.userId });
+    }
+  });
+});
+
 app.use('/api/exams', createExamRouter({ readDb, writeDb, requireCandidateAuth }));
+app.use('/api/messages', createMessagingRouter({ readDb, writeDb, requireCandidateAuth, io, onlineUsers }));
 
 initPostgresSchema()
   .then((r) => {
@@ -1023,6 +1062,6 @@ initPostgresSchema()
   })
   .catch((err) => console.error('PostgreSQL init error:', err.message));
 
-app.listen(PORT, () => {
+httpServer.listen(PORT, () => {
   console.log(`JobNest Candidate API running on http://localhost:${PORT}`);
 });

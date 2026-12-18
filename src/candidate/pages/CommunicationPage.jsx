@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Bell, Plus } from 'lucide-react';
 import { useCandidateAuth } from '../context/CandidateAuthContext';
+import MessagingWorkspace from '../components/MessagingWorkspace';
 
 export default function CommunicationPage() {
-  const { candidate, apiFetch } = useCandidateAuth();
+  const { candidate, token, apiFetch } = useCandidateAuth();
   const [data, setData] = useState({ messages: [], notifications: [], jobAlerts: [] });
   const [keywords, setKeywords] = useState('');
 
@@ -33,6 +34,7 @@ export default function CommunicationPage() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+      <MessagingWorkspace apiFetch={apiFetch} candidateId={candidate?.id} token={token} />
       <div className="cp-card">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
           <h1 style={{ fontSize: 20, fontWeight: 700 }}>Notifications</h1>
