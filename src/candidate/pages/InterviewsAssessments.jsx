@@ -66,12 +66,54 @@ export default function InterviewsAssessments() {
                 <p style={{ fontSize: 13, opacity: 0.85 }}>By JobNest Campus • 1 Hour • 36 Problems</p>
               </div>
               <div className="cp-card" style={{ background: '#FAFAFA' }}>
-                <h3 style={{ fontSize: 15, fontWeight: 700, marginBottom: 10 }}>Assessment Instructions</h3>
-                <ul style={{ paddingLeft: 18, fontSize: 13, color: 'var(--cp-text-muted)', lineHeight: 1.8 }}>
-                  <li>Ensure you are using a supported browser (Chrome, Edge, Firefox, or Safari).</li>
-                  <li>Disable browser extensions and take the test in a quiet, private room.</li>
-                  <li>Do not switch tabs or refresh during the assessment.</li>
-                </ul>
+                <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 12, color: 'var(--cp-text)' }}>
+                  Assessment Instructions
+                </h3>
+                <p style={{ fontSize: 14, color: 'var(--cp-text)', marginBottom: 12 }}>
+                  To enjoy the best experience on our platform, please ensure that
+                </p>
+                <ol style={{ paddingLeft: 20, fontSize: 13.5, color: 'var(--cp-text)', lineHeight: 1.85, margin: 0, display: 'grid', gap: 10 }}>
+                  <li>
+                    The operating system on your computer is one of the 3 mentioned below:
+                    <ul style={{ listStyle: 'none', paddingLeft: 14, marginTop: 4, display: 'grid', gap: 4 }}>
+                      <li style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#16a34a', display: 'inline-block' }} />
+                        Windows 7 and above
+                      </li>
+                      <li style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#16a34a', display: 'inline-block' }} />
+                        Linux distributions or
+                      </li>
+                      <li style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#16a34a', display: 'inline-block' }} />
+                        Mac OS X 10.6 and above
+                      </li>
+                    </ul>
+                  </li>
+                  <li>
+                    You are opening the assessment in the latest versions of one of the browsers mentioned below:
+                    <ul style={{ listStyle: 'none', paddingLeft: 14, marginTop: 4, display: 'grid', gap: 4 }}>
+                      <li style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#16a34a', display: 'inline-block' }} />
+                        Chrome/Chromium
+                      </li>
+                      <li style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#16a34a', display: 'inline-block' }} />
+                        Mozilla Firefox
+                      </li>
+                      <li style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#16a34a', display: 'inline-block' }} />
+                        Microsoft Edge
+                      </li>
+                      <li style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#16a34a', display: 'inline-block' }} />
+                        Apple Safari
+                      </li>
+                    </ul>
+                  </li>
+                  <li>You have disabled all the browser extensions and enabled Add-ons</li>
+                  <li>You open the assessment in incognito mode</li>
+                </ol>
               </div>
               <div style={{ display: 'flex', gap: 10 }}>
                 <button type="button" className="cp-btn cp-btn-secondary" onClick={() => setFlowStep('list')}>Back</button>
