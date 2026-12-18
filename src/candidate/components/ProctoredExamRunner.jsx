@@ -14,11 +14,14 @@ export default function ProctoredExamRunner({ apiFetch, assessment, onExit }) {
   const [lastAlert, setLastAlert] = useState('');
   const [result, setResult] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+  const [initError, setInitError] = useState('');
+  const [retryKey, setRetryKey] = useState(0);
   const videoRef = useRef(null);
   const streamRef = useRef(null);
 
   // 1. Initialize backend exam session
   useEffect(() => {
+    setInitError('');
     apiFetch('/api/exams/sessions', {
       method: 'POST',
       body: JSON.stringify({
@@ -26,18 +29,24 @@ export default function ProctoredExamRunner({ apiFetch, assessment, onExit }) {
         title: assessment?.title || 'Software Developer Engineer',
         provider: assessment?.provider || 'JobNest Campus',
       }),
-    }).then((data) => {
-      if (data?.session) {
-        setSession(data.session);
-        setQuestions(data.questions || []);
-        setAnswers(data.session.answers || {});
-        setMarkedForReview(data.session.markedForReview || []);
-        setViolationCount(data.session.violationCount || 0);
-        const diff = Math.max(0, Math.floor((new Date(data.session.expiresAt).getTime() - Date.now()) / 1000));
-        setSecondsLeft(diff);
-      }
-    });
-  }, [apiFetch, assessment]);
+    })
+      .then((data) => {
+        if (data?.session) {
+          setSession(data.session);
+          setQuestions(data.questions || []);
+          setAnswers(data.session.answers || {});
+          setMarkedForReview(data.session.markedForReview || []);
+          setViolationCount(data.session.violationCount || 0);
+          const diff = Math.max(0, Math.floor((new Date(data.session.expiresAt).getTime() - Date.now()) / 1000));
+          setSecondsLeft(diff);
+        } else {
+          setInitError('Could not initialize examination session. Please retry.');
+        }
+      })
+      .catch((err) => {
+        setInitError(err?.message || 'Backend is waking up or unreachable. Please click Retry.');
+      });
+  }, [apiFetch, assessment, retryKey]);
 
   // 2. Initialize Camera & Microphone
   useEffect(() => {
@@ -175,6 +184,18 @@ export default function ProctoredExamRunner({ apiFetch, assessment, onExit }) {
         <button type="button" className="cp-btn cp-btn-primary" onClick={onExit}>
           Back to Assessments
         </button>
+      </div>
+    );
+  }
+
+  if (initError) {
+    return (
+      <div className="cp-card" style={{ padding: 24, textAlign: 'center' }}>
+        <p style={{ color: '#dc2626', fontSize: 14, marginBottom: 14 }}>{initError}</p>
+        <div style={{ display: 'flex', justifyContent: 'center', gap: 10 }}>
+          <button type="button" className="cp-btn cp-btn-secondary" onClick={onExit}>Back</button>
+          <button type="button" className="cp-btn cp-btn-primary" onClick={() => setRetryKey((k) => k + 1)}>Retry</button>
+        </div>
       </div>
     );
   }
