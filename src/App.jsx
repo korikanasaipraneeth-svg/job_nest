@@ -321,7 +321,7 @@ export default function App() {
             <button
               type="button"
               className="btn-register"
-              onClick={() => showToast('Registration flow coming soon')}
+              onClick={() => navigate('/candidate/login')}
             >
               Register <ArrowRight size={14} />
             </button>
@@ -406,7 +406,7 @@ export default function App() {
                 style={{ justifyContent: 'center' }}
                 onClick={() => {
                   setMobileMenuOpen(false);
-                  showToast('Registration flow coming soon');
+                  navigate('/candidate/login');
                 }}
               >
                 Register <ArrowRight size={14} />
@@ -640,7 +640,7 @@ export default function App() {
                 <button
                   type="button"
                   className="btn-path btn-path-purple"
-                  onClick={() => showToast('Exploring verified job openings...')}
+                  onClick={() => navigate('/candidate/login')}
                 >
                   Explore Jobs <ArrowRight size={15} />
                 </button>
@@ -660,7 +660,7 @@ export default function App() {
                 <button
                   type="button"
                   className="btn-path btn-path-teal"
-                  onClick={() => showToast('Opening job posting flow...')}
+                  onClick={() => navigate('/company/login')}
                 >
                   Post a Job <ArrowRight size={15} />
                 </button>
@@ -835,7 +835,7 @@ export default function App() {
               <button
                 type="button"
                 className="btn-path btn-path-purple"
-                onClick={() => showToast('Exploring verified job openings...')}
+                onClick={() => navigate('/candidate/login')}
               >
                 Explore Jobs <ArrowRight size={15} />
               </button>
