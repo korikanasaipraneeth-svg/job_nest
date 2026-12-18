@@ -358,13 +358,14 @@ export default function DashboardHome() {
         </div>
 
         <div style={{ position: 'relative', minWidth: 0 }}>
-          <div ref={quizStripRef} style={{ display: 'flex', gap: 14, overflowX: 'auto', paddingBottom: 6, scrollBehavior: 'smooth' }}>
+          <div ref={quizStripRef} style={{ display: 'flex', alignItems: 'stretch', gap: 14, overflowX: 'auto', paddingBottom: 6, scrollBehavior: 'smooth', scrollbarWidth: 'none' }}>
             {quizzes.map((q) => (
             <div
               key={q.id}
               style={{
-                minWidth: 230,
-                flex: '0 0 230px',
+                minWidth: 236,
+                flex: '0 0 236px',
+                minHeight: 196,
                 background: '#FFFFFF',
                 border: '1px solid var(--cp-border)',
                 borderRadius: 14,
@@ -373,6 +374,7 @@ export default function DashboardHome() {
                 flexDirection: 'column',
                 justifyContent: 'space-between',
                 gap: 12,
+                boxShadow: '0 2px 8px rgba(15, 23, 42, 0.04)',
               }}
             >
               <div>

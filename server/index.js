@@ -890,6 +890,37 @@ app.get('/api/candidate/quizzes', requireCandidateAuth, (_req, res) => {
   res.json({ quizzes: db.dailyQuizzes, questions: db.studentQuestions.slice(-10).reverse() });
 });
 
+app.get('/api/candidate/quizzes/history', requireCandidateAuth, (req, res) => {
+  const db = readDb();
+  db.quizHistory ||= [];
+  const history = db.quizHistory
+    .filter((item) => item.userId === req.user.id)
+    .sort((a, b) => new Date(b.completedAt) - new Date(a.completedAt));
+  const totalPoints = history.reduce((sum, item) => sum + (Number(item.coinsEarned) || 0), 0);
+  res.json({ history, totalPoints });
+});
+
+app.post('/api/candidate/quizzes/history', requireCandidateAuth, (req, res) => {
+  const { quizTitle, score, totalQuestions, coinsEarned } = req.body;
+  if (!quizTitle) {
+    return res.status(400).json({ error: 'quizTitle is required.' });
+  }
+  const db = readDb();
+  db.quizHistory ||= [];
+  const entry = {
+    id: `qh-${crypto.randomUUID()}`,
+    userId: req.user.id,
+    quizTitle,
+    score: Number(score) || 0,
+    totalQuestions: Number(totalQuestions) || 0,
+    coinsEarned: Number(coinsEarned) || 0,
+    completedAt: new Date().toISOString(),
+  };
+  db.quizHistory.push(entry);
+  writeDb(db);
+  res.status(201).json({ entry });
+});
+
 app.post('/api/candidate/questions', requireCandidateAuth, (req, res) => {
   const { question, topic } = req.body;
   if (!question || !question.trim()) return res.status(400).json({ error: 'Question is required.' });
