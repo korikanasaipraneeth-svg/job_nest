@@ -94,7 +94,7 @@ export function createExamRouter({ readDb, writeDb, requireCandidateAuth }) {
 
     const existing = db.examSessions.find(
       (s) =>
-        s.candidateId === req.candidate.id &&
+        s.candidateId === req.candidateId &&
         s.assessmentId === assessment.id &&
         s.status === 'IN_PROGRESS' &&
         new Date(s.expiresAt).getTime() > Date.now()
@@ -111,9 +111,9 @@ export function createExamRouter({ readDb, writeDb, requireCandidateAuth }) {
     const durationMs = (assessment.durationMinutes || 60) * 60 * 1000;
     const session = {
       id: `exam-${crypto.randomUUID()}`,
-      candidateId: req.candidate.id,
-      candidateName: req.candidate.fullName || req.candidate.email,
-      candidateEmail: req.candidate.email,
+      candidateId: req.candidateId,
+      candidateName: 'Candidate',
+      candidateEmail: '',
       assessmentId: assessment.id,
       title: title || assessment.title,
       provider: provider || assessment.provider,
@@ -140,7 +140,7 @@ export function createExamRouter({ readDb, writeDb, requireCandidateAuth }) {
     const { questionId, answer, markedForReview } = req.body;
     const db = ensureExamCollections(readDb());
     const session = db.examSessions.find(
-      (s) => s.id === req.params.id && s.candidateId === req.candidate.id
+      (s) => s.id === req.params.id && s.candidateId === req.candidateId
     );
     if (!session) return res.status(404).json({ error: 'Examination session not found.' });
     if (session.status !== 'IN_PROGRESS') {
@@ -174,7 +174,7 @@ export function createExamRouter({ readDb, writeDb, requireCandidateAuth }) {
     const { type, severity = 'warning', details = '' } = req.body;
     const db = ensureExamCollections(readDb());
     const session = db.examSessions.find(
-      (s) => s.id === req.params.id && s.candidateId === req.candidate.id
+      (s) => s.id === req.params.id && s.candidateId === req.candidateId
     );
     if (!session) return res.status(404).json({ error: 'Examination session not found.' });
 
@@ -198,7 +198,7 @@ export function createExamRouter({ readDb, writeDb, requireCandidateAuth }) {
   router.post('/sessions/:id/submit', requireCandidateAuth, (req, res) => {
     const db = ensureExamCollections(readDb());
     const session = db.examSessions.find(
-      (s) => s.id === req.params.id && s.candidateId === req.candidate.id
+      (s) => s.id === req.params.id && s.candidateId === req.candidateId
     );
     if (!session) return res.status(404).json({ error: 'Examination session not found.' });
 
