@@ -260,6 +260,23 @@ export default function ProctoredExamRunner({ apiFetch, assessment, onExit }) {
     );
   }
 
+  if (!cameraActive) {
+    return (
+      <div style={{ position: 'fixed', inset: 0, zIndex: 9999, background: '#F8FAFC', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
+        <div className="cp-card" style={{ padding: 32, textAlign: 'center', maxWidth: 500, border: '1px solid #FECACA' }}>
+          <Camera size={44} color="#dc2626" style={{ margin: '0 auto 12px' }} />
+          <h2 style={{ fontSize: 20, fontWeight: 800, color: '#991B1B', marginBottom: 8 }}>Camera Required</h2>
+          <p style={{ fontSize: 14, color: 'var(--cp-text-muted)', marginBottom: 20 }}>
+            Your camera must be active to start this proctored examination. Please allow camera access and try again.
+          </p>
+          <button type="button" className="cp-btn cp-btn-primary" onClick={onExit}>
+            Back to Assessments
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   if (!session || questions.length === 0) {
     return <div className="cp-card" style={{ padding: 24 }}>Initializing proctored examination session...</div>;
   }

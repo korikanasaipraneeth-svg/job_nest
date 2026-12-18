@@ -138,6 +138,7 @@ export default function SystemChecksPanel({ apiFetch, onVerified }) {
     runCameraCheck();
     runMicCheck();
     runNetworkCheck();
+    runLocationCheck();
     return () => {
       if (camStreamRef.current) camStreamRef.current.getTracks().forEach((t) => t.stop());
       if (micStreamRef.current) micStreamRef.current.getTracks().forEach((t) => t.stop());
@@ -245,7 +246,11 @@ export default function SystemChecksPanel({ apiFetch, onVerified }) {
           <div style={{ borderTop: '1px solid var(--cp-border)', paddingTop: 8, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
               <MapPin size={14} />
-              {locationInfo.status === 'passed' ? `${locationInfo.lat}, ${locationInfo.lng} (±${locationInfo.accuracy}m)` : 'Location (Optional)'}
+              {locationInfo.status === 'passed'
+                ? `${locationInfo.lat}, ${locationInfo.lng} (±${locationInfo.accuracy}m)`
+                : locationInfo.status === 'checking'
+                ? 'Detecting location...'
+                : locationInfo.error || 'Location unavailable'}
             </span>
             <button type="button" onClick={runLocationCheck} className="cp-btn cp-btn-secondary cp-btn-sm">
               Verify GPS
