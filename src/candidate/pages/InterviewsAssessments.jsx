@@ -60,13 +60,80 @@ export default function InterviewsAssessments() {
           )}
 
           {flowStep === 'instructions' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-              <div style={{ background: '#171B3A', color: '#FFFFFF', padding: 20, borderRadius: 14 }}>
-                <h2 style={{ fontSize: 20, fontWeight: 700 }}>Software Developer Engineer</h2>
-                <p style={{ fontSize: 13, opacity: 0.85 }}>By JobNest Campus • 1 Hour • 36 Problems</p>
+            <div style={{ display: 'grid', gap: 20 }}>
+              {/* Top Navy Banner + Overlapping Summary Card */}
+              <div style={{ position: 'relative', marginBottom: 32 }}>
+                <div style={{ background: '#0a1138', color: '#FFFFFF', padding: '28px 28px 56px', borderRadius: 12 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+                    <div
+                      style={{
+                        width: 56,
+                        height: 56,
+                        borderRadius: 10,
+                        background: 'linear-gradient(135deg, #2563eb, #4f46e5)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        fontWeight: 800,
+                        fontSize: 22,
+                        color: '#fff',
+                        flexShrink: 0,
+                      }}
+                    >
+                      {(selectedAssessment?.provider || 'JN').slice(0, 2).toUpperCase()}
+                    </div>
+                    <div>
+                      <h2 style={{ fontSize: 22, fontWeight: 700, margin: 0 }}>
+                        {selectedAssessment?.title || 'Software Developer Engineer'}
+                      </h2>
+                      <p style={{ fontSize: 13.5, color: '#cbd5e1', marginTop: 4 }}>
+                        By {selectedAssessment?.provider || 'JobNest Campus'}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Overlapping 3-Column Summary Card */}
+                <div
+                  style={{
+                    background: '#FFFFFF',
+                    border: '1px solid var(--cp-border)',
+                    borderRadius: 10,
+                    padding: '18px 24px',
+                    margin: '-36px 20px 0',
+                    boxShadow: '0 8px 24px rgba(15, 23, 42, 0.08)',
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
+                    gap: 16,
+                    alignItems: 'center',
+                  }}
+                >
+                  <div>
+                    <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--cp-text)' }}>
+                      {selectedAssessment?.duration || '1 hour'}
+                    </div>
+                    <div style={{ fontSize: 12, color: 'var(--cp-text-muted)' }}>to take this assessment</div>
+                  </div>
+                  <div>
+                    <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--cp-text)' }}>
+                      {selectedAssessment?.questions || 36}
+                    </div>
+                    <div style={{ fontSize: 12, color: 'var(--cp-text-muted)' }}>problems to be solved</div>
+                  </div>
+                  <div>
+                    <div style={{ fontSize: 12.5, color: 'var(--cp-text)', fontWeight: 600 }}>
+                      Starts {selectedAssessment?.startsAt || '18 Dec 2026, 11:38 am +05:30'}
+                    </div>
+                    <div style={{ fontSize: 12.5, color: 'var(--cp-text-muted)' }}>
+                      Ends {selectedAssessment?.endsAt || '18 Dec 2027, 11:38 am +05:30'}
+                    </div>
+                  </div>
+                </div>
               </div>
-              <div className="cp-card" style={{ background: '#FAFAFA' }}>
-                <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 12, color: 'var(--cp-text)' }}>
+
+              {/* Instructions Card */}
+              <div style={{ padding: 22, background: '#FFFFFF', borderRadius: 10, border: '1px solid var(--cp-border)' }}>
+                <h3 style={{ fontSize: 15, fontWeight: 700, marginBottom: 12, color: 'var(--cp-text-muted)', borderBottom: '1px solid var(--cp-border)', paddingBottom: 10 }}>
                   Assessment Instructions
                 </h3>
                 <p style={{ fontSize: 14, color: 'var(--cp-text)', marginBottom: 12 }}>
@@ -113,13 +180,41 @@ export default function InterviewsAssessments() {
                   </li>
                   <li>You have disabled all the browser extensions and enabled Add-ons</li>
                   <li>You open the assessment in incognito mode</li>
+                  <li>
+                    Please take the test in a quiet, private room. If background noise or other voices are detected, it may be treated as suspicious activity and could impact your test result.
+                  </li>
                 </ol>
               </div>
-              <div style={{ display: 'flex', gap: 10 }}>
-                <button type="button" className="cp-btn cp-btn-secondary" onClick={() => setFlowStep('list')}>Back</button>
-                <button type="button" className="cp-btn cp-btn-primary" onClick={() => setFlowStep('checks')}>
-                  Proceed to System Checks <ArrowRight size={15} />
-                </button>
+
+              {/* Candidate Confirmation Card */}
+              <div style={{ padding: 24, background: '#FFFFFF', borderRadius: 10, border: '1px solid var(--cp-border)', textAlign: 'center' }}>
+                <p style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--cp-text)', marginBottom: 4 }}>
+                  This assessment invitation was sent to your registered email address
+                </p>
+                <p style={{ fontSize: 13, color: 'var(--cp-text-muted)', marginBottom: 16 }}>
+                  Please confirm your details to proceed.
+                </p>
+                <div style={{ display: 'flex', justifyContent: 'center', gap: 10, flexWrap: 'wrap' }}>
+                  <button type="button" className="cp-btn cp-btn-secondary" onClick={() => setFlowStep('list')}>
+                    Back
+                  </button>
+                  <button type="button" className="cp-btn cp-btn-primary" onClick={() => setFlowStep('checks')}>
+                    CONFIRM AND PROCEED <ArrowRight size={15} />
+                  </button>
+                </div>
+              </div>
+
+              {/* Sample Assessment Card */}
+              <div style={{ padding: 20, background: '#FFFFFF', borderRadius: 10, border: '1px solid var(--cp-border)' }}>
+                <div style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--cp-text-muted)', borderBottom: '1px solid var(--cp-border)', paddingBottom: 8, marginBottom: 10 }}>
+                  Sample Assessment
+                </div>
+                <p style={{ fontSize: 13.5, color: 'var(--cp-text)', marginBottom: 6 }}>
+                  We recommend that you take the sample assessment before starting your actual assessment, to get familiar with our environment.
+                </p>
+                <p style={{ fontSize: 12.5, color: 'var(--cp-text-muted)', fontStyle: 'italic', margin: 0 }}>
+                  Note: You will be allowed to take this sample assessment only if you are a first time user.
+                </p>
               </div>
             </div>
           )}
