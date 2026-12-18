@@ -169,29 +169,64 @@ export function createExamRouter({ readDb, writeDb, requireCandidateAuth }) {
     });
   });
 
-  // 4. Record real-time proctoring event
+  // 4. Record real-time proctoring event & enforce auto-termination policy
   router.post('/sessions/:id/proctor-event', requireCandidateAuth, (req, res) => {
-    const { type, severity = 'warning', details = '' } = req.body;
+    const { type, severity = 'warning', details = '', durationSeconds = 0 } = req.body;
     const db = ensureExamCollections(readDb());
     const session = db.examSessions.find(
       (s) => s.id === req.params.id && s.candidateId === req.candidateId
     );
     if (!session) return res.status(404).json({ error: 'Examination session not found.' });
 
+    if (session.status === 'TERMINATED') {
+      return res.json({
+        terminated: true,
+        terminationReason: session.terminationReason,
+        violationCount: session.violationCount,
+      });
+    }
+
     const event = {
       id: `pe-${crypto.randomUUID()}`,
       type: type || 'PROCTOR_ALERT',
       severity,
       details,
+      durationSeconds: Number(durationSeconds) || 0,
       timestamp: new Date().toISOString(),
     };
 
     session.proctoringEvents ||= [];
     session.proctoringEvents.push(event);
     session.violationCount = session.proctoringEvents.length;
+
+    const tabSwitches = session.proctoringEvents.filter((e) => e.type === 'TAB_SWITCH').length;
+    const sideLooks = session.proctoringEvents.filter((e) => e.type === 'SIDE_LOOK').length;
+    const downwardExceeded =
+      type === 'DOWNWARD_LOOK' && Number(durationSeconds) >= 10;
+
+    let terminationReason = null;
+    if (tabSwitches > 1) {
+      terminationReason = 'Exceeded maximum permitted tab-switch violations (MAX_TAB_SWITCH_VIOLATIONS = 1).';
+    } else if (sideLooks > 5) {
+      terminationReason = 'Exceeded maximum permitted side-looking incidents (MAX_SIDE_LOOK_INCIDENTS = 5).';
+    } else if (downwardExceeded) {
+      terminationReason = 'Continuous downward-looking behaviour exceeded 10 seconds.';
+    }
+
+    if (terminationReason) {
+      session.status = 'TERMINATED';
+      session.terminationReason = terminationReason;
+      session.terminatedAt = new Date().toISOString();
+    }
+
     writeDb(db);
 
-    res.status(201).json({ event, violationCount: session.violationCount });
+    res.status(201).json({
+      event,
+      violationCount: session.violationCount,
+      terminated: session.status === 'TERMINATED',
+      terminationReason: session.terminationReason || null,
+    });
   });
 
   // 5. Submit examination & generate result

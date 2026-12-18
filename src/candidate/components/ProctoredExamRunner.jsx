@@ -16,6 +16,7 @@ export default function ProctoredExamRunner({ apiFetch, assessment, onExit }) {
   const [submitting, setSubmitting] = useState(false);
   const [initError, setInitError] = useState('');
   const [retryKey, setRetryKey] = useState(0);
+  const [terminatedReason, setTerminatedReason] = useState('');
   const videoRef = useRef(null);
   const streamRef = useRef(null);
 
@@ -48,9 +49,10 @@ export default function ProctoredExamRunner({ apiFetch, assessment, onExit }) {
       });
   }, [apiFetch, assessment, retryKey]);
 
-  // 2. Initialize Camera & Microphone
+  // 2. Initialize Camera, Microphone & Fullscreen
   useEffect(() => {
     let mounted = true;
+    document.documentElement.requestFullscreen?.().catch(() => {});
     if (navigator.mediaDevices?.getUserMedia) {
       navigator.mediaDevices
         .getUserMedia({ video: true, audio: true })
@@ -78,6 +80,9 @@ export default function ProctoredExamRunner({ apiFetch, assessment, onExit }) {
       if (streamRef.current) {
         streamRef.current.getTracks().forEach((t) => t.stop());
       }
+      if (document.fullscreenElement) {
+        document.exitFullscreen?.().catch(() => {});
+      }
     };
   }, []);
 
@@ -96,9 +101,9 @@ export default function ProctoredExamRunner({ apiFetch, assessment, onExit }) {
     return () => clearInterval(timer);
   }, [session, result]);
 
-  // 4. Real-time Tab Switch / Focus monitoring
+  // 4. Real-time Tab Switch & Fullscreen Exit monitoring
   useEffect(() => {
-    if (!session || result) return;
+    if (!session || result || terminatedReason) return;
     const reportViolation = (type, details) => {
       setLastAlert(details);
       apiFetch(`/api/exams/sessions/${session.id}/proctor-event`, {
@@ -107,18 +112,32 @@ export default function ProctoredExamRunner({ apiFetch, assessment, onExit }) {
       })
         .then((res) => {
           if (typeof res?.violationCount === 'number') setViolationCount(res.violationCount);
+          if (res?.terminated) {
+            setTerminatedReason(res.terminationReason || 'Examination terminated due to proctoring policy violation.');
+            if (streamRef.current) streamRef.current.getTracks().forEach((t) => t.stop());
+            if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+          }
         })
         .catch(() => {});
     };
 
     const onVisibilityChange = () => {
       if (document.hidden) {
-        reportViolation('TAB_SWITCH', 'Candidate switched away from the examination tab.');
+        reportViolation('TAB_SWITCH', 'Switching browser tabs is not permitted.');
+      }
+    };
+    const onFullscreenChange = () => {
+      if (!document.fullscreenElement) {
+        reportViolation('FULLSCREEN_EXIT', 'Please return to examination fullscreen mode.');
       }
     };
     document.addEventListener('visibilitychange', onVisibilityChange);
-    return () => document.removeEventListener('visibilitychange', onVisibilityChange);
-  }, [session, result, apiFetch]);
+    document.addEventListener('fullscreenchange', onFullscreenChange);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      document.removeEventListener('fullscreenchange', onFullscreenChange);
+    };
+  }, [session, result, terminatedReason, apiFetch]);
 
   const formatTime = (sec) => {
     const m = Math.floor(sec / 60);
@@ -154,6 +173,21 @@ export default function ProctoredExamRunner({ apiFetch, assessment, onExit }) {
       setSubmitting(false);
     }
   };
+
+  if (terminatedReason) {
+    return (
+      <div style={{ position: 'fixed', inset: 0, zIndex: 9999, background: '#F8FAFC', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
+        <div className="cp-card" style={{ padding: 32, textAlign: 'center', maxWidth: 520, border: '1px solid #FECACA' }}>
+          <AlertTriangle size={48} color="#dc2626" style={{ margin: '0 auto 12px' }} />
+          <h2 style={{ fontSize: 22, fontWeight: 800, color: '#991B1B', marginBottom: 8 }}>Examination Terminated</h2>
+          <p style={{ fontSize: 14, color: 'var(--cp-text)', marginBottom: 20 }}>{terminatedReason}</p>
+          <button type="button" className="cp-btn cp-btn-primary" onClick={onExit}>
+            Return to Assessments
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   if (result) {
     return (
@@ -205,7 +239,8 @@ export default function ProctoredExamRunner({ apiFetch, assessment, onExit }) {
   }
 
   return (
-    <div style={{ display: 'grid', gap: 16 }}>
+    <div style={{ position: 'fixed', inset: 0, zIndex: 9999, background: '#F8FAFC', overflowY: 'auto', padding: 20 }}>
+      <div style={{ maxWidth: 1240, margin: '0 auto', display: 'grid', gap: 16 }}>
       {/* Top Exam & Proctoring Header */}
       <div
         style={{
@@ -415,6 +450,7 @@ export default function ProctoredExamRunner({ apiFetch, assessment, onExit }) {
             </div>
           </div>
         </div>
+      </div>
       </div>
     </div>
   );
