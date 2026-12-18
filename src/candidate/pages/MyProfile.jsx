@@ -533,18 +533,40 @@ export default function MyProfile() {
             </div>
 
             <div id="sec-lang" className="cp-card">
-              <h2 style={{ fontSize: 16, fontWeight: 700, marginBottom: 6 }}>Languages</h2>
-              <p style={{ fontSize: 13, color: 'var(--cp-text-muted)' }}>{(form.languages || ['English']).join(', ')} • Can read and write</p>
+              <h2 style={{ fontSize: 16, fontWeight: 700, marginBottom: 8 }}>Languages</h2>
+              <input
+                className="cp-input"
+                placeholder="e.g. English, Hindi, Telugu (comma separated)"
+                value={(form.languages || ['English']).join(', ')}
+                onChange={(e) =>
+                  setForm({
+                    ...form,
+                    languages: e.target.value.split(',').map((s) => s.trim()).filter(Boolean),
+                  })
+                }
+              />
             </div>
 
             <div id="sec-intern" className="cp-card">
-              <h2 style={{ fontSize: 16, fontWeight: 700, marginBottom: 6 }}>Internships</h2>
-              <p style={{ fontSize: 13, color: 'var(--cp-text-muted)' }}>Talk about the company you interned at, what projects you undertook and what special skills you learned.</p>
+              <h2 style={{ fontSize: 16, fontWeight: 700, marginBottom: 8 }}>Internships</h2>
+              <textarea
+                className="cp-textarea"
+                rows={3}
+                placeholder="Talk about the company you interned at, what projects you undertook and what special skills you learned..."
+                value={form.internships || ''}
+                onChange={(e) => setForm({ ...form, internships: e.target.value })}
+              />
             </div>
 
             <div id="sec-proj" className="cp-card">
-              <h2 style={{ fontSize: 16, fontWeight: 700, marginBottom: 6 }}>Projects</h2>
-              <p style={{ fontSize: 13, color: 'var(--cp-text-muted)' }}>Talk about your projects that made you proud and contributed to your learnings.</p>
+              <h2 style={{ fontSize: 16, fontWeight: 700, marginBottom: 8 }}>Projects</h2>
+              <textarea
+                className="cp-textarea"
+                rows={3}
+                placeholder="Talk about your projects that made you proud and contributed to your learnings..."
+                value={form.projects || ''}
+                onChange={(e) => setForm({ ...form, projects: e.target.value })}
+              />
             </div>
 
             <div id="sec-summary" className="cp-card">
@@ -554,10 +576,34 @@ export default function MyProfile() {
 
             <div id="sec-acc" className="cp-card">
               <h2 style={{ fontSize: 16, fontWeight: 700, marginBottom: 10 }}>Accomplishments</h2>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 10, fontSize: 13, color: 'var(--cp-text-muted)' }}>
-                <div><strong style={{ color: 'var(--cp-text)' }}>Certifications</strong> — Talk about any certified courses that you completed</div>
-                <div><strong style={{ color: 'var(--cp-text)' }}>Awards</strong> — Talk about any special recognitions that you received</div>
-                <div><strong style={{ color: 'var(--cp-text)' }}>Competitive exams &amp; Academic achievements</strong> — Add ranks, hackathons, or honors</div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                <div>
+                  <label className="cp-label">Certifications</label>
+                  <input
+                    className="cp-input"
+                    placeholder="Talk about any certified courses that you completed"
+                    value={form.certifications || ''}
+                    onChange={(e) => setForm({ ...form, certifications: e.target.value })}
+                  />
+                </div>
+                <div>
+                  <label className="cp-label">Awards</label>
+                  <input
+                    className="cp-input"
+                    placeholder="Talk about any special recognitions that you received"
+                    value={form.awards || ''}
+                    onChange={(e) => setForm({ ...form, awards: e.target.value })}
+                  />
+                </div>
+                <div>
+                  <label className="cp-label">Competitive exams &amp; Academic achievements</label>
+                  <input
+                    className="cp-input"
+                    placeholder="Add ranks, hackathons, or honors"
+                    value={form.achievements || ''}
+                    onChange={(e) => setForm({ ...form, achievements: e.target.value })}
+                  />
+                </div>
               </div>
             </div>
 
