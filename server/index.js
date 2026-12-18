@@ -1,0 +1,960 @@
+import express from 'express';
+import cors from 'cors';
+import crypto from 'crypto';
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import { createCompanyRouter } from './companyRoutes.js';
+import { createSuperAdminRouter } from './superAdminRoutes.js';
+import { initPostgresSchema, checkPostgresHealth } from './db/postgres.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const DATA_DIR = path.join(__dirname, 'data');
+const DB_PATH = path.join(DATA_DIR, 'db.json');
+
+const PORT = process.env.PORT || 5000;
+const TOKEN_SECRET = process.env.CANDIDATE_TOKEN_SECRET || 'jobnest-dev-secret-key-change-in-prod';
+
+if (!fs.existsSync(DATA_DIR)) {
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+}
+
+const DEFAULT_DB = {
+  candidates: [],
+  resumes: [],
+  applications: [],
+  savedJobs: [],
+  followedCompanies: [],
+  messages: [],
+  notifications: [],
+  jobAlerts: [],
+  supportTickets: [],
+  resetTokens: [],
+  verifyTokens: [],
+  jobs: [
+    {
+      id: 'job-1',
+      title: 'Senior Frontend Engineer',
+      companyId: 'comp-1',
+      company: 'TCS Digital',
+      location: 'Bengaluru, Karnataka',
+      workMode: 'Hybrid',
+      employmentType: 'Full-time',
+      experience: '3-6 years',
+      salary: '₹18L - ₹26L',
+      industry: 'IT Services',
+      postedAt: '2026-12-14',
+      deadline: '2027-01-15',
+      skills: ['React', 'TypeScript', 'Tailwind CSS', 'REST APIs'],
+      description: 'Build modern enterprise web applications with React and TypeScript.',
+      responsibilities: [
+        'Architect reusable UI components and design systems.',
+        'Collaborate with product and backend teams on API contracts.',
+        'Optimize Core Web Vitals and accessibility.',
+      ],
+    },
+    {
+      id: 'job-2',
+      title: 'Full Stack Developer (Node + React)',
+      companyId: 'comp-2',
+      company: 'Flipkart',
+      location: 'Bengaluru, Karnataka',
+      workMode: 'On-site',
+      employmentType: 'Full-time',
+      experience: '2-5 years',
+      salary: '₹22L - ₹32L',
+      industry: 'E-Commerce',
+      postedAt: '2026-12-15',
+      deadline: '2027-01-20',
+      skills: ['React', 'Node.js', 'PostgreSQL', 'Docker'],
+      description: 'Scale high-throughput e-commerce experiences for millions of shoppers.',
+      responsibilities: [
+        'Develop end-to-end features across React and Node.js.',
+        'Write unit and integration tests for critical flows.',
+      ],
+    },
+    {
+      id: 'job-3',
+      title: 'Product Designer (UI/UX)',
+      companyId: 'comp-3',
+      company: 'Swiggy',
+      location: 'Remote',
+      workMode: 'Remote',
+      employmentType: 'Full-time',
+      experience: '2-4 years',
+      salary: '₹15L - ₹22L',
+      industry: 'Consumer Tech',
+      postedAt: '2026-12-12',
+      deadline: '2027-01-10',
+      skills: ['Figma', 'Design Systems', 'Prototyping', 'User Research'],
+      description: 'Craft intuitive consumer ordering and delivery workflows.',
+      responsibilities: [
+        'Lead end-to-end product design from discovery to handoff.',
+        'Maintain and evolve the Swiggy design system.',
+      ],
+    },
+    {
+      id: 'job-4',
+      title: 'Data Analyst',
+      companyId: 'comp-4',
+      company: 'PhonePe',
+      location: 'Pune, Maharashtra',
+      workMode: 'Hybrid',
+      employmentType: 'Full-time',
+      experience: '1-3 years',
+      salary: '₹12L - ₹18L',
+      industry: 'Fintech',
+      postedAt: '2026-12-10',
+      deadline: '2027-01-05',
+      skills: ['SQL', 'Python', 'Power BI', 'Statistics'],
+      description: 'Turn payment telemetry into actionable product insights.',
+      responsibilities: [
+        'Build executive dashboards and funnel analyses.',
+        'Partner with growth teams on A/B experiments.',
+      ],
+    },
+    {
+      id: 'job-5',
+      title: 'Software Engineer Intern',
+      companyId: 'comp-5',
+      company: 'Zoho',
+      location: 'Chennai, Tamil Nadu',
+      workMode: 'On-site',
+      employmentType: 'Internship',
+      experience: '0-1 years',
+      salary: '₹35,000/month',
+      industry: 'SaaS',
+      postedAt: '2026-12-15',
+      deadline: '2027-01-25',
+      skills: ['JavaScript', 'Java', 'HTML', 'CSS'],
+      description: 'Work alongside senior engineers on Zoho cloud productivity suites.',
+      responsibilities: [
+        'Implement UI modules and bug fixes.',
+        'Participate in code reviews and sprint ceremonies.',
+      ],
+    },
+  ],
+  companies: [
+    {
+      id: 'comp-1',
+      name: 'TCS Digital',
+      industry: 'IT Services & Consulting',
+      size: '10,000+ employees',
+      location: 'Bengaluru, India',
+      description: 'Global leader in IT services, consulting, and business solutions.',
+      recruiter: { name: 'Ananya Sharma', role: 'Talent Acquisition Lead', authorized: true },
+    },
+    {
+      id: 'comp-2',
+      name: 'Flipkart',
+      industry: 'E-Commerce',
+      size: '5,000-10,000 employees',
+      location: 'Bengaluru, India',
+      description: 'India’s leading e-commerce marketplace empowering millions of sellers.',
+      recruiter: { name: 'Rohan Verma', role: 'Senior Tech Recruiter', authorized: true },
+    },
+    {
+      id: 'comp-3',
+      name: 'Swiggy',
+      industry: 'Consumer Tech',
+      size: '5,000+ employees',
+      location: 'Bengaluru, India',
+      description: 'On-demand convenience platform transforming urban food and grocery delivery.',
+      recruiter: { name: 'Meera Nair', role: 'Design & Product Recruiter', authorized: true },
+    },
+    {
+      id: 'comp-4',
+      name: 'PhonePe',
+      industry: 'Fintech',
+      size: '3,000+ employees',
+      location: 'Pune, India',
+      description: 'Digital payments and financial services platform.',
+      recruiter: { name: 'Karthik Rao', role: 'Analytics Hiring Partner', authorized: true },
+    },
+    {
+      id: 'comp-5',
+      name: 'Zoho',
+      industry: 'SaaS',
+      size: '10,000+ employees',
+      location: 'Chennai, India',
+      description: 'Operating system for business with 55+ cloud applications.',
+      recruiter: { name: 'Divya Krishnan', role: 'Campus & Early Talent', authorized: true },
+    },
+  ],
+  courses: [
+    {
+      id: 'course-1',
+      title: 'System Design for Frontend Engineers',
+      provider: 'JobNest Learning (Integrated)',
+      type: 'integrated',
+      duration: '4h 30m',
+      level: 'Intermediate',
+      skills: ['React', 'Performance', 'Architecture'],
+    },
+    {
+      id: 'course-2',
+      title: 'SQL & Data Modeling for Product Analytics',
+      provider: 'JobNest Learning (Integrated)',
+      type: 'integrated',
+      duration: '3h 15m',
+      level: 'Beginner',
+      skills: ['SQL', 'Analytics'],
+    },
+    {
+      id: 'course-3',
+      title: 'Full-Stack TypeScript & Node.js',
+      provider: 'Coursera (External)',
+      type: 'external',
+      url: 'https://www.coursera.org',
+      duration: '12h',
+      level: 'Intermediate',
+      skills: ['TypeScript', 'Node.js'],
+    },
+  ],
+};
+
+function readDb() {
+  if (!fs.existsSync(DB_PATH)) {
+    fs.writeFileSync(DB_PATH, JSON.stringify(DEFAULT_DB, null, 2));
+    return structuredClone(DEFAULT_DB);
+  }
+  const raw = fs.readFileSync(DB_PATH, 'utf-8');
+  return JSON.parse(raw);
+}
+
+function writeDb(db) {
+  fs.writeFileSync(DB_PATH, JSON.stringify(db, null, 2));
+}
+
+function hashPassword(password, salt = crypto.randomBytes(16).toString('hex')) {
+  const hash = crypto.scryptSync(password, salt, 64).toString('hex');
+  return `${salt}:${hash}`;
+}
+
+function verifyPassword(password, stored) {
+  const [salt, originalHash] = stored.split(':');
+  const hash = crypto.scryptSync(password, salt, 64).toString('hex');
+  return crypto.timingSafeEqual(Buffer.from(hash, 'hex'), Buffer.from(originalHash, 'hex'));
+}
+
+function signToken(payload, expiresInMs = 7 * 24 * 60 * 60 * 1000) {
+  const data = { ...payload, exp: Date.now() + expiresInMs };
+  const encoded = Buffer.from(JSON.stringify(data)).toString('base64url');
+  const sig = crypto.createHmac('sha256', TOKEN_SECRET).update(encoded).digest('base64url');
+  return `${encoded}.${sig}`;
+}
+
+function verifyToken(token) {
+  if (!token || !token.includes('.')) return null;
+  const [encoded, sig] = token.split('.');
+  const expectedSig = crypto.createHmac('sha256', TOKEN_SECRET).update(encoded).digest('base64url');
+  if (sig !== expectedSig) return null;
+  const data = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf-8'));
+  if (Date.now() > data.exp) return null;
+  return data;
+}
+
+// Simple in-memory rate limiter for auth endpoints
+const rateBuckets = new Map();
+function rateLimit(maxRequests = 20, windowMs = 60 * 1000) {
+  return (req, res, next) => {
+    const key = `${req.ip}:${req.path}`;
+    const now = Date.now();
+    const bucket = rateBuckets.get(key) || { count: 0, resetAt: now + windowMs };
+    if (now > bucket.resetAt) {
+      bucket.count = 0;
+      bucket.resetAt = now + windowMs;
+    }
+    bucket.count += 1;
+    rateBuckets.set(key, bucket);
+    if (bucket.count > maxRequests) {
+      return res.status(429).json({ error: 'Too many requests. Please try again in a minute.' });
+    }
+    next();
+  };
+}
+
+function requireCandidateAuth(req, res, next) {
+  const authHeader = req.headers.authorization || '';
+  const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : null;
+  const payload = verifyToken(token);
+  if (!payload || payload.role !== 'candidate') {
+    return res.status(401).json({ error: 'Unauthorized. Please log in.' });
+  }
+  req.candidateId = payload.id;
+  next();
+}
+
+function sanitizeCandidate(c) {
+  const { passwordHash, ...safe } = c;
+  return safe;
+}
+
+function computeProfileCompletion(c) {
+  const checks = [
+    Boolean(c.fullName),
+    Boolean(c.mobile),
+    Boolean(c.location),
+    Boolean(c.headline || c.currentDesignation),
+    Boolean(c.summary),
+    Array.isArray(c.skills) && c.skills.length > 0,
+    Array.isArray(c.education) && c.education.length > 0,
+    Array.isArray(c.experience) && c.experience.length > 0,
+    Boolean(c.preferredRoles),
+    Boolean(c.expectedSalary),
+  ];
+  const filled = checks.filter(Boolean).length;
+  return Math.round((filled / checks.length) * 100);
+}
+
+const app = express();
+app.use(cors());
+app.use(express.json({ limit: '5mb' }));
+
+// Health check
+app.get('/api/health', async (_req, res) => {
+  const pg = await checkPostgresHealth().catch((e) => ({ connected: false, error: e.message }));
+  res.json({ status: 'ok', service: 'jobnest-portal-api', postgres: pg });
+});
+
+// 1. REGISTER
+app.post('/api/candidate/register', rateLimit(15, 60000), (req, res) => {
+  const { fullName, email, mobile, password, location, experienceLevel, careerInterest } = req.body;
+  if (!fullName || !email || !mobile || !password) {
+    return res.status(400).json({ error: 'Full name, email, mobile number, and password are required.' });
+  }
+  const emailLower = String(email).trim().toLowerCase();
+  const db = readDb();
+
+  if (db.candidates.some((c) => c.email === emailLower)) {
+    return res.status(409).json({ error: 'An account with this email already exists.' });
+  }
+  if (db.candidates.some((c) => c.mobile === String(mobile).trim())) {
+    return res.status(409).json({ error: 'An account with this mobile number already exists.' });
+  }
+
+  const candidateId = `cand-${crypto.randomUUID()}`;
+  const verifyTokenStr = crypto.randomBytes(24).toString('hex');
+
+  const newCandidate = {
+    id: candidateId,
+    role: 'candidate',
+    fullName: String(fullName).trim(),
+    email: emailLower,
+    mobile: String(mobile).trim(),
+    passwordHash: hashPassword(password),
+    emailVerified: false,
+    onboardingCompleted: false,
+    location: location || '',
+    experienceLevel: experienceLevel || '',
+    careerInterest: careerInterest || '',
+    highestEducation: '',
+    totalExperience: '',
+    currentDesignation: '',
+    headline: '',
+    summary: '',
+    photoUrl: '',
+    skills: [],
+    education: [],
+    experience: [],
+    certifications: [],
+    projects: [],
+    languages: ['English'],
+    preferredRoles: '',
+    preferredLocations: '',
+    preferredEmploymentType: 'Full-time',
+    expectedSalary: '',
+    noticePeriod: 'Immediate',
+    profileVisibility: 'Public',
+    privacySettings: { showEmail: false, showMobile: false, allowRecruiterMessages: true },
+    notificationPreferences: { jobAlerts: true, applicationUpdates: true, interviewReminders: true },
+    subscription: { plan: 'Free', status: 'Active', renewals: [] },
+    referralCode: `JN-${candidateId.slice(-6).toUpperCase()}`,
+    createdAt: new Date().toISOString(),
+  };
+
+  db.candidates.push(newCandidate);
+  db.verifyTokens.push({
+    token: verifyTokenStr,
+    candidateId,
+    expiresAt: Date.now() + 24 * 60 * 60 * 1000,
+  });
+  db.notifications.push({
+    id: `notif-${crypto.randomUUID()}`,
+    candidateId,
+    title: 'Welcome to JobNest!',
+    message: 'Complete your profile to unlock personalized job matches.',
+    read: false,
+    createdAt: new Date().toISOString(),
+  });
+
+  writeDb(db);
+
+  res.status(201).json({
+    message: 'Account created successfully. Please verify your email.',
+    verificationToken: verifyTokenStr,
+    candidate: sanitizeCandidate(newCandidate),
+  });
+});
+
+// 2. VERIFY EMAIL
+app.post('/api/candidate/verify-email', (req, res) => {
+  const { token } = req.body;
+  if (!token) return res.status(400).json({ error: 'Verification token is required.' });
+  const db = readDb();
+  const recordIdx = db.verifyTokens.findIndex((t) => t.token === token);
+  if (recordIdx === -1) {
+    return res.status(400).json({ error: 'Invalid or already used verification link.' });
+  }
+  const record = db.verifyTokens[recordIdx];
+  if (Date.now() > record.expiresAt) {
+    return res.status(400).json({ error: 'Verification link has expired. Please request a new one.' });
+  }
+  const candidate = db.candidates.find((c) => c.id === record.candidateId);
+  if (!candidate) return res.status(404).json({ error: 'Candidate not found.' });
+
+  candidate.emailVerified = true;
+  db.verifyTokens.splice(recordIdx, 1);
+  writeDb(db);
+
+  const authToken = signToken({ id: candidate.id, role: 'candidate' });
+  res.json({
+    message: 'Email verified successfully.',
+    token: authToken,
+    candidate: sanitizeCandidate(candidate),
+  });
+});
+
+// 3. RESEND VERIFICATION
+app.post('/api/candidate/resend-verification', rateLimit(10, 60000), (req, res) => {
+  const { email } = req.body;
+  const db = readDb();
+  const candidate = db.candidates.find((c) => c.email === String(email || '').trim().toLowerCase());
+  if (!candidate) {
+    return res.json({ message: 'If an unverified account exists, a new verification link has been generated.' });
+  }
+  const newToken = crypto.randomBytes(24).toString('hex');
+  db.verifyTokens.push({
+    token: newToken,
+    candidateId: candidate.id,
+    expiresAt: Date.now() + 24 * 60 * 60 * 1000,
+  });
+  writeDb(db);
+  res.json({
+    message: 'Verification link regenerated.',
+    verificationToken: newToken,
+  });
+});
+
+// 4. LOGIN
+app.post('/api/candidate/login', rateLimit(20, 60000), (req, res) => {
+  const { email, password } = req.body;
+  if (!email || !password) {
+    return res.status(400).json({ error: 'Email and password are required.' });
+  }
+  const db = readDb();
+  const candidate = db.candidates.find((c) => c.email === String(email).trim().toLowerCase());
+  if (!candidate || !verifyPassword(password, candidate.passwordHash)) {
+    return res.status(401).json({ error: 'Invalid email or password.' });
+  }
+  if (!candidate.emailVerified) {
+    return res.status(403).json({
+      error: 'Please verify your email address before logging in.',
+      needsVerification: true,
+      email: candidate.email,
+    });
+  }
+  const token = signToken({ id: candidate.id, role: 'candidate' });
+  res.json({
+    token,
+    candidate: {
+      ...sanitizeCandidate(candidate),
+      profileCompletion: computeProfileCompletion(candidate),
+    },
+  });
+});
+
+// 5. FORGOT PASSWORD
+app.post('/api/candidate/forgot-password', rateLimit(10, 60000), (req, res) => {
+  const { email } = req.body;
+  if (!email) return res.status(400).json({ error: 'Email is required.' });
+  const db = readDb();
+  const candidate = db.candidates.find((c) => c.email === String(email).trim().toLowerCase());
+  let resetToken = null;
+  if (candidate) {
+    resetToken = crypto.randomBytes(24).toString('hex');
+    db.resetTokens.push({
+      token: resetToken,
+      candidateId: candidate.id,
+      expiresAt: Date.now() + 30 * 60 * 1000,
+    });
+    writeDb(db);
+  }
+  // Never reveal whether email exists
+  res.json({
+    message: 'If an account with that email exists, a password reset link has been sent.',
+    ...(resetToken ? { devResetToken: resetToken } : {}),
+  });
+});
+
+// 6. RESET PASSWORD
+app.post('/api/candidate/reset-password', rateLimit(10, 60000), (req, res) => {
+  const { token, newPassword } = req.body;
+  if (!token || !newPassword) {
+    return res.status(400).json({ error: 'Reset token and new password are required.' });
+  }
+  const db = readDb();
+  const idx = db.resetTokens.findIndex((t) => t.token === token);
+  if (idx === -1) {
+    return res.status(400).json({ error: 'Invalid or already used reset token.' });
+  }
+  const record = db.resetTokens[idx];
+  if (Date.now() > record.expiresAt) {
+    db.resetTokens.splice(idx, 1);
+    writeDb(db);
+    return res.status(400).json({ error: 'Reset token has expired.' });
+  }
+  const candidate = db.candidates.find((c) => c.id === record.candidateId);
+  if (!candidate) return res.status(404).json({ error: 'Account not found.' });
+
+  candidate.passwordHash = hashPassword(newPassword);
+  db.resetTokens.splice(idx, 1);
+  writeDb(db);
+  res.json({ message: 'Password updated successfully. You can now log in.' });
+});
+
+// 7. CURRENT CANDIDATE & PROFILE
+app.get('/api/candidate/me', requireCandidateAuth, (req, res) => {
+  const db = readDb();
+  const candidate = db.candidates.find((c) => c.id === req.candidateId);
+  if (!candidate) return res.status(404).json({ error: 'Candidate not found.' });
+  res.json({
+    candidate: {
+      ...sanitizeCandidate(candidate),
+      profileCompletion: computeProfileCompletion(candidate),
+    },
+  });
+});
+
+app.put('/api/candidate/profile', requireCandidateAuth, (req, res) => {
+  const db = readDb();
+  const candidate = db.candidates.find((c) => c.id === req.candidateId);
+  if (!candidate) return res.status(404).json({ error: 'Candidate not found.' });
+
+  const allowedFields = [
+    'fullName', 'mobile', 'location', 'highestEducation', 'totalExperience',
+    'currentDesignation', 'headline', 'summary', 'photoUrl', 'skills',
+    'education', 'experience', 'certifications', 'projects', 'languages',
+    'preferredRoles', 'preferredLocations', 'preferredEmploymentType',
+    'expectedSalary', 'noticePeriod', 'onboardingCompleted', 'profileVisibility',
+  ];
+
+  for (const field of allowedFields) {
+    if (req.body[field] !== undefined) {
+      candidate[field] = req.body[field];
+    }
+  }
+  writeDb(db);
+
+  res.json({
+    candidate: {
+      ...sanitizeCandidate(candidate),
+      profileCompletion: computeProfileCompletion(candidate),
+    },
+  });
+});
+
+// 8. DASHBOARD SUMMARY
+app.get('/api/candidate/dashboard', requireCandidateAuth, (req, res) => {
+  const db = readDb();
+  const candidate = db.candidates.find((c) => c.id === req.candidateId);
+  if (!candidate) return res.status(404).json({ error: 'Candidate not found.' });
+
+  const myApps = db.applications.filter((a) => a.candidateId === req.candidateId);
+  const mySaved = db.savedJobs.filter((s) => s.candidateId === req.candidateId);
+  const myNotifs = db.notifications.filter((n) => n.candidateId === req.candidateId);
+
+  const statusSummary = {
+    'Under Review': myApps.filter((a) => a.status === 'Under Review').length,
+    Shortlisted: myApps.filter((a) => a.status === 'Shortlisted').length,
+    Interview: myApps.filter((a) => a.status === 'Interview').length,
+    Selected: myApps.filter((a) => a.status === 'Selected').length,
+  };
+
+  res.json({
+    profileCompletion: computeProfileCompletion(candidate),
+    totalApplications: myApps.length,
+    savedJobsCount: mySaved.length,
+    upcomingInterviewsCount: myApps.filter((a) => a.status === 'Interview').length,
+    statusSummary,
+    recommendedJobs: db.jobs.slice(0, 3),
+    recentApplications: myApps.slice(-4).reverse(),
+    unreadNotifications: myNotifs.filter((n) => !n.read).length,
+  });
+});
+
+// 9. RESUMES & REAL KEYWORD ATS ANALYSIS
+app.get('/api/candidate/resumes', requireCandidateAuth, (req, res) => {
+  const db = readDb();
+  res.json({ resumes: db.resumes.filter((r) => r.candidateId === req.candidateId) });
+});
+
+app.post('/api/candidate/resumes', requireCandidateAuth, (req, res) => {
+  const { fileName, fileSize, fileType, contentText, templateName } = req.body;
+  if (!fileName) return res.status(400).json({ error: 'Resume file name is required.' });
+  const db = readDb();
+  const newResume = {
+    id: `res-${crypto.randomUUID()}`,
+    candidateId: req.candidateId,
+    fileName,
+    fileSize: fileSize || '120 KB',
+    fileType: fileType || 'application/pdf',
+    contentText: contentText || '',
+    templateName: templateName || 'Uploaded',
+    uploadedAt: new Date().toISOString(),
+  };
+  db.resumes.push(newResume);
+  writeDb(db);
+  res.status(201).json({ resume: newResume });
+});
+
+app.delete('/api/candidate/resumes/:id', requireCandidateAuth, (req, res) => {
+  const db = readDb();
+  const idx = db.resumes.findIndex((r) => r.id === req.params.id && r.candidateId === req.candidateId);
+  if (idx === -1) return res.status(404).json({ error: 'Resume not found.' });
+  db.resumes.splice(idx, 1);
+  writeDb(db);
+  res.json({ message: 'Resume deleted.' });
+});
+
+app.post('/api/candidate/resumes/analyze', requireCandidateAuth, (req, res) => {
+  const { resumeText = '', jobDescription = '' } = req.body;
+  if (!resumeText.trim() || !jobDescription.trim()) {
+    return res.status(400).json({ error: 'Both resume text and job description are required for keyword analysis.' });
+  }
+  const normalize = (str) =>
+    Array.from(
+      new Set(
+        str
+          .toLowerCase()
+          .replace(/[^a-z0-9+#.\s]/g, ' ')
+          .split(/\s+/)
+          .filter((w) => w.length > 2)
+      )
+    );
+  const jdWords = normalize(jobDescription);
+  const resWords = new Set(normalize(resumeText));
+  const matched = jdWords.filter((w) => resWords.has(w));
+  const missing = jdWords.filter((w) => !resWords.has(w)).slice(0, 12);
+  const score = jdWords.length > 0 ? Math.min(100, Math.round((matched.length / jdWords.length) * 100)) : 0;
+
+  res.json({
+    keywordMatchScore: score,
+    matchedKeywords: matched.slice(0, 15),
+    missingKeywords: missing,
+    suggestions: [
+      missing.length > 0 ? `Consider incorporating relevant terms: ${missing.slice(0, 5).join(', ')}.` : 'Strong keyword alignment with the job description.',
+      resumeText.length < 400 ? 'Expand your experience bullet points with measurable outcomes.' : 'Good resume length and detail.',
+    ],
+  });
+});
+
+// 10. JOBS & SAVED JOBS
+app.get('/api/candidate/jobs', requireCandidateAuth, (req, res) => {
+  const db = readDb();
+  const savedIds = new Set(db.savedJobs.filter((s) => s.candidateId === req.candidateId).map((s) => s.jobId));
+  const appliedIds = new Set(db.applications.filter((a) => a.candidateId === req.candidateId).map((a) => a.jobId));
+
+  const jobs = db.jobs.map((j) => ({
+    ...j,
+    isSaved: savedIds.has(j.id),
+    isApplied: appliedIds.has(j.id),
+  }));
+  res.json({ jobs });
+});
+
+app.post('/api/candidate/saved-jobs/:jobId', requireCandidateAuth, (req, res) => {
+  const db = readDb();
+  const existsIdx = db.savedJobs.findIndex((s) => s.candidateId === req.candidateId && s.jobId === req.params.jobId);
+  if (existsIdx !== -1) {
+    db.savedJobs.splice(existsIdx, 1);
+    writeDb(db);
+    return res.json({ saved: false });
+  }
+  db.savedJobs.push({
+    id: `save-${crypto.randomUUID()}`,
+    candidateId: req.candidateId,
+    jobId: req.params.jobId,
+    savedAt: new Date().toISOString(),
+  });
+  writeDb(db);
+  res.json({ saved: true });
+});
+
+// 11. APPLICATIONS
+app.get('/api/candidate/applications', requireCandidateAuth, (req, res) => {
+  const db = readDb();
+  const apps = db.applications.filter((a) => a.candidateId === req.candidateId);
+  res.json({ applications: apps.reverse() });
+});
+
+app.post('/api/candidate/applications', requireCandidateAuth, (req, res) => {
+  const { jobId } = req.body;
+  const db = readDb();
+  const job = db.jobs.find((j) => j.id === jobId);
+  if (!job) return res.status(404).json({ error: 'Job not found.' });
+
+  const duplicate = db.applications.find(
+    (a) => a.candidateId === req.candidateId && a.jobId === jobId && a.status !== 'Withdrawn'
+  );
+  if (duplicate) {
+    return res.status(409).json({ error: 'You have already applied to this job.' });
+  }
+
+  const newApp = {
+    id: `app-${crypto.randomUUID()}`,
+    candidateId: req.candidateId,
+    jobId: job.id,
+    jobTitle: job.title,
+    company: job.company,
+    location: job.location,
+    status: 'Under Review',
+    appliedAt: new Date().toISOString(),
+    timeline: [
+      { stage: 'Application Submitted', date: new Date().toISOString(), completed: true },
+      { stage: 'Under Review', date: new Date().toISOString(), completed: true },
+    ],
+  };
+
+  db.applications.push(newApp);
+  db.notifications.push({
+    id: `notif-${crypto.randomUUID()}`,
+    candidateId: req.candidateId,
+    title: 'Application Submitted',
+    message: `Your application for ${job.title} at ${job.company} has been received.`,
+    read: false,
+    createdAt: new Date().toISOString(),
+  });
+  writeDb(db);
+  res.status(201).json({ application: newApp });
+});
+
+app.post('/api/candidate/applications/:id/withdraw', requireCandidateAuth, (req, res) => {
+  const db = readDb();
+  const appRecord = db.applications.find((a) => a.id === req.params.id && a.candidateId === req.candidateId);
+  if (!appRecord) return res.status(404).json({ error: 'Application not found.' });
+  appRecord.status = 'Withdrawn';
+  appRecord.timeline.push({ stage: 'Withdrawn by Candidate', date: new Date().toISOString(), completed: true });
+  writeDb(db);
+  res.json({ application: appRecord });
+});
+
+// 12. COMPANIES
+app.get('/api/candidate/companies', requireCandidateAuth, (req, res) => {
+  const db = readDb();
+  const followed = new Set(db.followedCompanies.filter((f) => f.candidateId === req.candidateId).map((f) => f.companyId));
+  const companies = db.companies.map((c) => ({
+    ...c,
+    isFollowed: followed.has(c.id),
+    openJobsCount: db.jobs.filter((j) => j.companyId === c.id).length,
+    jobs: db.jobs.filter((j) => j.companyId === c.id),
+  }));
+  res.json({ companies });
+});
+
+app.post('/api/candidate/companies/:id/toggle-follow', requireCandidateAuth, (req, res) => {
+  const db = readDb();
+  const idx = db.followedCompanies.findIndex((f) => f.candidateId === req.candidateId && f.companyId === req.params.id);
+  if (idx !== -1) {
+    db.followedCompanies.splice(idx, 1);
+    writeDb(db);
+    return res.json({ followed: false });
+  }
+  db.followedCompanies.push({
+    id: `follow-${crypto.randomUUID()}`,
+    candidateId: req.candidateId,
+    companyId: req.params.id,
+    followedAt: new Date().toISOString(),
+  });
+  writeDb(db);
+  res.json({ followed: true });
+});
+
+// 13. INTERVIEWS & ASSESSMENTS
+app.get('/api/candidate/interviews', requireCandidateAuth, (req, res) => {
+  const db = readDb();
+  const interviewApps = db.applications.filter((a) => a.candidateId === req.candidateId && a.status === 'Interview');
+  res.json({
+    upcomingInterviews: interviewApps,
+    pastInterviews: [],
+    assessments: [],
+  });
+});
+
+// 14. CAREER DEVELOPMENT
+app.get('/api/candidate/career', requireCandidateAuth, (_req, res) => {
+  const db = readDb();
+  res.json({
+    courses: db.courses,
+    salaryInsights: [
+      { role: 'Frontend Engineer', range: '₹12L - ₹28L', demand: 'High' },
+      { role: 'Full Stack Developer', range: '₹14L - ₹34L', demand: 'Very High' },
+      { role: 'Data Analyst', range: '₹8L - ₹19L', demand: 'High' },
+    ],
+  });
+});
+
+// 15. COMMUNICATION
+app.get('/api/candidate/communication', requireCandidateAuth, (req, res) => {
+  const db = readDb();
+  res.json({
+    messages: db.messages.filter((m) => m.candidateId === req.candidateId),
+    notifications: db.notifications.filter((n) => n.candidateId === req.candidateId).reverse(),
+    jobAlerts: db.jobAlerts.filter((a) => a.candidateId === req.candidateId),
+  });
+});
+
+app.post('/api/candidate/alerts', requireCandidateAuth, (req, res) => {
+  const { keywords, location, frequency } = req.body;
+  if (!keywords) return res.status(400).json({ error: 'Keywords are required for a job alert.' });
+  const db = readDb();
+  const alert = {
+    id: `alert-${crypto.randomUUID()}`,
+    candidateId: req.candidateId,
+    keywords,
+    location: location || 'Any',
+    frequency: frequency || 'Daily',
+    createdAt: new Date().toISOString(),
+  };
+  db.jobAlerts.push(alert);
+  writeDb(db);
+  res.status(201).json({ alert });
+});
+
+app.post('/api/candidate/notifications/read', requireCandidateAuth, (req, res) => {
+  const db = readDb();
+  db.notifications.forEach((n) => {
+    if (n.candidateId === req.candidateId) n.read = true;
+  });
+  writeDb(db);
+  res.json({ message: 'All notifications marked as read.' });
+});
+
+// 16b. DAILY QUIZZES & STUDENT QUESTIONS (Connected to Super Admin)
+app.get('/api/candidate/quizzes', requireCandidateAuth, (_req, res) => {
+  const db = readDb();
+  db.dailyQuizzes ||= [
+    { id: 'quiz-1', title: 'Data Structures & Algorithms', tags: ['Problem Solving', 'Algorithms', 'Data Structures'], participants: '98.1k' },
+    { id: 'quiz-2', title: 'Aptitude', tags: ['Quant', 'LRDI', 'VARC'], participants: '77.2k' },
+    { id: 'quiz-3', title: 'SQL', tags: ['Queries', 'Joins', 'Databases'], participants: '54.6k' },
+    { id: 'quiz-4', title: 'System Design', tags: ['Scalability', 'Caching', 'APIs'], participants: '42.3k' },
+    { id: 'quiz-5', title: 'React & Frontend', tags: ['Hooks', 'State', 'Performance'], participants: '63.8k' },
+    { id: 'quiz-6', title: 'Python & Backend', tags: ['OOP', 'APIs', 'Async'], participants: '49.5k' },
+  ];
+  db.studentQuestions ||= [];
+  res.json({ quizzes: db.dailyQuizzes, questions: db.studentQuestions.slice(-10).reverse() });
+});
+
+app.post('/api/candidate/questions', requireCandidateAuth, (req, res) => {
+  const { question, topic } = req.body;
+  if (!question || !question.trim()) return res.status(400).json({ error: 'Question is required.' });
+  const db = readDb();
+  const cand = db.candidates.find((c) => c.id === req.candidateId);
+  db.studentQuestions ||= [];
+  const item = {
+    id: `q-${crypto.randomUUID()}`,
+    candidateId: req.candidateId,
+    candidateName: cand?.fullName || 'Candidate',
+    topic: topic || 'General',
+    question: question.trim(),
+    createdAt: new Date().toISOString(),
+  };
+  db.studentQuestions.push(item);
+  writeDb(db);
+  res.status(201).json({ question: item });
+});
+
+// 16. ACCOUNT & SUPPORT
+app.put('/api/candidate/account/settings', requireCandidateAuth, (req, res) => {
+  const db = readDb();
+  const candidate = db.candidates.find((c) => c.id === req.candidateId);
+  if (!candidate) return res.status(404).json({ error: 'Candidate not found.' });
+  if (req.body.privacySettings) candidate.privacySettings = req.body.privacySettings;
+  if (req.body.notificationPreferences) candidate.notificationPreferences = req.body.notificationPreferences;
+  writeDb(db);
+  res.json({ candidate: sanitizeCandidate(candidate) });
+});
+
+app.post('/api/candidate/account/change-password', requireCandidateAuth, (req, res) => {
+  const { currentPassword, newPassword } = req.body;
+  const db = readDb();
+  const candidate = db.candidates.find((c) => c.id === req.candidateId);
+  if (!candidate || !verifyPassword(currentPassword, candidate.passwordHash)) {
+    return res.status(400).json({ error: 'Current password is incorrect.' });
+  }
+  candidate.passwordHash = hashPassword(newPassword);
+  writeDb(db);
+  res.json({ message: 'Password changed successfully.' });
+});
+
+app.get('/api/candidate/support/tickets', requireCandidateAuth, (req, res) => {
+  const db = readDb();
+  res.json({ tickets: db.supportTickets.filter((t) => t.candidateId === req.candidateId).reverse() });
+});
+
+app.post('/api/candidate/support/tickets', requireCandidateAuth, (req, res) => {
+  const { subject, category, description } = req.body;
+  if (!subject || !description) return res.status(400).json({ error: 'Subject and description are required.' });
+  const db = readDb();
+  const ticket = {
+    id: `TKT-${Math.floor(100000 + Math.random() * 900000)}`,
+    candidateId: req.candidateId,
+    subject,
+    category: category || 'General',
+    description,
+    status: 'Open',
+    createdAt: new Date().toISOString(),
+  };
+  db.supportTickets.push(ticket);
+  writeDb(db);
+  res.status(201).json({ ticket });
+});
+
+// Mount Company Portal API
+app.use(
+  '/api/company',
+  createCompanyRouter({
+    readDb,
+    writeDb,
+    hashPassword,
+    verifyPassword,
+    signToken,
+    verifyToken,
+    rateLimit,
+  })
+);
+
+// Mount Super Admin Portal API
+app.use(
+  '/api/super-admin',
+  createSuperAdminRouter({
+    readDb,
+    writeDb,
+    hashPassword,
+    verifyPassword,
+    signToken,
+    verifyToken,
+    rateLimit,
+  })
+);
+
+initPostgresSchema()
+  .then((r) => {
+    if (r.connected) console.log('PostgreSQL connected & schema verified.');
+  })
+  .catch((err) => console.error('PostgreSQL init error:', err.message));
+
+app.listen(PORT, () => {
+  console.log(`JobNest Candidate API running on http://localhost:${PORT}`);
+});

@@ -1,0 +1,92 @@
+import { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Mail, Lock, Eye, EyeOff, AlertCircle, Loader2, Shield } from 'lucide-react';
+import { useSuperAdminAuth } from '../context/SuperAdminAuthContext';
+import '../../candidate/candidate.css';
+
+export default function SuperAdminLogin() {
+  const navigate = useNavigate();
+  const { login } = useSuperAdminAuth();
+
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [rememberMe, setRememberMe] = useState(true);
+  const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setError('');
+    if (!email.trim() || !password) return setError('Admin email and password are required.');
+    setSubmitting(true);
+    try {
+      await login(email.trim(), password, rememberMe);
+      navigate('/super-admin/dashboard', { replace: true });
+    } catch (err) {
+      setError(err.message || 'Authentication failed.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="cp-auth-shell">
+      <div className="cp-auth-card">
+        <div className="cp-brand-row">
+          <div className="cp-brand-mark">S</div>
+          <span className="cp-brand-name">JobNest Super Admin</span>
+        </div>
+
+        <h1 className="cp-auth-title">Platform Control Center</h1>
+        <p className="cp-auth-subtitle">
+          Restricted administrative access. All login attempts and actions are audited.
+        </p>
+
+        {error && (
+          <div className="cp-alert cp-alert-error" role="alert">
+            <AlertCircle size={18} style={{ flexShrink: 0 }} />
+            <span>{error}</span>
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} noValidate>
+          <div className="cp-form-group">
+            <label className="cp-label" htmlFor="sa-email">Official Admin Email</label>
+            <div className="cp-input-wrap">
+              <Mail size={16} className="cp-input-icon" />
+              <input id="sa-email" type="email" className="cp-input has-icon" placeholder="admin@jobnest.in" value={email} onChange={(e) => setEmail(e.target.value)} />
+            </div>
+          </div>
+
+          <div className="cp-form-group">
+            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
+              <label className="cp-label" htmlFor="sa-pass" style={{ marginBottom: 0 }}>Password</label>
+              <Link to="/super-admin/forgot-password" style={{ fontSize: 13, color: 'var(--cp-primary)', fontWeight: 600 }}>
+                Forgot password?
+              </Link>
+            </div>
+            <div className="cp-input-wrap">
+              <Lock size={16} className="cp-input-icon" />
+              <input id="sa-pass" type={showPassword ? 'text' : 'password'} className="cp-input has-icon has-right-btn" value={password} onChange={(e) => setPassword(e.target.value)} />
+              <button type="button" className="cp-input-right-btn" onClick={() => setShowPassword((p) => !p)}>
+                {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+              </button>
+            </div>
+          </div>
+
+          <div style={{ marginBottom: 20 }}>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: 'var(--cp-text-muted)' }}>
+              <input type="checkbox" checked={rememberMe} onChange={(e) => setRememberMe(e.target.checked)} />
+              Remember this device
+            </label>
+          </div>
+
+          <button type="submit" className="cp-btn cp-btn-primary cp-btn-full" disabled={submitting}>
+            {submitting ? <><Loader2 size={16} /> Verifying...</> : <><Shield size={16} /> Sign In to Control Center</>}
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+}

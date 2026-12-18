@@ -1,0 +1,259 @@
+import { useEffect } from 'react';
+import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import Lenis from 'lenis';
+
+gsap.registerPlugin(ScrollTrigger);
+
+/**
+ * Sets up Lenis smooth scrolling, GSAP ScrollTrigger reveals,
+ * hero entrance animations, and scroll-aware navbar behavior.
+ */
+export function useJobNestAnimations() {
+  useEffect(() => {
+    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReducedMotion) return;
+
+    // 1. Lenis smooth scrolling
+    const lenis = new Lenis({
+      duration: 1.15,
+      easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+      smoothWheel: true,
+      touchMultiplier: 1.5,
+    });
+
+    lenis.on('scroll', ScrollTrigger.update);
+
+    const rafCallback = (time) => {
+      lenis.raf(time * 1000);
+    };
+    gsap.ticker.add(rafCallback);
+    gsap.ticker.lagSmoothing(0);
+
+    // 2. Scroll-aware navbar + progress bar
+    const navbarWrapper = document.querySelector('.navbar-wrapper');
+    let lastScrollY = window.scrollY;
+
+    const handleScroll = () => {
+      const currentScrollY = window.scrollY;
+      const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+      const progress = docHeight > 0 ? Math.min(1, Math.max(0, currentScrollY / docHeight)) : 0;
+
+      if (navbarWrapper) {
+        navbarWrapper.style.setProperty('--scroll-progress', `${progress * 100}%`);
+        if (currentScrollY > 120 && currentScrollY > lastScrollY) {
+          navbarWrapper.classList.add('navbar-hidden');
+        } else {
+          navbarWrapper.classList.remove('navbar-hidden');
+        }
+        if (currentScrollY > 24) {
+          navbarWrapper.classList.add('navbar-scrolled');
+        } else {
+          navbarWrapper.classList.remove('navbar-scrolled');
+        }
+      }
+      lastScrollY = currentScrollY;
+    };
+
+    window.addEventListener('scroll', handleScroll, { passive: true });
+
+    // 3. GSAP Context for clean React 19 cleanup
+    const ctx = gsap.context(() => {
+      // Hero entrance timeline
+      const heroTl = gsap.timeline({ defaults: { ease: 'power3.out' }, delay: 0.25 });
+      heroTl
+        .from('.hero-badge', { y: 18, opacity: 0, duration: 0.55 })
+        .from('.hero-title', { y: 24, opacity: 0, duration: 0.65 }, '-=0.35')
+        .from('.hero-description', { y: 18, opacity: 0, duration: 0.55 }, '-=0.4')
+        .from('.search-bar', { y: 20, opacity: 0, scale: 0.98, duration: 0.6 }, '-=0.35')
+        .from('.popular-searches', { y: 14, opacity: 0, duration: 0.5 }, '-=0.35')
+        .from('.hero-person-img', { y: 28, opacity: 0, scale: 0.96, duration: 0.75 }, '-=0.55')
+        .from(
+          '.floating-card',
+          {
+            y: 20,
+            opacity: 0,
+            scale: 0.92,
+            duration: 0.55,
+            stagger: 0.12,
+          },
+          '-=0.45'
+        );
+
+      // Gentle continuous float on hero floating badges
+      gsap.to('.floating-card-top', {
+        y: -8,
+        duration: 2.8,
+        repeat: -1,
+        yoyo: true,
+        ease: 'sine.inOut',
+      });
+      gsap.to('.floating-card-mid', {
+        y: 7,
+        duration: 3.2,
+        repeat: -1,
+        yoyo: true,
+        ease: 'sine.inOut',
+        delay: 0.4,
+      });
+      gsap.to('.floating-card-bottom', {
+        y: -6,
+        duration: 3.0,
+        repeat: -1,
+        yoyo: true,
+        ease: 'sine.inOut',
+        delay: 0.8,
+      });
+
+      // Trusted companies bar reveal
+      gsap.from('.trusted-bar', {
+        y: 28,
+        opacity: 0,
+        duration: 0.7,
+        ease: 'power3.out',
+        scrollTrigger: {
+          trigger: '.trusted-bar',
+          start: 'top 88%',
+          once: true,
+        },
+      });
+
+      // Choose Your Path cards
+      gsap.from('.path-header', {
+        y: 24,
+        opacity: 0,
+        duration: 0.65,
+        ease: 'power3.out',
+        scrollTrigger: {
+          trigger: '.path-section',
+          start: 'top 85%',
+          once: true,
+        },
+      });
+
+      gsap.from('.path-card', {
+        y: 32,
+        opacity: 0,
+        duration: 0.7,
+        stagger: 0.15,
+        ease: 'power3.out',
+        scrollTrigger: {
+          trigger: '.path-grid',
+          start: 'top 85%',
+          once: true,
+        },
+      });
+
+      // Trending / Popular Searches section
+      gsap.from('.trending-left', {
+        x: -24,
+        opacity: 0,
+        duration: 0.7,
+        ease: 'power3.out',
+        scrollTrigger: {
+          trigger: '.trending-section',
+          start: 'top 82%',
+          once: true,
+        },
+      });
+
+      gsap.from('.trending-card', {
+        y: 28,
+        opacity: 0,
+        duration: 0.65,
+        stagger: 0.1,
+        ease: 'power3.out',
+        scrollTrigger: {
+          trigger: '.trending-section',
+          start: 'top 80%',
+          once: true,
+        },
+      });
+
+      // Why JobNest comparison
+      gsap.from('.why-header', {
+        y: 24,
+        opacity: 0,
+        duration: 0.65,
+        ease: 'power3.out',
+        scrollTrigger: {
+          trigger: '.why-section',
+          start: 'top 85%',
+          once: true,
+        },
+      });
+
+      gsap.from('.why-col', {
+        y: 30,
+        opacity: 0,
+        duration: 0.7,
+        stagger: 0.18,
+        ease: 'power3.out',
+        scrollTrigger: {
+          trigger: '.why-comparison',
+          start: 'top 82%',
+          once: true,
+        },
+      });
+
+      // Mobile App Showcase
+      gsap.from('.app-left', {
+        x: -24,
+        opacity: 0,
+        duration: 0.7,
+        ease: 'power3.out',
+        scrollTrigger: {
+          trigger: '.app-section',
+          start: 'top 82%',
+          once: true,
+        },
+      });
+
+      gsap.from('.app-phone-mockup', {
+        y: 32,
+        opacity: 0,
+        scale: 0.96,
+        duration: 0.75,
+        ease: 'power3.out',
+        scrollTrigger: {
+          trigger: '.app-section',
+          start: 'top 82%',
+          once: true,
+        },
+      });
+
+      // Tech Companies Bubbles
+      gsap.from('.tech-card', {
+        y: 28,
+        opacity: 0,
+        duration: 0.7,
+        ease: 'power3.out',
+        scrollTrigger: {
+          trigger: '.tech-card',
+          start: 'top 85%',
+          once: true,
+        },
+      });
+
+      // Explore Jobs Directory
+      gsap.from('.explore-card', {
+        y: 24,
+        opacity: 0,
+        duration: 0.65,
+        ease: 'power3.out',
+        scrollTrigger: {
+          trigger: '.explore-card',
+          start: 'top 86%',
+          once: true,
+        },
+      });
+    });
+
+    return () => {
+      window.removeEventListener('scroll', handleScroll);
+      gsap.ticker.remove(rafCallback);
+      lenis.destroy();
+      ctx.revert();
+    };
+  }, []);
+}

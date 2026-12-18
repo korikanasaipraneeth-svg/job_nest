@@ -1,0 +1,41 @@
+:root {
+  --dark-navy: #171B3A;
+  --primary-purple: #6900C7;
+  --secondary-purple: #7B18D1;
+  --dark-teal: #007C69;
+  --light-lavender: #F4EAFE;
+  --light-mint: #E6F7F3;
+  --white: #FFFFFF;
+  --light-border: #EAE7F0;
+  --muted-text: #777487;
+  --bg-page: #FDFCFE;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background-color: var(--bg-page);
+  color: var(--dark-navy);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: hidden;
+}
+
+button,
+input,
+select {
+  font-family: inherit;
+}
+
+a {
+  text-decoration: none;
+  color: inherit;
+}
