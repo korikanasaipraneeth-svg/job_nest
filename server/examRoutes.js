@@ -205,7 +205,9 @@ export function createExamRouter({ readDb, writeDb, requireCandidateAuth }) {
       type === 'DOWNWARD_LOOK' && Number(durationSeconds) >= 10;
 
     let terminationReason = null;
-    if (tabSwitches > 1) {
+    if (type === 'FULLSCREEN_EXIT') {
+      terminationReason = 'Exited examination fullscreen mode.';
+    } else if (tabSwitches > 1) {
       terminationReason = 'Exceeded maximum permitted tab-switch violations (MAX_TAB_SWITCH_VIOLATIONS = 1).';
     } else if (sideLooks > 5) {
       terminationReason = 'Exceeded maximum permitted side-looking incidents (MAX_SIDE_LOOK_INCIDENTS = 5).';

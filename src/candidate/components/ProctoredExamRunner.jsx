@@ -86,6 +86,32 @@ export default function ProctoredExamRunner({ apiFetch, assessment, onExit }) {
     };
   }, []);
 
+  // Attach stream to <video> once session & <video> element are mounted
+  useEffect(() => {
+    if (videoRef.current && streamRef.current && !videoRef.current.srcObject) {
+      videoRef.current.srcObject = streamRef.current;
+      videoRef.current.play?.().catch(() => {});
+    }
+  }, [session, cameraActive]);
+
+  // Block keyboard & right-click during active exam (mouse/touchpad only)
+  useEffect(() => {
+    if (!session || result || terminatedReason) return;
+    const onKeyDown = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    const onContextMenu = (e) => {
+      e.preventDefault();
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    window.addEventListener('contextmenu', onContextMenu, true);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown, true);
+      window.removeEventListener('contextmenu', onContextMenu, true);
+    };
+  }, [session, result, terminatedReason]);
+
   // 3. Server-synced countdown timer
   useEffect(() => {
     if (!session || result) return;
