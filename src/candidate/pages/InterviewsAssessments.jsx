@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { CalendarCheck, Clock, FileText, CheckCircle2, Play, ArrowRight } from 'lucide-react';
 import { useCandidateAuth } from '../context/CandidateAuthContext';
+import ProctoredExamRunner from '../components/ProctoredExamRunner';
 
 const SAMPLE_QUESTIONS = [
   { id: 'q1', section: 'Aptitude || Simplifying Algebraic Expressions', title: 'Q1: Quantitative Ability: Simplest Expression', type: 'MCQ' },
@@ -358,78 +359,14 @@ export default function InterviewsAssessments() {
           )}
 
           {flowStep === 'running' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: 14, background: '#171B3A', color: '#FFFFFF', borderRadius: 12 }}>
-                <strong>{selectedAssessment?.title || 'Software Developer Engineer'}</strong>
-                <span>{solvedIds.length} / {SAMPLE_QUESTIONS.length} Questions Attempted</span>
-              </div>
-
-              {/* Question Palette & Status Legend */}
-              <div style={{ padding: 14, border: '1px solid var(--cp-border)', borderRadius: 10, background: '#F8FAFC' }}>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, fontSize: 12, marginBottom: 12, color: 'var(--cp-text)' }}>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                    <span style={{ width: 12, height: 12, borderRadius: 3, background: '#16a34a', display: 'inline-block' }} /> Answered
-                  </span>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                    <span style={{ width: 12, height: 12, borderRadius: 3, background: '#dc2626', display: 'inline-block' }} /> Not Answered
-                  </span>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                    <span style={{ width: 12, height: 12, borderRadius: 3, background: '#7c3aed', display: 'inline-block' }} /> Marked for Review
-                  </span>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                    <span style={{ width: 12, height: 12, borderRadius: 3, background: 'linear-gradient(135deg, #7c3aed 50%, #16a34a 50%)', display: 'inline-block' }} /> Answered &amp; Saved for Review
-                  </span>
-                </div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                  {SAMPLE_QUESTIONS.map((q, idx) => {
-                    const isSolved = solvedIds.includes(q.id);
-                    const bg = isSolved ? '#16a34a' : '#dc2626';
-                    return (
-                      <span
-                        key={q.id}
-                        style={{
-                          width: 32,
-                          height: 32,
-                          borderRadius: 6,
-                          background: bg,
-                          color: '#FFFFFF',
-                          fontWeight: 700,
-                          fontSize: 13,
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                        }}
-                      >
-                        {idx + 1}
-                      </span>
-                    );
-                  })}
-                </div>
-              </div>
-              {SAMPLE_QUESTIONS.map((q) => {
-                const isSolved = solvedIds.includes(q.id);
-                return (
-                  <div key={q.id} style={{ padding: 14, border: '1px solid var(--cp-border)', borderRadius: 10, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
-                    <div>
-                      <div style={{ fontWeight: 600, fontSize: 14 }}>{q.title}</div>
-                      <div style={{ fontSize: 12, color: 'var(--cp-text-muted)' }}>{q.section} • {q.type}</div>
-                    </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                      <span className={`cp-badge ${isSolved ? 'cp-badge-success' : 'cp-badge-warning'}`}>
-                        {isSolved ? 'Solved' : 'Unsolved'}
-                      </span>
-                      <button type="button" className="cp-btn cp-btn-secondary cp-btn-sm" onClick={() => toggleSolve(q.id)}>
-                        {isSolved ? 'Solved ✓' : 'Solve'}
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-              <div style={{ display: 'flex', gap: 10, marginTop: 8 }}>
-                <button type="button" className="cp-btn cp-btn-danger" onClick={() => setFlowStep('submitted')}>Submit Assessment</button>
-                <button type="button" className="cp-btn cp-btn-secondary" onClick={() => setFlowStep('instructions')}>Back to Instructions</button>
-              </div>
-            </div>
+            <ProctoredExamRunner
+              apiFetch={apiFetch}
+              assessment={selectedAssessment}
+              onExit={() => {
+                setFlowStep('list');
+                setDeclared(false);
+              }}
+            />
           )}
 
           {flowStep === 'submitted' && (

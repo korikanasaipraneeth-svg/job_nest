@@ -6,6 +6,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { createCompanyRouter } from './companyRoutes.js';
 import { createSuperAdminRouter } from './superAdminRoutes.js';
+import { createExamRouter } from './examRoutes.js';
 import { initPostgresSchema, checkPostgresHealth } from './db/postgres.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -1013,6 +1014,8 @@ app.use(
     rateLimit,
   })
 );
+
+app.use('/api/exams', createExamRouter({ readDb, writeDb, requireCandidateAuth }));
 
 initPostgresSchema()
   .then((r) => {
