@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { CalendarCheck, Clock, FileText, CheckCircle2, Play, ArrowRight } from 'lucide-react';
 import { useCandidateAuth } from '../context/CandidateAuthContext';
 import ProctoredExamRunner from '../components/ProctoredExamRunner';
+import SystemChecksPanel from '../components/SystemChecksPanel';
 
 const SAMPLE_QUESTIONS = [
   { id: 'q1', section: 'Aptitude || Simplifying Algebraic Expressions', title: 'Q1: Quantitative Ability: Simplest Expression', type: 'MCQ' },
@@ -310,7 +311,7 @@ export default function InterviewsAssessments() {
                 <div style={{ borderRight: '1px solid var(--cp-border)', padding: 12, background: '#FAFAFA', display: 'flex', flexDirection: 'column', gap: 6 }}>
                   <button
                     type="button"
-                    onClick={() => setFlowStep('checks')}
+                    onClick={() => setFlowStep('system_checks')}
                     style={{ textAlign: 'left', padding: '10px 14px', borderRadius: 6, border: 'none', background: 'transparent', color: 'var(--cp-text-muted)', fontSize: 13.5, cursor: 'pointer' }}
                   >
                     System Checks
@@ -355,6 +356,18 @@ export default function InterviewsAssessments() {
                   </div>
                 </div>
               </div>
+            </div>
+          )}
+
+          {flowStep === 'system_checks' && (
+            <div style={{ display: 'grid', gap: 16 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <h3 style={{ fontSize: 17, fontWeight: 700, margin: 0 }}>Real-Time System Readiness Checks</h3>
+                <button type="button" className="cp-btn cp-btn-secondary cp-btn-sm" onClick={() => setFlowStep('declaration')}>
+                  Back to Declaration
+                </button>
+              </div>
+              <SystemChecksPanel apiFetch={apiFetch} onVerified={() => setFlowStep('declaration')} />
             </div>
           )}
 

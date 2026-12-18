@@ -74,6 +74,49 @@ function sanitizeQuestionsForCandidate(questions) {
 export function createExamRouter({ readDb, writeDb, requireCandidateAuth }) {
   const router = express.Router();
 
+  // 0. System Checks: Ping & Public IP + Verification Persistence
+  router.get('/system-checks/ping', (req, res) => {
+    const forwarded = req.headers['x-forwarded-for'];
+    const clientIp =
+      (typeof forwarded === 'string' ? forwarded.split(',')[0].trim() : null) ||
+      req.ip ||
+      req.socket?.remoteAddress ||
+      'unknown';
+    res.json({
+      ok: true,
+      clientIp,
+      serverTime: new Date().toISOString(),
+    });
+  });
+
+  router.post('/system-checks/verify', requireCandidateAuth, (req, res) => {
+    const { browserInfo, deviceInfo, networkInfo, locationInfo, checks, finalReadinessStatus } = req.body;
+    const forwarded = req.headers['x-forwarded-for'];
+    const publicIp =
+      (typeof forwarded === 'string' ? forwarded.split(',')[0].trim() : null) ||
+      req.ip ||
+      req.socket?.remoteAddress ||
+      'unknown';
+
+    const db = ensureExamCollections(readDb());
+    db.systemVerificationSessions ||= [];
+    const verificationSession = {
+      id: `syschk-${crypto.randomUUID()}`,
+      candidateId: req.candidateId,
+      publicIp,
+      browserInfo: browserInfo || {},
+      deviceInfo: deviceInfo || {},
+      networkInfo: networkInfo || {},
+      locationInfo: locationInfo || null,
+      checks: checks || {},
+      finalReadinessStatus: finalReadinessStatus || 'PASSED',
+      verifiedAt: new Date().toISOString(),
+    };
+    db.systemVerificationSessions.push(verificationSession);
+    writeDb(db);
+    res.status(201).json({ verificationSession });
+  });
+
   // 1. List available assessments (without answer keys)
   router.get('/assessments', requireCandidateAuth, (_req, res) => {
     const db = ensureExamCollections(readDb());
