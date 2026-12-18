@@ -220,21 +220,76 @@ export default function InterviewsAssessments() {
           )}
 
           {flowStep === 'checks' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-              <h3 style={{ fontSize: 16, fontWeight: 700 }}>System Checks</h3>
-              <div className="cp-grid-4">
-                {['System Time', 'Internet Speed', 'Operating System', 'Browser'].map((item) => (
-                  <div key={item} className="cp-card" style={{ padding: 14 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 600, fontSize: 14, color: 'var(--cp-success)' }}>
-                      <CheckCircle2 size={16} /> {item}
-                    </div>
-                    <p style={{ fontSize: 12, color: 'var(--cp-text-muted)', marginTop: 4 }}>Verified &amp; supported</p>
+            <div style={{ display: 'grid', gap: 20 }}>
+              {/* 3-Column Summary Card */}
+              <div
+                style={{
+                  background: '#FFFFFF',
+                  border: '1px solid var(--cp-border)',
+                  borderRadius: 10,
+                  padding: '18px 24px',
+                  boxShadow: '0 4px 16px rgba(15, 23, 42, 0.05)',
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
+                  gap: 16,
+                  alignItems: 'center',
+                }}
+              >
+                <div>
+                  <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--cp-text)' }}>
+                    {selectedAssessment?.duration || '1 hour'}
                   </div>
-                ))}
+                  <div style={{ fontSize: 12, color: 'var(--cp-text-muted)' }}>to take this assessment</div>
+                </div>
+                <div>
+                  <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--cp-text)' }}>
+                    {selectedAssessment?.questions || 36}
+                  </div>
+                  <div style={{ fontSize: 12, color: 'var(--cp-text-muted)' }}>problems to be solved</div>
+                </div>
+                <div>
+                  <div style={{ fontSize: 12.5, color: 'var(--cp-text)', fontWeight: 600 }}>
+                    Starts {selectedAssessment?.startsAt || '18 Dec 2026, 11:38 AM'}
+                  </div>
+                  <div style={{ fontSize: 12.5, color: 'var(--cp-text-muted)' }}>
+                    Ends {selectedAssessment?.endsAt || '18 Dec 2027, 11:38 AM'}
+                  </div>
+                </div>
               </div>
-              <div style={{ display: 'flex', gap: 10 }}>
-                <button type="button" className="cp-btn cp-btn-secondary" onClick={() => setFlowStep('instructions')}>Previous</button>
-                <button type="button" className="cp-btn cp-btn-primary" onClick={() => setFlowStep('declaration')}>Next: Declaration</button>
+
+              {/* 7-Point Assessment Instructions */}
+              <div style={{ padding: 24, background: '#FFFFFF', borderRadius: 10, border: '1px solid var(--cp-border)' }}>
+                <div style={{ fontSize: 13.5, fontWeight: 700, letterSpacing: '0.03em', color: 'var(--cp-text-muted)', borderBottom: '1px solid var(--cp-border)', paddingBottom: 10, marginBottom: 16 }}>
+                  ASSESSMENT INSTRUCTIONS
+                </div>
+                <ol style={{ paddingLeft: 20, fontSize: 13.5, color: 'var(--cp-text)', lineHeight: 1.9, margin: 0, display: 'grid', gap: 8 }}>
+                  <li>This is an online test.</li>
+                  <li>Please make sure that you are using the latest version of the browser. We recommend using Google Chrome.</li>
+                  <li>It&apos;s mandatory to disable all the browser extensions and enabled Add-ons or open the assessment in incognito mode.</li>
+                  <li>
+                    If you are solving a coding problem, you will either be required to choose a programming language from the options that have been enabled by the administrator or choose your preferred programming language in case no options have been enabled by the administrator. <strong>Note:</strong> In case you&apos;re solving coding problems: All inputs are from STDIN and output to STDOUT.
+                  </li>
+                  <li>If test mandates you to use the webcam, please provide the required permissions and access.</li>
+                  <li>To know the results, please contact the administrator.</li>
+                  <li>To refer to the FAQ document, you can click on the HELP button which is present in the top right corner of the test environment.</li>
+                </ol>
+                <p style={{ fontSize: 13.5, color: 'var(--cp-text-muted)', marginTop: 18, marginBottom: 22 }}>
+                  Best wishes from {selectedAssessment?.provider || 'JobNest Campus'}!
+                </p>
+
+                <div style={{ display: 'flex', justifyContent: 'center', gap: 12, flexWrap: 'wrap' }}>
+                  <button type="button" className="cp-btn cp-btn-secondary" onClick={() => setFlowStep('instructions')}>
+                    Back
+                  </button>
+                  <button
+                    type="button"
+                    className="cp-btn cp-btn-primary"
+                    onClick={() => setFlowStep('declaration')}
+                    style={{ padding: '10px 28px', fontWeight: 700, letterSpacing: '0.03em' }}
+                  >
+                    ▶ START ASSESSMENT
+                  </button>
+                </div>
               </div>
             </div>
           )}
