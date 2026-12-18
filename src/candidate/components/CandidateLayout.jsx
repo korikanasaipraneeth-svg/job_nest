@@ -19,6 +19,7 @@ import {
   X,
 } from 'lucide-react';
 import { useCandidateAuth } from '../context/CandidateAuthContext';
+import PopupAdModal from '../../components/PopupAdModal';
 import '../candidate.css';
 
 const PRIMARY_NAV = [
@@ -180,6 +181,7 @@ export default function CandidateLayout() {
       <main className="cp-content" style={{ flex: 1 }}>
         <Outlet />
       </main>
+      <PopupAdModal />
     </div>
   );
 }

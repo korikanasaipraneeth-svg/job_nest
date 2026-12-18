@@ -57,7 +57,22 @@ export function createSuperAdminRouter({
       { id: 'cnt-2', type: 'FAQ', title: 'How do I verify my company?', status: 'Published', updatedAt: new Date().toISOString() },
     ];
     db.advertisements ||= [
-      { id: 'ad-1', title: 'Featured Employer Spotlight', advertiser: 'TCS Digital', placement: 'Homepage', status: 'Active', impressions: 1240, clicks: 84 },
+      {
+        id: 'ad-popup-1',
+        title: 'NATIONAL INNOVATION CHALLENGE 2.0',
+        subtitle: 'Innovate for a Better Tomorrow',
+        advertiser: 'Innomax × JobNest',
+        highlightText: '₹ 10,00,000 TOTAL CASH PRIZES',
+        detailLeft: '3rd & 4th Year Engineering Students',
+        detailRight: 'Team of 3–5 Students + 1 Faculty Mentor',
+        ctaText: 'Register Now',
+        ctaUrl: '/candidate/jobs',
+        deadlineText: 'Submission Deadline: 20th Dec 2026, 11:00 PM',
+        placement: 'Popup',
+        status: 'Active',
+        impressions: 1240,
+        clicks: 84,
+      },
     ];
     db.aiConfig ||= {
       atsKeywordMatching: true,
@@ -375,12 +390,57 @@ export function createSuperAdminRouter({
   });
 
   router.post('/advertisements', requireSuperAdminAuth, (req, res) => {
-    const { title, advertiser, placement } = req.body;
+    const {
+      title,
+      subtitle,
+      advertiser,
+      highlightText,
+      detailLeft,
+      detailRight,
+      ctaText,
+      ctaUrl,
+      deadlineText,
+      placement,
+    } = req.body;
+    if (!title || !advertiser) {
+      return res.status(400).json({ error: 'Title and advertiser are required.' });
+    }
     const db = ensureSuperAdminCollections(readDb());
-    const ad = { id: `ad-${crypto.randomUUID()}`, title, advertiser, placement: placement || 'Homepage', status: 'Active', impressions: 0, clicks: 0 };
-    db.advertisements.push(ad);
+    const ad = {
+      id: `ad-${crypto.randomUUID()}`,
+      title,
+      subtitle: subtitle || '',
+      advertiser,
+      highlightText: highlightText || '',
+      detailLeft: detailLeft || '',
+      detailRight: detailRight || '',
+      ctaText: ctaText || 'Learn More',
+      ctaUrl: ctaUrl || '/candidate/jobs',
+      deadlineText: deadlineText || '',
+      placement: placement || 'Popup',
+      status: 'Active',
+      impressions: 0,
+      clicks: 0,
+    };
+    db.advertisements.unshift(ad);
     writeDb(db);
     res.status(201).json({ ad });
+  });
+
+  router.patch('/advertisements/:id', requireSuperAdminAuth, (req, res) => {
+    const db = ensureSuperAdminCollections(readDb());
+    const idx = db.advertisements.findIndex((a) => a.id === req.params.id);
+    if (idx === -1) return res.status(404).json({ error: 'Advertisement not found.' });
+    db.advertisements[idx] = { ...db.advertisements[idx], ...req.body, id: db.advertisements[idx].id };
+    writeDb(db);
+    res.json({ ad: db.advertisements[idx] });
+  });
+
+  router.delete('/advertisements/:id', requireSuperAdminAuth, (req, res) => {
+    const db = ensureSuperAdminCollections(readDb());
+    db.advertisements = db.advertisements.filter((a) => a.id !== req.params.id);
+    writeDb(db);
+    res.json({ deleted: true });
   });
 
   // 13. FINANCE & SUBSCRIPTIONS

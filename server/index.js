@@ -318,6 +318,40 @@ app.get('/api/health', async (_req, res) => {
   res.json({ status: 'ok', service: 'jobnest-portal-api', postgres: pg });
 });
 
+// PUBLIC POPUP ADVERTISEMENTS (managed by Super Admin)
+app.get('/api/advertisements/popup', (_req, res) => {
+  const db = readDb();
+  const ads = Array.isArray(db.advertisements) ? db.advertisements : [];
+  const activePopup =
+    ads.find((a) => a.status === 'Active' && (a.placement === 'Popup' || a.placement === 'All')) ||
+    null;
+  res.json({ ad: activePopup });
+});
+
+app.post('/api/advertisements/:id/impression', (req, res) => {
+  const db = readDb();
+  if (Array.isArray(db.advertisements)) {
+    const ad = db.advertisements.find((a) => a.id === req.params.id);
+    if (ad) {
+      ad.impressions = (ad.impressions || 0) + 1;
+      writeDb(db);
+    }
+  }
+  res.json({ ok: true });
+});
+
+app.post('/api/advertisements/:id/click', (req, res) => {
+  const db = readDb();
+  if (Array.isArray(db.advertisements)) {
+    const ad = db.advertisements.find((a) => a.id === req.params.id);
+    if (ad) {
+      ad.clicks = (ad.clicks || 0) + 1;
+      writeDb(db);
+    }
+  }
+  res.json({ ok: true });
+});
+
 // 1. REGISTER
 app.post('/api/candidate/register', rateLimit(15, 60000), (req, res) => {
   const { fullName, email, mobile, password, location, experienceLevel, careerInterest } = req.body;
