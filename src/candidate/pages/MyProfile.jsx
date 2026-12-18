@@ -237,23 +237,132 @@ export default function MyProfile() {
       </div>
 
       {showPostModal && (
-        <div style={{ position: 'fixed', inset: 0, zIndex: 120, background: 'rgba(23,27,58,0.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-          <form onSubmit={handlePublishPost} className="cp-card" style={{ width: '100%', maxWidth: 540, padding: 24 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-              <strong style={{ fontSize: 16 }}>{form.fullName || 'Candidate'} • Post to Anyone</strong>
-              <button type="button" onClick={() => setShowPostModal(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 18 }}>✕</button>
+        <div
+          onClick={() => setShowPostModal(false)}
+          style={{ position: 'fixed', inset: 0, zIndex: 120, background: 'rgba(15,23,42,0.55)', backdropFilter: 'blur(3px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}
+        >
+          <form
+            onClick={(e) => e.stopPropagation()}
+            onSubmit={handlePublishPost}
+            className="cp-card"
+            style={{ width: '100%', maxWidth: 580, padding: 22, borderRadius: 14 }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 14 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                <div
+                  style={{
+                    width: 44,
+                    height: 44,
+                    borderRadius: '50%',
+                    background: 'linear-gradient(135deg, #4f46e5, #7c3aed)',
+                    color: '#fff',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    fontWeight: 800,
+                    fontSize: 16,
+                  }}
+                >
+                  {(form.fullName || 'C').slice(0, 1).toUpperCase()}
+                </div>
+                <div>
+                  <div style={{ fontWeight: 700, fontSize: 15 }}>{form.fullName || 'Candidate'}</div>
+                  <div style={{ display: 'flex', gap: 6, marginTop: 4, flexWrap: 'wrap' }}>
+                    <span style={{ fontSize: 11.5, padding: '3px 10px', borderRadius: 999, border: '1px solid var(--cp-border)', background: '#F8FAFC', fontWeight: 600 }}>
+                      👁 Post to Anyone ▾
+                    </span>
+                    <span style={{ fontSize: 11.5, padding: '3px 10px', borderRadius: 999, border: '1px solid var(--cp-border)', background: '#F8FAFC', fontWeight: 600 }}>
+                      💬 Comments: Anyone ▾
+                    </span>
+                  </div>
+                </div>
+              </div>
+              <button type="button" onClick={() => setShowPostModal(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 20, color: 'var(--cp-text-muted)' }}>
+                ✕
+              </button>
             </div>
+
             <textarea
               className="cp-textarea"
-              rows={5}
-              placeholder="Share your thoughts ..."
+              rows={6}
+              placeholder="What do you want to talk about?"
               value={postText}
               onChange={(e) => setPostText(e.target.value)}
-              style={{ marginBottom: 16 }}
+              style={{ marginBottom: 12, border: 'none', fontSize: 15, resize: 'vertical', padding: 8 }}
             />
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
-              <button type="button" className="cp-btn cp-btn-secondary" onClick={() => setShowPostModal(false)}>Cancel</button>
-              <button type="submit" className="cp-btn cp-btn-primary" disabled={!postText.trim()}>Post</button>
+
+            {/* Bottom LinkedIn-style Toolbar */}
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, borderTop: '1px solid var(--cp-border)', paddingTop: 12 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!postText.trim()) return;
+                    setPostText((prev) => `${prev.trim()}\n\n#JobNest #CareerGrowth #Hiring`);
+                  }}
+                  style={{
+                    padding: '6px 12px',
+                    borderRadius: 999,
+                    border: '1px solid var(--cp-border)',
+                    background: '#FFFBEB',
+                    color: '#92400E',
+                    fontSize: 12.5,
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  ✨ Polish your post
+                </button>
+                <button
+                  type="button"
+                  title="Add Emoji"
+                  onClick={() => setPostText((prev) => `${prev} 🚀`)}
+                  style={{ width: 34, height: 34, borderRadius: '50%', border: '1px solid var(--cp-border)', background: '#F8FAFC', cursor: 'pointer', fontSize: 15 }}
+                >
+                  😊
+                </button>
+                <button
+                  type="button"
+                  title="Bold"
+                  onClick={() => setPostText((prev) => `${prev} **highlight**`)}
+                  style={{ width: 34, height: 34, borderRadius: '50%', border: '1px solid var(--cp-border)', background: '#F8FAFC', cursor: 'pointer', fontWeight: 800, fontSize: 14 }}
+                >
+                  B
+                </button>
+                <label
+                  title="Upload Image, Video, or Document"
+                  style={{
+                    width: 34,
+                    height: 34,
+                    borderRadius: '50%',
+                    border: '1px solid var(--cp-border)',
+                    background: '#F8FAFC',
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    fontSize: 15,
+                  }}
+                >
+                  🖼️
+                  <input
+                    type="file"
+                    accept="image/*,video/*,.pdf,.doc,.docx"
+                    style={{ display: 'none' }}
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) {
+                        setPostText((prev) => `${prev ? `${prev}\n` : ''}📎 Attached: ${file.name}`);
+                      }
+                    }}
+                  />
+                </label>
+              </div>
+
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button type="button" className="cp-btn cp-btn-secondary" onClick={() => setShowPostModal(false)}>Cancel</button>
+                <button type="submit" className="cp-btn cp-btn-primary" disabled={!postText.trim()}>Post</button>
+              </div>
             </div>
           </form>
         </div>
