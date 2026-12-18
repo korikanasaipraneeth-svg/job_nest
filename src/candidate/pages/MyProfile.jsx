@@ -34,14 +34,25 @@ export default function MyProfile() {
   const [postFilter, setPostFilter] = useState('Posts');
   const [showPostModal, setShowPostModal] = useState(false);
   const [postText, setPostText] = useState('');
+  const [postMedia, setPostMedia] = useState(null);
 
   const handlePublishPost = (e) => {
     e.preventDefault();
-    if (!postText.trim()) return;
-    const next = [{ id: Date.now(), author: form.fullName || 'Candidate', text: postText.trim(), createdAt: new Date().toLocaleString() }, ...posts];
+    if (!postText.trim() && !postMedia) return;
+    const next = [
+      {
+        id: Date.now(),
+        author: form.fullName || 'Candidate',
+        text: postText.trim(),
+        media: postMedia,
+        createdAt: new Date().toLocaleString(),
+      },
+      ...posts,
+    ];
     setPosts(next);
     localStorage.setItem('jobnest_profile_posts', JSON.stringify(next));
     setPostText('');
+    setPostMedia(null);
     setShowPostModal(false);
   };
 
@@ -230,6 +241,13 @@ export default function MyProfile() {
                 <div style={{ fontWeight: 700, fontSize: 13 }}>{p.author}</div>
                 <div style={{ fontSize: 11, color: 'var(--cp-text-muted)', marginBottom: 6 }}>{p.createdAt}</div>
                 <p style={{ fontSize: 14, lineHeight: 1.5 }}>{p.text}</p>
+                {p.media?.type?.startsWith('image/') && (
+                  <img
+                    src={p.media.url}
+                    alt={p.media.name}
+                    style={{ marginTop: 10, width: '100%', maxHeight: 320, objectFit: 'cover', borderRadius: 10, border: '1px solid var(--cp-border)' }}
+                  />
+                )}
               </div>
             ))}
           </div>
@@ -284,12 +302,29 @@ export default function MyProfile() {
 
             <textarea
               className="cp-textarea"
-              rows={6}
+              rows={5}
               placeholder="What do you want to talk about?"
               value={postText}
               onChange={(e) => setPostText(e.target.value)}
               style={{ marginBottom: 12, border: 'none', fontSize: 15, resize: 'vertical', padding: 8 }}
             />
+
+            {postMedia && (
+              <div style={{ position: 'relative', marginBottom: 12, borderRadius: 10, overflow: 'hidden', border: '1px solid var(--cp-border)', background: '#F8FAFC' }}>
+                <button
+                  type="button"
+                  onClick={() => setPostMedia(null)}
+                  style={{ position: 'absolute', top: 8, right: 8, width: 28, height: 28, borderRadius: '50%', border: 'none', background: 'rgba(15,23,42,0.75)', color: '#fff', cursor: 'pointer', fontSize: 14 }}
+                >
+                  ✕
+                </button>
+                {postMedia.type?.startsWith('image/') ? (
+                  <img src={postMedia.url} alt={postMedia.name} style={{ width: '100%', maxHeight: 260, objectFit: 'contain', display: 'block' }} />
+                ) : (
+                  <div style={{ padding: 14, fontSize: 13, fontWeight: 600 }}>📎 {postMedia.name}</div>
+                )}
+              </div>
+            )}
 
             {/* Bottom LinkedIn-style Toolbar */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, borderTop: '1px solid var(--cp-border)', paddingTop: 12 }}>
@@ -352,7 +387,11 @@ export default function MyProfile() {
                     onChange={(e) => {
                       const file = e.target.files?.[0];
                       if (file) {
-                        setPostText((prev) => `${prev ? `${prev}\n` : ''}📎 Attached: ${file.name}`);
+                        const reader = new FileReader();
+                        reader.onload = () => {
+                          setPostMedia({ url: reader.result, name: file.name, type: file.type });
+                        };
+                        reader.readAsDataURL(file);
                       }
                     }}
                   />
@@ -361,7 +400,7 @@ export default function MyProfile() {
 
               <div style={{ display: 'flex', gap: 8 }}>
                 <button type="button" className="cp-btn cp-btn-secondary" onClick={() => setShowPostModal(false)}>Cancel</button>
-                <button type="submit" className="cp-btn cp-btn-primary" disabled={!postText.trim()}>Post</button>
+                <button type="submit" className="cp-btn cp-btn-primary" disabled={!postText.trim() && !postMedia}>Post</button>
               </div>
             </div>
           </form>
