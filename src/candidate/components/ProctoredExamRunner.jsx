@@ -159,9 +159,45 @@ export default function ProctoredExamRunner({ apiFetch, assessment, onExit }) {
     };
     document.addEventListener('visibilitychange', onVisibilityChange);
     document.addEventListener('fullscreenchange', onFullscreenChange);
+
+    // Real-time Web Audio API voice-band monitoring
+    let audioCtx;
+    let audioTimer;
+    let sustainedFrames = 0;
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (AudioCtx && streamRef.current && streamRef.current.getAudioTracks().length > 0) {
+      try {
+        audioCtx = new AudioCtx();
+        const src = audioCtx.createMediaStreamSource(streamRef.current);
+        const analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 256;
+        src.connect(analyser);
+        const data = new Uint8Array(analyser.frequencyBinCount);
+        audioTimer = setInterval(() => {
+          analyser.getByteFrequencyData(data);
+          // Focus on human voice bins (~300Hz-3400Hz)
+          const voiceBins = data.slice(2, 24);
+          const avg = voiceBins.reduce((a, b) => a + b, 0) / voiceBins.length;
+          if (avg > 45) {
+            sustainedFrames += 1;
+            if (sustainedFrames >= 3) {
+              clearInterval(audioTimer);
+              reportViolation('AUDIO_VOICE_DETECTED', 'Human voice or unwanted background sound detected.');
+            }
+          } else {
+            sustainedFrames = 0;
+          }
+        }, 500);
+      } catch {
+        // Ignore AudioContext init errors
+      }
+    }
+
     return () => {
       document.removeEventListener('visibilitychange', onVisibilityChange);
       document.removeEventListener('fullscreenchange', onFullscreenChange);
+      if (audioTimer) clearInterval(audioTimer);
+      if (audioCtx) audioCtx.close?.().catch(() => {});
     };
   }, [session, result, terminatedReason, apiFetch]);
 

@@ -250,6 +250,8 @@ export function createExamRouter({ readDb, writeDb, requireCandidateAuth }) {
     let terminationReason = null;
     if (type === 'FULLSCREEN_EXIT') {
       terminationReason = 'Exited examination fullscreen mode.';
+    } else if (type === 'AUDIO_VOICE_DETECTED') {
+      terminationReason = 'Unwanted human voice or background audio detected during examination.';
     } else if (tabSwitches > 1) {
       terminationReason = 'Exceeded maximum permitted tab-switch violations (MAX_TAB_SWITCH_VIOLATIONS = 1).';
     } else if (sideLooks > 5) {
