@@ -12,6 +12,7 @@ export default function MessagingWorkspace({ apiFetch, candidateId, token }) {
   const [attachment, setAttachment] = useState(null);
   const [typingConvId, setTypingConvId] = useState(null);
   const [sending, setSending] = useState(false);
+  const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const socketRef = useRef(null);
   const bottomRef = useRef(null);
 
@@ -246,10 +247,42 @@ export default function MessagingWorkspace({ apiFetch, candidateId, token }) {
               <div ref={bottomRef} />
             </div>
 
-            <form onSubmit={handleSend} style={{ padding: 12, background: '#FFFFFF', borderTop: '1px solid var(--cp-border)', display: 'flex', alignItems: 'center', gap: 8 }}>
+            <form onSubmit={handleSend} style={{ position: 'relative', padding: 12, background: '#FFFFFF', borderTop: '1px solid var(--cp-border)', display: 'flex', alignItems: 'center', gap: 8 }}>
+              {showEmojiPicker && (
+                <div
+                  style={{
+                    position: 'absolute',
+                    bottom: 58,
+                    left: 12,
+                    background: '#FFFFFF',
+                    border: '1px solid var(--cp-border)',
+                    borderRadius: 12,
+                    padding: 10,
+                    boxShadow: '0 10px 28px rgba(15, 23, 42, 0.14)',
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(6, 1fr)',
+                    gap: 6,
+                    zIndex: 30,
+                  }}
+                >
+                  {['👍', '😊', '🎉', '🚀', '👏', '💼', '🙌', '❤️', '🔥', '✅', '💡', '👋'].map((em) => (
+                    <button
+                      key={em}
+                      type="button"
+                      onClick={() => {
+                        setText((prev) => `${prev}${em}`);
+                        setShowEmojiPicker(false);
+                      }}
+                      style={{ fontSize: 18, padding: 4, border: 'none', background: 'transparent', cursor: 'pointer', borderRadius: 6 }}
+                    >
+                      {em}
+                    </button>
+                  ))}
+                </div>
+              )}
               <button
                 type="button"
-                onClick={() => setText((prev) => `${prev} 👍`)}
+                onClick={() => setShowEmojiPicker((prev) => !prev)}
                 style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--cp-text-muted)' }}
                 title="Emoji"
               >
