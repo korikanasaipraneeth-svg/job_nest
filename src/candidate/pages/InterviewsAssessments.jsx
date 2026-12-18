@@ -16,6 +16,7 @@ export default function InterviewsAssessments() {
 
   // Assessment Flow: 'list' | 'instructions' | 'checks' | 'declaration' | 'running' | 'submitted'
   const [flowStep, setFlowStep] = useState('list');
+  const [selectedAssessment, setSelectedAssessment] = useState(null);
   const [declared, setDeclared] = useState(false);
   const [solvedIds, setSolvedIds] = useState([]);
 
