@@ -34,7 +34,19 @@ export function CandidateAuthProvider({ children }) {
         ...(currentToken ? { Authorization: `Bearer ${currentToken}` } : {}),
         ...(options.headers || {}),
       };
-      const res = await fetch(url, { ...options, headers });
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 25000);
+      let res;
+      try {
+        res = await fetch(url, { ...options, headers, signal: controller.signal });
+      } catch (e) {
+        if (e.name === 'AbortError') {
+          throw new Error('Server is waking up. Please try again in a few seconds.');
+        }
+        throw e;
+      } finally {
+        clearTimeout(timeoutId);
+      }
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         const err = new Error(data.error || 'Request failed');
