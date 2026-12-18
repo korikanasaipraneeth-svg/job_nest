@@ -295,17 +295,63 @@ export default function InterviewsAssessments() {
           )}
 
           {flowStep === 'declaration' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-              <h3 style={{ fontSize: 16, fontWeight: 700 }}>Candidate Declaration</h3>
-              <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, fontSize: 13, cursor: 'pointer', padding: 14, border: '1px solid var(--cp-border)', borderRadius: 10 }}>
-                <input type="checkbox" checked={declared} onChange={(e) => setDeclared(e.target.checked)} />
-                <span>I hereby declare that I have not impersonated anyone and all work submitted in this assessment will be my own.</span>
-              </label>
-              <div style={{ display: 'flex', gap: 10 }}>
-                <button type="button" className="cp-btn cp-btn-secondary" onClick={() => setFlowStep('checks')}>Previous</button>
-                <button type="button" className="cp-btn cp-btn-primary" disabled={!declared} onClick={() => setFlowStep('running')}>
-                  Proceed to Assessment
+            <div style={{ border: '1px solid var(--cp-border)', borderRadius: 12, overflow: 'hidden', background: '#FFFFFF' }}>
+              <div style={{ padding: '14px 20px', borderBottom: '1px solid var(--cp-border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#F8FAFC' }}>
+                <span style={{ fontSize: 15, fontWeight: 600, color: 'var(--cp-text)' }}>
+                  You&apos;re about to start this assessment
+                </span>
+                <button type="button" onClick={() => setFlowStep('checks')} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 18, color: 'var(--cp-text-muted)' }}>
+                  ×
                 </button>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '200px 1fr', minHeight: 280 }}>
+                <div style={{ borderRight: '1px solid var(--cp-border)', padding: 12, background: '#FAFAFA', display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  <button
+                    type="button"
+                    onClick={() => setFlowStep('checks')}
+                    style={{ textAlign: 'left', padding: '10px 14px', borderRadius: 6, border: 'none', background: 'transparent', color: 'var(--cp-text-muted)', fontSize: 13.5, cursor: 'pointer' }}
+                  >
+                    System Checks
+                  </button>
+                  <div
+                    style={{ textAlign: 'left', padding: '10px 14px', borderRadius: 6, background: '#4F6EF7', color: '#FFFFFF', fontSize: 13.5, fontWeight: 600 }}
+                  >
+                    Declaration
+                  </div>
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+                  <div style={{ padding: 24 }}>
+                    <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--cp-text-muted)', borderBottom: '1px solid var(--cp-border)', paddingBottom: 10, marginBottom: 18 }}>
+                      Declaration
+                    </div>
+                    <p style={{ fontSize: 13.5, color: 'var(--cp-text-muted)', marginBottom: 14 }}>Please agree to continue</p>
+                    <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, fontSize: 13.5, cursor: 'pointer', lineHeight: 1.6, color: 'var(--cp-text)' }}>
+                      <input
+                        type="checkbox"
+                        checked={declared}
+                        onChange={(e) => setDeclared(e.target.checked)}
+                        style={{ marginTop: 3, accentColor: '#4F6EF7', width: 16, height: 16 }}
+                      />
+                      <span>
+                        I hereby declare that I have not impersonated, or allowed myself to be impersonated by any person for the purposes of this assessment. All work submitted in this assessment will be my own work and does not involve plagiarism or teamwork.
+                      </span>
+                    </label>
+                  </div>
+                  <div style={{ padding: '14px 24px', borderTop: '1px solid var(--cp-border)', background: '#F8FAFC', display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+                    <button type="button" className="cp-btn cp-btn-secondary" onClick={() => setFlowStep('checks')}>
+                      PREVIOUS
+                    </button>
+                    <button
+                      type="button"
+                      className="cp-btn cp-btn-primary"
+                      disabled={!declared}
+                      onClick={() => setFlowStep('running')}
+                      style={{ background: declared ? '#4F6EF7' : undefined }}
+                    >
+                      PROCEED TO ASSESSMENT
+                    </button>
+                  </div>
+                </div>
               </div>
             </div>
           )}
@@ -313,8 +359,51 @@ export default function InterviewsAssessments() {
           {flowStep === 'running' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: 14, background: '#171B3A', color: '#FFFFFF', borderRadius: 12 }}>
-                <strong>Software Developer Engineer</strong>
+                <strong>{selectedAssessment?.title || 'Software Developer Engineer'}</strong>
                 <span>{solvedIds.length} / {SAMPLE_QUESTIONS.length} Questions Attempted</span>
+              </div>
+
+              {/* Question Palette & Status Legend */}
+              <div style={{ padding: 14, border: '1px solid var(--cp-border)', borderRadius: 10, background: '#F8FAFC' }}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, fontSize: 12, marginBottom: 12, color: 'var(--cp-text)' }}>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                    <span style={{ width: 12, height: 12, borderRadius: 3, background: '#16a34a', display: 'inline-block' }} /> Answered
+                  </span>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                    <span style={{ width: 12, height: 12, borderRadius: 3, background: '#dc2626', display: 'inline-block' }} /> Not Answered
+                  </span>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                    <span style={{ width: 12, height: 12, borderRadius: 3, background: '#7c3aed', display: 'inline-block' }} /> Marked for Review
+                  </span>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                    <span style={{ width: 12, height: 12, borderRadius: 3, background: 'linear-gradient(135deg, #7c3aed 50%, #16a34a 50%)', display: 'inline-block' }} /> Answered &amp; Saved for Review
+                  </span>
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                  {SAMPLE_QUESTIONS.map((q, idx) => {
+                    const isSolved = solvedIds.includes(q.id);
+                    const bg = isSolved ? '#16a34a' : '#dc2626';
+                    return (
+                      <span
+                        key={q.id}
+                        style={{
+                          width: 32,
+                          height: 32,
+                          borderRadius: 6,
+                          background: bg,
+                          color: '#FFFFFF',
+                          fontWeight: 700,
+                          fontSize: 13,
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}
+                      >
+                        {idx + 1}
+                      </span>
+                    );
+                  })}
+                </div>
               </div>
               {SAMPLE_QUESTIONS.map((q) => {
                 const isSolved = solvedIds.includes(q.id);
