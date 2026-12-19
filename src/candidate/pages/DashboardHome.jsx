@@ -227,6 +227,9 @@ export default function DashboardHome() {
                   }}
                 >
                   <div>
+                    <div style={{ display: 'inline-block', fontSize: 10.5, fontWeight: 700, letterSpacing: '0.04em', textTransform: 'uppercase', color: 'var(--cp-primary)', background: '#F5F3FF', padding: '3px 8px', borderRadius: 999, marginBottom: 8 }}>
+                      Active Hiring
+                    </div>
                     <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 3, color: '#0F172A' }}>{job.title}</div>
                     <div style={{ fontSize: 12.5, color: 'var(--cp-text-muted)', marginBottom: 12 }}>
                       {job.industry || 'Technology'} • {job.location}
@@ -255,11 +258,11 @@ export default function DashboardHome() {
                       </div>
                     </div>
                   </div>
-                  <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+                  <div style={{ display: 'flex', gap: 8, alignItems: 'center', width: '100%' }}>
                     <button
                       type="button"
                       className="cp-btn cp-btn-primary cp-btn-sm"
-                      style={{ flex: 1, whiteSpace: 'nowrap', borderRadius: 999, padding: '9px 16px', boxShadow: '0 4px 12px rgba(91, 33, 182, 0.25)' }}
+                      style={{ flex: 1, whiteSpace: 'nowrap', borderRadius: 999, padding: '8px 12px', fontSize: 12.5, boxShadow: '0 4px 12px rgba(91, 33, 182, 0.25)' }}
                       onClick={() => navigate('/candidate/interviews')}
                     >
                       Take readiness test
@@ -267,7 +270,7 @@ export default function DashboardHome() {
                     <button
                       type="button"
                       className="cp-btn cp-btn-secondary cp-btn-sm"
-                      style={{ whiteSpace: 'nowrap', borderRadius: 999, padding: '9px 16px' }}
+                      style={{ whiteSpace: 'nowrap', borderRadius: 999, padding: '8px 12px', fontSize: 12.5 }}
                       onClick={() => navigate(`/candidate/role/${encodeURIComponent(job.title)}`)}
                     >
                       Know more
