@@ -1,0 +1,213 @@
+export const RESUME_TEMPLATES = [
+  { id: 'ats-classic', name: 'ATS Classic', desc: 'Single-column B&W, ATS-friendly' },
+  { id: 'modern-professional', name: 'Modern Professional', desc: 'Clean hierarchy with accent color' },
+  { id: 'software-developer', name: 'Software Developer', desc: 'Tech skills & project-focused' },
+  { id: 'fresher-graduate', name: 'Fresher / Graduate', desc: 'Education-first & academic projects' },
+  { id: 'experienced-professional', name: 'Experienced Professional', desc: 'Experience-first career summary' },
+  { id: 'executive', name: 'Executive', desc: 'Leadership & career highlights' },
+  { id: 'creative', name: 'Creative', desc: 'Modern visual identity & portfolio' },
+  { id: 'academic', name: 'Academic', desc: 'Research, publications & education' },
+];
+
+export default function ResumeTemplateRenderer({
+  templateId = 'ats-classic',
+  data = {},
+  styleConfig = {},
+  sectionOrder = ['summary', 'experience', 'projects', 'education', 'skills', 'certifications'],
+  hiddenSections = [],
+}) {
+  const {
+    fontFamily = 'Inter, system-ui, sans-serif',
+    fontSize = 12.5,
+    accentColor = '#5B21B6',
+    marginPx = 28,
+  } = styleConfig;
+
+  const isBAndW = templateId === 'ats-classic';
+  const primary = isBAndW ? '#111827' : accentColor;
+  const p = data.personal || {};
+  const edu = data.education || [];
+  const exp = data.experience || [];
+  const proj = data.projects || [];
+  const certs = data.certifications || [];
+  const skills = data.skills?.technical || [];
+
+  const isVisible = (key) => !hiddenSections.includes(key);
+
+  const headingStyle = {
+    fontSize: fontSize + 1.5,
+    fontWeight: 700,
+    color: primary,
+    textTransform: 'uppercase',
+    letterSpacing: '0.05em',
+    borderBottom: `1.5px solid ${isBAndW ? '#111827' : primary}`,
+    paddingBottom: 3,
+    marginBottom: 8,
+    marginTop: 14,
+  };
+
+  const renderSection = (key) => {
+    if (!isVisible(key)) return null;
+
+    if (key === 'summary' && p.summary) {
+      return (
+        <div key="summary">
+          <div style={headingStyle}>Professional Summary</div>
+          <p style={{ margin: 0, lineHeight: 1.5, color: '#1f2937' }}>{p.summary}</p>
+        </div>
+      );
+    }
+
+    if (key === 'experience' && exp.length > 0) {
+      return (
+        <div key="experience">
+          <div style={headingStyle}>Work Experience</div>
+          {exp.map((ex, i) => (
+            <div key={ex.id || i} style={{ marginBottom: 10 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700 }}>
+                <span>{ex.jobTitle} — {ex.company}</span>
+                <span style={{ fontSize: fontSize - 1, color: '#4b5563' }}>
+                  {ex.startDate} – {ex.current ? 'Present' : ex.endDate}
+                </span>
+              </div>
+              {ex.responsibilities && (
+                <p style={{ margin: '3px 0 0', lineHeight: 1.45, color: '#374151' }}>{ex.responsibilities}</p>
+              )}
+            </div>
+          ))}
+        </div>
+      );
+    }
+
+    if (key === 'projects' && proj.length > 0) {
+      return (
+        <div key="projects">
+          <div style={headingStyle}>Projects</div>
+          {proj.map((pr, i) => (
+            <div key={pr.id || i} style={{ marginBottom: 8 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700 }}>
+                <span>{pr.title}</span>
+                {pr.duration && <span style={{ fontSize: fontSize - 1, color: '#4b5563' }}>{pr.duration}</span>}
+              </div>
+              {pr.description && <p style={{ margin: '2px 0 0', lineHeight: 1.45, color: '#374151' }}>{pr.description}</p>}
+              {pr.technologies?.length > 0 && (
+                <div style={{ fontSize: fontSize - 1, color: '#4b5563', marginTop: 2 }}>
+                  Tech: {pr.technologies.join(', ')}
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      );
+    }
+
+    if (key === 'education' && edu.length > 0) {
+      return (
+        <div key="education">
+          <div style={headingStyle}>Education</div>
+          {edu.map((ed, i) => (
+            <div key={ed.id || i} style={{ marginBottom: 8, display: 'flex', justifyContent: 'space-between' }}>
+              <div>
+                <div style={{ fontWeight: 700 }}>{ed.degree} {ed.department ? `in ${ed.department}` : ''}</div>
+                <div style={{ color: '#374151' }}>{ed.institution}</div>
+              </div>
+              <div style={{ textAlign: 'right', fontSize: fontSize - 1, color: '#4b5563' }}>
+                <div>{ed.graduationYear}</div>
+                {ed.cgpa && <div>CGPA/Score: {ed.cgpa}</div>}
+              </div>
+            </div>
+          ))}
+        </div>
+      );
+    }
+
+    if (key === 'skills' && skills.length > 0) {
+      return (
+        <div key="skills">
+          <div style={headingStyle}>Skills</div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+            {skills.map((s, i) => (
+              <span
+                key={i}
+                style={{
+                  padding: templateId === 'ats-classic' ? '0 4px' : '2px 8px',
+                  borderRadius: 4,
+                  background: isBAndW ? 'transparent' : `${primary}14`,
+                  border: isBAndW ? 'none' : `1px solid ${primary}30`,
+                  fontSize: fontSize - 0.5,
+                  color: '#111827',
+                }}
+              >
+                {s}{isBAndW && i < skills.length - 1 ? ' •' : ''}
+              </span>
+            ))}
+          </div>
+        </div>
+      );
+    }
+
+    if (key === 'certifications' && certs.length > 0) {
+      return (
+        <div key="certifications">
+          <div style={headingStyle}>Certifications</div>
+          {certs.map((c, i) => (
+            <div key={c.id || i} style={{ marginBottom: 4 }}>
+              <strong>{c.name}</strong> {c.issuer ? `— ${c.issuer}` : ''} {c.issueDate ? `(${c.issueDate})` : ''}
+            </div>
+          ))}
+        </div>
+      );
+    }
+
+    return null;
+  };
+
+  return (
+    <div
+      id="resume-print-area"
+      style={{
+        width: '100%',
+        maxWidth: 794,
+        minHeight: 1123,
+        margin: '0 auto',
+        background: '#FFFFFF',
+        color: '#111827',
+        fontFamily,
+        fontSize,
+        padding: marginPx,
+        boxShadow: '0 4px 20px rgba(15, 23, 42, 0.08)',
+        borderRadius: 4,
+        boxSizing: 'border-box',
+      }}
+    >
+      {/* Header */}
+      <div
+        style={{
+          borderBottom: templateId === 'modern-professional' || templateId === 'creative' ? `3px solid ${primary}` : '1px solid #d1d5db',
+          paddingBottom: 12,
+          marginBottom: 12,
+          textAlign: templateId === 'ats-classic' || templateId === 'academic' ? 'center' : 'left',
+        }}
+      >
+        <h1 style={{ margin: 0, fontSize: fontSize + 10, fontWeight: 800, color: primary }}>
+          {p.fullName || 'Your Name'}
+        </h1>
+        {p.professionalTitle && (
+          <div style={{ fontSize: fontSize + 1, fontWeight: 600, color: '#374151', marginTop: 2 }}>
+            {p.professionalTitle}
+          </div>
+        )}
+        <div style={{ fontSize: fontSize - 1, color: '#4b5563', marginTop: 6, display: 'flex', flexWrap: 'wrap', gap: 10, justifyContent: templateId === 'ats-classic' || templateId === 'academic' ? 'center' : 'flex-start' }}>
+          {p.email && <span>{p.email}</span>}
+          {p.phone && <span>• {p.phone}</span>}
+          {p.location && <span>• {p.location}</span>}
+          {p.linkedinUrl && <span>• {p.linkedinUrl}</span>}
+          {p.githubUrl && <span>• {p.githubUrl}</span>}
+        </div>
+      </div>
+
+      {/* Sections */}
+      {sectionOrder.map((sec) => renderSection(sec))}
+    </div>
+  );
+}

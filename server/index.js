@@ -9,6 +9,7 @@ import { Server as SocketIOServer } from 'socket.io';
 import { createCompanyRouter } from './companyRoutes.js';
 import { createSuperAdminRouter } from './superAdminRoutes.js';
 import { createExamRouter } from './examRoutes.js';
+import { createResumeRouter } from './resumeRoutes.js';
 import { createMessagingRouter } from './messagingRoutes.js';
 import { initPostgresSchema, checkPostgresHealth } from './db/postgres.js';
 
@@ -1054,6 +1055,7 @@ io.on('connection', (socket) => {
 });
 
 app.use('/api/exams', createExamRouter({ readDb, writeDb, requireCandidateAuth, io }));
+app.use('/api/candidate/resume-engine', createResumeRouter({ readDb, writeDb, requireCandidateAuth }));
 app.use('/api/messages', createMessagingRouter({ readDb, writeDb, requireCandidateAuth, io, onlineUsers }));
 
 initPostgresSchema()
