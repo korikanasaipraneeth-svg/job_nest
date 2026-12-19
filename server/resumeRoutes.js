@@ -2,8 +2,12 @@ import express from 'express';
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
-import zlib from 'zlib';
+import { createRequire } from 'module';
 import { fileURLToPath } from 'url';
+import Tesseract from 'tesseract.js';
+
+const require = createRequire(import.meta.url);
+const pdfParse = require('pdf-parse');
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const RESUME_STORAGE_DIR = path.join(__dirname, 'data', 'resumes');
@@ -126,34 +130,27 @@ function isCleanText(str) {
   return alphaCount / str.length > 0.85;
 }
 
-function extractTextFromBuffer(buffer, ext) {
+async function extractTextFromBuffer(buffer, ext) {
   if (ext === '.pdf') {
-    const raw = buffer.toString('latin1');
-    const chunks = [];
-
-    // 1. Decompress FlateDecode streams using Node's built-in zlib
-    const streamRegex = /stream\r?\n([\s\S]*?)\r?\nendstream/g;
-    let match;
-    while ((match = streamRegex.exec(raw)) !== null) {
-      const streamBuf = Buffer.from(match[1], 'latin1');
-      let decoded = '';
-      try {
-        decoded = zlib.inflateSync(streamBuf).toString('latin1');
-      } catch {
-        decoded = match[1];
-      }
-      const textOps = decoded.match(/\(([^()]{2,200})\)/g) || [];
-      for (const op of textOps) {
-        const inner = op.slice(1, -1).replace(/\\([()\\])/g, '$1').trim();
-        if (isCleanText(inner)) chunks.push(inner);
-      }
+    try {
+      const data = await pdfParse(buffer);
+      const text = (data?.text || '').replace(/\s+/g, ' ').trim();
+      return {
+        text,
+        docType: text.length > 40 ? 'EXTRACTABLE_PDF' : 'SCANNED_OR_IMAGE_PDF',
+      };
+    } catch {
+      return { text: '', docType: 'SCANNED_OR_IMAGE_PDF' };
     }
-
-    const text = chunks.join(' ').replace(/\s+/g, ' ').trim();
-    return {
-      text,
-      docType: text.length > 50 ? 'EXTRACTABLE_PDF' : 'SCANNED_OR_IMAGE_PDF',
-    };
+  }
+  if (['.jpg', '.jpeg', '.png'].includes(ext)) {
+    try {
+      const { data } = await Tesseract.recognize(buffer, 'eng');
+      const text = (data?.text || '').replace(/\s+/g, ' ').trim();
+      return { text, docType: 'IMAGE_OCR_DOCUMENT' };
+    } catch {
+      return { text: '', docType: 'IMAGE_DOCUMENT' };
+    }
   }
   if (ext === '.docx' || ext === '.doc') {
     const utf = buffer.toString('utf8');
@@ -166,7 +163,7 @@ function extractTextFromBuffer(buffer, ext) {
       .trim();
     return { text: xmlText, docType: 'DOCX_DOCUMENT' };
   }
-  return { text: '', docType: 'IMAGE_DOCUMENT' };
+  return { text: '', docType: 'UNKNOWN_DOCUMENT' };
 }
 
 function parseResumeTextToStructured(text = '') {
@@ -392,7 +389,7 @@ export function createResumeRouter({ readDb, writeDb, requireCandidateAuth }) {
   });
 
   // 9. Upload & OCR/Text Extraction
-  router.post('/upload-extract', requireCandidateAuth, (req, res) => {
+  router.post('/upload-extract', requireCandidateAuth, async (req, res) => {
     const { fileName, fileBase64 } = req.body;
     if (!fileName || !fileBase64) {
       return res.status(400).json({ error: 'File name and file content are required.' });
@@ -415,7 +412,7 @@ export function createResumeRouter({ readDb, writeDb, requireCandidateAuth }) {
     fs.mkdirSync(userDir, { recursive: true });
     fs.writeFileSync(path.join(userDir, safeName), buffer);
 
-    const { text, docType } = extractTextFromBuffer(buffer, ext);
+    const { text, docType } = await extractTextFromBuffer(buffer, ext);
     const parsed = parseResumeTextToStructured(text);
 
     const db = ensureResumeCollections(readDb());
