@@ -11,6 +11,8 @@ export const RESUME_TEMPLATES = [
   { id: 'two-column-pro', name: 'Two-Column Pro', desc: 'Structured header & crisp dividers', accent: '#7C3AED' },
   { id: 'tech-lead', name: 'Tech Lead', desc: 'Architecture, impact & team leadership', accent: '#0284C7' },
   { id: 'product-design', name: 'Product & Design', desc: 'Case studies, UX & product metrics', accent: '#E11D48' },
+  { id: 'consulting', name: 'Consulting', desc: 'Structured executive & analytical layout', accent: '#0F172A' },
+  { id: 'startup', name: 'Startup', desc: 'Bold modern header & high-impact tags', accent: '#EA580C' },
 ];
 
 export const SAMPLE_PREVIEW_DATA = {
@@ -187,6 +189,59 @@ export default function ResumeTemplateRenderer({
     return null;
   };
 
+  const isSidebarLayout = ['two-column-pro', 'creative', 'product-design'].includes(templateId);
+  const isDarkBanner = ['executive', 'tech-lead', 'startup'].includes(templateId);
+
+  if (isSidebarLayout) {
+    return (
+      <div
+        id="resume-print-area"
+        style={{
+          width: '100%',
+          maxWidth: 794,
+          minHeight: 1123,
+          margin: '0 auto',
+          background: '#FFFFFF',
+          color: '#111827',
+          fontFamily,
+          fontSize,
+          display: 'grid',
+          gridTemplateColumns: '250px 1fr',
+          boxShadow: '0 4px 20px rgba(15, 23, 42, 0.08)',
+          borderRadius: 4,
+          overflow: 'hidden',
+          boxSizing: 'border-box',
+        }}
+      >
+        <div style={{ background: `${primary}12`, borderRight: `2px solid ${primary}25`, padding: 22 }}>
+          <h1 style={{ margin: 0, fontSize: fontSize + 8, fontWeight: 800, color: primary }}>
+            {p.fullName || 'Your Name'}
+          </h1>
+          {p.professionalTitle && (
+            <div style={{ fontSize: fontSize, fontWeight: 600, color: '#374151', marginTop: 4 }}>
+              {p.professionalTitle}
+            </div>
+          )}
+          <div style={{ fontSize: fontSize - 1, color: '#4b5563', marginTop: 12, display: 'grid', gap: 4 }}>
+            {p.email && <span>{p.email}</span>}
+            {p.phone && <span>{p.phone}</span>}
+            {p.location && <span>{p.location}</span>}
+            {p.linkedinUrl && <span>{p.linkedinUrl}</span>}
+            {p.githubUrl && <span>{p.githubUrl}</span>}
+          </div>
+          {renderSection('skills')}
+          {renderSection('education')}
+          {renderSection('certifications')}
+        </div>
+        <div style={{ padding: marginPx }}>
+          {renderSection('summary')}
+          {renderSection('experience')}
+          {renderSection('projects')}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div
       id="resume-print-area"
@@ -199,30 +254,37 @@ export default function ResumeTemplateRenderer({
         color: '#111827',
         fontFamily,
         fontSize,
-        padding: marginPx,
+        padding: isDarkBanner ? 0 : marginPx,
         boxShadow: '0 4px 20px rgba(15, 23, 42, 0.08)',
         borderRadius: 4,
+        overflow: 'hidden',
         boxSizing: 'border-box',
       }}
     >
       {/* Header */}
       <div
         style={{
-          borderBottom: templateId === 'modern-professional' || templateId === 'creative' ? `3px solid ${primary}` : '1px solid #d1d5db',
-          paddingBottom: 12,
+          background: isDarkBanner ? primary : 'transparent',
+          color: isDarkBanner ? '#FFFFFF' : 'inherit',
+          borderBottom: isDarkBanner
+            ? 'none'
+            : templateId === 'modern-professional' || templateId === 'consulting'
+            ? `3px solid ${primary}`
+            : '1px solid #d1d5db',
+          padding: isDarkBanner ? '24px 28px' : '0 0 12px 0',
           marginBottom: 12,
           textAlign: templateId === 'ats-classic' || templateId === 'academic' ? 'center' : 'left',
         }}
       >
-        <h1 style={{ margin: 0, fontSize: fontSize + 10, fontWeight: 800, color: primary }}>
+        <h1 style={{ margin: 0, fontSize: fontSize + 10, fontWeight: 800, color: isDarkBanner ? '#FFFFFF' : primary }}>
           {p.fullName || 'Your Name'}
         </h1>
         {p.professionalTitle && (
-          <div style={{ fontSize: fontSize + 1, fontWeight: 600, color: '#374151', marginTop: 2 }}>
+          <div style={{ fontSize: fontSize + 1, fontWeight: 600, color: isDarkBanner ? '#E2E8F0' : '#374151', marginTop: 2 }}>
             {p.professionalTitle}
           </div>
         )}
-        <div style={{ fontSize: fontSize - 1, color: '#4b5563', marginTop: 6, display: 'flex', flexWrap: 'wrap', gap: 10, justifyContent: templateId === 'ats-classic' || templateId === 'academic' ? 'center' : 'flex-start' }}>
+        <div style={{ fontSize: fontSize - 1, color: isDarkBanner ? '#CBD5E1' : '#4b5563', marginTop: 6, display: 'flex', flexWrap: 'wrap', gap: 10, justifyContent: templateId === 'ats-classic' || templateId === 'academic' ? 'center' : 'flex-start' }}>
           {p.email && <span>{p.email}</span>}
           {p.phone && <span>• {p.phone}</span>}
           {p.location && <span>• {p.location}</span>}
@@ -232,7 +294,9 @@ export default function ResumeTemplateRenderer({
       </div>
 
       {/* Sections */}
-      {sectionOrder.map((sec) => renderSection(sec))}
+      <div style={{ padding: isDarkBanner ? `0 ${marginPx}px ${marginPx}px` : 0 }}>
+        {sectionOrder.map((sec) => renderSection(sec))}
+      </div>
     </div>
   );
 }
