@@ -93,10 +93,10 @@ export function CandidateAuthProvider({ children }) {
     return data.candidate;
   };
 
-  const completeVerificationLogin = (newToken, cand) => {
+  const completeVerificationLogin = useCallback((newToken, cand) => {
     saveToken(newToken, true);
     setCandidate(cand);
-  };
+  }, []);
 
   const logout = () => {
     saveToken(null);

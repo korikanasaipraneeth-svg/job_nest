@@ -52,10 +52,11 @@ export default function ProctoredExamRunner({ apiFetch, assessment, onExit }) {
         }
       })
       .catch((err) => {
-        if (err?.session && (err?.lifecycleState === 'TERMINATED' || err?.lifecycleState === 'RETAKE_PENDING')) {
-          setSession(err.session);
-          setTerminatedReason(err.terminationReason || err.error);
-          if (err.lifecycleState === 'RETAKE_PENDING') {
+        const d = err?.data || err;
+        if (d?.session && (d?.lifecycleState === 'TERMINATED' || d?.lifecycleState === 'RETAKE_PENDING')) {
+          setSession(d.session);
+          setTerminatedReason(d.terminationReason || d.error || err?.message);
+          if (d.lifecycleState === 'RETAKE_PENDING') {
             setRetakeStatus('RETAKE_PENDING');
           }
           return;
@@ -196,7 +197,7 @@ export default function ProctoredExamRunner({ apiFetch, assessment, onExit }) {
           if (avg > 45) {
             sustainedFrames += 1;
             if (sustainedFrames >= 3) {
-              clearInterval(audioTimer);
+              sustainedFrames = 0;
               reportViolation('AUDIO_VOICE_DETECTED', 'Human voice or unwanted background sound detected.');
             }
           } else {

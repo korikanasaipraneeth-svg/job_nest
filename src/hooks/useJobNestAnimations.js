@@ -69,7 +69,7 @@ export function useJobNestAnimations() {
         .from('.popular-searches', { y: 14, opacity: 0, duration: 0.5 }, '-=0.35')
         .from('.hero-person-img', { y: 28, opacity: 0, scale: 0.96, duration: 0.75 }, '-=0.55')
         .from(
-          '.floating-card',
+          '.float-card',
           {
             y: 20,
             opacity: 0,
@@ -81,14 +81,14 @@ export function useJobNestAnimations() {
         );
 
       // Gentle continuous float on hero floating badges
-      gsap.to('.floating-card-top', {
+      gsap.to('.float-card-opportunity', {
         y: -8,
         duration: 2.8,
         repeat: -1,
         yoyo: true,
         ease: 'sine.inOut',
       });
-      gsap.to('.floating-card-mid', {
+      gsap.to('.float-card-submitted', {
         y: 7,
         duration: 3.2,
         repeat: -1,
@@ -96,7 +96,7 @@ export function useJobNestAnimations() {
         ease: 'sine.inOut',
         delay: 0.4,
       });
-      gsap.to('.floating-card-bottom', {
+      gsap.to('.float-card-career', {
         y: -6,
         duration: 3.0,
         repeat: -1,
@@ -106,13 +106,13 @@ export function useJobNestAnimations() {
       });
 
       // Trusted companies bar reveal
-      gsap.from('.trusted-bar', {
+      gsap.from('.trusted-section', {
         y: 28,
         opacity: 0,
         duration: 0.7,
         ease: 'power3.out',
         scrollTrigger: {
-          trigger: '.trusted-bar',
+          trigger: '.trusted-section',
           start: 'top 88%',
           once: true,
         },
@@ -138,14 +138,14 @@ export function useJobNestAnimations() {
         stagger: 0.15,
         ease: 'power3.out',
         scrollTrigger: {
-          trigger: '.path-grid',
+          trigger: '.path-cards-grid',
           start: 'top 85%',
           once: true,
         },
       });
 
       // Trending / Popular Searches section
-      gsap.from('.trending-left', {
+      gsap.from('.trending-intro', {
         x: -24,
         opacity: 0,
         duration: 0.7,
@@ -197,7 +197,7 @@ export function useJobNestAnimations() {
       });
 
       // Mobile App Showcase
-      gsap.from('.app-left', {
+      gsap.from('.app-content', {
         x: -24,
         opacity: 0,
         duration: 0.7,
@@ -209,7 +209,7 @@ export function useJobNestAnimations() {
         },
       });
 
-      gsap.from('.app-phone-mockup', {
+      gsap.from('.app-mockup-wrap', {
         y: 32,
         opacity: 0,
         scale: 0.96,
@@ -223,26 +223,26 @@ export function useJobNestAnimations() {
       });
 
       // Tech Companies Bubbles
-      gsap.from('.tech-card', {
+      gsap.from('.tech-connect-section', {
         y: 28,
         opacity: 0,
         duration: 0.7,
         ease: 'power3.out',
         scrollTrigger: {
-          trigger: '.tech-card',
+          trigger: '.tech-connect-section',
           start: 'top 85%',
           once: true,
         },
       });
 
       // Explore Jobs Directory
-      gsap.from('.explore-card', {
+      gsap.from('.explore-section', {
         y: 24,
         opacity: 0,
         duration: 0.65,
         ease: 'power3.out',
         scrollTrigger: {
-          trigger: '.explore-card',
+          trigger: '.explore-section',
           start: 'top 86%',
           once: true,
         },

@@ -66,7 +66,7 @@ export default function SuperAdminAds() {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
         <div>
           <h1 style={{ fontSize: 20, fontWeight: 700, margin: 0 }}>Advertisement &amp; Popup Ad Management</h1>
-          <p style={{ fontSize: 13, color: 'var(--cp-muted)', marginTop: 4 }}>
+          <p style={{ fontSize: 13, color: 'var(--cp-text-muted)', marginTop: 4 }}>
             Create and control live popup advertisements shown to candidates.
           </p>
         </div>
@@ -196,7 +196,7 @@ export default function SuperAdminAds() {
       )}
 
       {ads.length === 0 ? (
-        <p style={{ color: 'var(--cp-muted)', fontSize: 14 }}>No advertisements configured yet.</p>
+        <p style={{ color: 'var(--cp-text-muted)', fontSize: 14 }}>No advertisements configured yet.</p>
       ) : (
         ads.map((a) => (
           <div
@@ -215,16 +215,16 @@ export default function SuperAdminAds() {
           >
             <div>
               <div style={{ fontWeight: 700, fontSize: 15 }}>{a.title}</div>
-              <div style={{ fontSize: 13, color: 'var(--cp-muted)', marginTop: 2 }}>
+              <div style={{ fontSize: 13, color: 'var(--cp-text-muted)', marginTop: 2 }}>
                 {a.advertiser} • Placement: <strong>{a.placement}</strong>
                 {a.highlightText ? ` • ${a.highlightText}` : ''}
               </div>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <span style={{ fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 4, color: 'var(--cp-muted)' }}>
+              <span style={{ fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 4, color: 'var(--cp-text-muted)' }}>
                 <Eye size={14} /> {a.impressions || 0}
               </span>
-              <span style={{ fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 4, color: 'var(--cp-muted)' }}>
+              <span style={{ fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 4, color: 'var(--cp-text-muted)' }}>
                 <MousePointerClick size={14} /> {a.clicks || 0}
               </span>
               <span className={`cp-badge ${a.status === 'Active' ? 'cp-badge-success' : 'cp-badge-warning'}`}>

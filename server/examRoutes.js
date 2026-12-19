@@ -122,8 +122,21 @@ function isTechnicalTermination(reason = '') {
   );
 }
 
-export function createExamRouter({ readDb, writeDb, requireCandidateAuth, io }) {
+export function createExamRouter({ readDb, writeDb, requireCandidateAuth, verifyToken, io }) {
   const router = express.Router();
+
+  function requireExamAdminAuth(req, res, next) {
+    const authHeader = req.headers.authorization || '';
+    const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : req.query?.token || null;
+    const payload = verifyToken ? verifyToken(token) : null;
+    if (!payload || (payload.scope !== 'super_admin' && payload.scope !== 'company')) {
+      return res.status(401).json({ error: 'Unauthorized. Administrator or recruiter access required.' });
+    }
+    req.adminId = payload.id;
+    req.adminScope = payload.scope;
+    req.adminRole = payload.role;
+    next();
+  }
 
   // 0. System Checks: Ping & Public IP + Verification Persistence
   router.get('/system-checks/ping', (req, res) => {
@@ -287,7 +300,7 @@ export function createExamRouter({ readDb, writeDb, requireCandidateAuth, io }) 
     const session = {
       id: `exam-${crypto.randomUUID()}`,
       candidateId: req.candidateId,
-      candidateName: candidate?.name || 'Candidate',
+      candidateName: candidate?.fullName || candidate?.name || 'Candidate',
       candidateEmail: candidate?.email || '',
       assessmentId: assessment.id,
       attemptNumber: candidateSessions.length + 1,
@@ -643,7 +656,7 @@ export function createExamRouter({ readDb, writeDb, requireCandidateAuth, io }) 
   });
 
   // 6. Live Recruiter & Admin Monitoring endpoints
-  router.get('/monitor', (_req, res) => {
+  router.get('/monitor', requireExamAdminAuth, (_req, res) => {
     const db = ensureExamCollections(readDb());
     const sessions = db.examSessions
       .slice(-25)
@@ -666,7 +679,7 @@ export function createExamRouter({ readDb, writeDb, requireCandidateAuth, io }) 
     res.json({ sessions });
   });
 
-  router.get('/admin/retake-requests', (_req, res) => {
+  router.get('/admin/retake-requests', requireExamAdminAuth, (_req, res) => {
     const db = ensureExamCollections(readDb());
     res.json({
       retakeRequests: [...db.examRetakeRequests].reverse(),
@@ -674,7 +687,7 @@ export function createExamRouter({ readDb, writeDb, requireCandidateAuth, io }) 
     });
   });
 
-  router.post('/admin/retake-requests/:requestId/review', (req, res) => {
+  router.post('/admin/retake-requests/:requestId/review', requireExamAdminAuth, (req, res) => {
     const { decision, adminNote = '' } = req.body; // 'APPROVED' | 'REJECTED'
     if (!['APPROVED', 'REJECTED'].includes(decision)) {
       return res.status(400).json({ error: 'Decision must be APPROVED or REJECTED.' });
@@ -704,7 +717,7 @@ export function createExamRouter({ readDb, writeDb, requireCandidateAuth, io }) 
     res.json({ retakeRequest: retakeReq });
   });
 
-  router.get('/admin/sessions/:id/evidence', (req, res) => {
+  router.get('/admin/sessions/:id/evidence', requireExamAdminAuth, (req, res) => {
     const db = ensureExamCollections(readDb());
     const evidence = db.examEvidence.filter((e) => e.sessionId === req.params.id);
     const session = db.examSessions.find((s) => s.id === req.params.id);
@@ -714,7 +727,7 @@ export function createExamRouter({ readDb, writeDb, requireCandidateAuth, io }) 
     });
   });
 
-  router.get('/admin/evidence/:evidenceId/image', (req, res) => {
+  router.get('/admin/evidence/:evidenceId/image', requireExamAdminAuth, (req, res) => {
     const db = ensureExamCollections(readDb());
     const record = db.examEvidence.find((e) => e.id === req.params.evidenceId);
     if (!record) return res.status(404).json({ error: 'Evidence not found.' });
@@ -736,7 +749,7 @@ export function createExamRouter({ readDb, writeDb, requireCandidateAuth, io }) 
     fs.createReadStream(filePath).pipe(res);
   });
 
-  router.put('/admin/policy', (req, res) => {
+  router.put('/admin/policy', requireExamAdminAuth, (req, res) => {
     const db = ensureExamCollections(readDb());
     db.examPolicy = { ...db.examPolicy, ...(req.body || {}) };
     writeDb(db);

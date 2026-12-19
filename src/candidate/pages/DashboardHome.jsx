@@ -56,7 +56,7 @@ export default function DashboardHome() {
 
   const quickPills = [
     { label: 'Check readiness & prepare for a job role', icon: BookOpen, to: '/candidate/interviews', bg: '#FFF7ED', color: '#EA580C' },
-    { label: 'Test your aptitude skills', icon: PenTool, to: '/candidate/daily-quiz', bg: '#EFF6FF', color: '#2563EB' },
+    { label: 'Test your aptitude skills', icon: PenTool, to: '/candidate/quiz/Aptitude', bg: '#EFF6FF', color: '#2563EB' },
     { label: 'Get career guidance', icon: GraduationCap, to: '/candidate/career', bg: '#FDF2F8', color: '#DB2777' },
     { label: "Attend expert's sessions", icon: Video, to: '/candidate/career', bg: '#F4EAFE', color: '#6900C7' },
     { label: 'Resume & ATS scanner', icon: FileCheck2, to: '/candidate/resume', bg: '#E6F7F3', color: '#007C69' },
@@ -213,8 +213,6 @@ export default function DashboardHome() {
                     flex: '0 0 280px',
                     scrollSnapAlign: 'start',
                     padding: 16,
-                    border: '1px solid var(--cp-border)',
-                    borderRadius: 14,
                     display: 'flex',
                     flexDirection: 'column',
                     justifyContent: 'space-between',

@@ -13,8 +13,8 @@ export default function CompanyCandidates() {
 
   const filtered = candidates.filter((c) =>
     !query.trim() ||
-    c.fullName.toLowerCase().includes(query.toLowerCase()) ||
-    (c.skills || []).some((s) => s.toLowerCase().includes(query.toLowerCase()))
+    (c.fullName || '').toLowerCase().includes(query.toLowerCase()) ||
+    (c.skills || []).some((s) => String(s || '').toLowerCase().includes(query.toLowerCase()))
   );
 
   return (

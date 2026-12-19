@@ -19,7 +19,7 @@ export default function CompanySettings() {
       method: 'POST',
       body: JSON.stringify(ticketForm),
     });
-    setTickets([res.ticket, ...tickets]);
+    setTickets((prev) => [res.ticket, ...prev]);
     setTicketForm({ subject: '', description: '' });
   };
 

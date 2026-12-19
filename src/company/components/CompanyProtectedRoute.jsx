@@ -1,6 +1,7 @@
 import { Navigate, Outlet } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
 import { useCompanyAuth } from '../context/CompanyAuthContext';
+import '../../candidate/candidate.css';
 
 export function ProtectedCompanyRoute() {
   const { isAuthenticated, loading } = useCompanyAuth();

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams, useNavigate } from 'react-router-dom';
 import { CheckCircle2, AlertCircle, Loader2 } from 'lucide-react';
 import { useCompanyAuth } from '../context/CompanyAuthContext';
@@ -12,9 +12,11 @@ export default function CompanyVerifyEmail() {
 
   const [status, setStatus] = useState(token ? 'verifying' : 'error');
   const [message, setMessage] = useState('');
+  const verifiedTokenRef = useRef(null);
 
   useEffect(() => {
-    if (!token) return;
+    if (!token || verifiedTokenRef.current === token) return;
+    verifiedTokenRef.current = token;
     let active = true;
     (async () => {
       try {
@@ -34,7 +36,7 @@ export default function CompanyVerifyEmail() {
     return () => {
       active = false;
     };
-  }, [token, apiFetch, completeVerificationLogin]);
+  }, [token]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="cp-auth-shell">

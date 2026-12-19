@@ -104,8 +104,13 @@ export function createSuperAdminRouter({
     if (!payload || payload.scope !== 'super_admin') {
       return res.status(401).json({ error: 'Unauthorized. Super Admin access required.' });
     }
-    req.adminId = payload.id;
-    req.adminRole = payload.role;
+    const db = ensureSuperAdminCollections(readDb());
+    const admin = db.superAdmins.find((a) => a.id === payload.id);
+    if (!admin || admin.status !== 'Active') {
+      return res.status(401).json({ error: 'Unauthorized. Administrator account is inactive or removed.' });
+    }
+    req.adminId = admin.id;
+    req.adminRole = admin.role;
     next();
   }
 
@@ -156,12 +161,15 @@ export function createSuperAdminRouter({
     }
     res.json({
       message: 'If an administrator account exists, a reset link has been sent.',
-      ...(resetToken ? { devResetToken: resetToken } : {}),
+      ...(resetToken && process.env.NODE_ENV !== 'production' ? { devResetToken: resetToken } : {}),
     });
   });
 
   router.post('/reset-password', rateLimit(10, 60000), (req, res) => {
     const { token, newPassword } = req.body;
+    if (!token || !newPassword || String(newPassword).length < 8) {
+      return res.status(400).json({ error: 'Reset token and a new password (min 8 chars) are required.' });
+    }
     const db = ensureSuperAdminCollections(readDb());
     const idx = db.superAdminResetTokens.findIndex((t) => t.token === token);
     if (idx === -1) return res.status(400).json({ error: 'Invalid or expired reset token.' });
@@ -191,7 +199,7 @@ export function createSuperAdminRouter({
       stats: {
         totalCandidates: db.candidates.length,
         totalCompanies: db.companies.length,
-        verifiedCompanies: db.companies.filter((c) => c.verificationStatus === 'Approved').length,
+        verifiedCompanies: db.companies.filter((c) => (c.verificationStatus || 'Approved') === 'Approved').length,
         pendingVerifications: db.companies.filter((c) => c.verificationStatus === 'Verification In Progress' || c.verificationStatus === 'Documents Pending').length,
         totalAdmins: db.superAdmins.length,
         activeJobs: db.jobs.filter((j) => (j.status || 'Active') === 'Active').length,
@@ -431,7 +439,13 @@ export function createSuperAdminRouter({
     const db = ensureSuperAdminCollections(readDb());
     const idx = db.advertisements.findIndex((a) => a.id === req.params.id);
     if (idx === -1) return res.status(404).json({ error: 'Advertisement not found.' });
-    db.advertisements[idx] = { ...db.advertisements[idx], ...req.body, id: db.advertisements[idx].id };
+    const allowedAdFields = [
+      'title', 'subtitle', 'advertiser', 'highlightText', 'detailLeft',
+      'detailRight', 'ctaText', 'ctaUrl', 'deadlineText', 'placement', 'status',
+    ];
+    for (const key of allowedAdFields) {
+      if (req.body[key] !== undefined) db.advertisements[idx][key] = req.body[key];
+    }
     writeDb(db);
     res.json({ ad: db.advertisements[idx] });
   });
@@ -464,7 +478,10 @@ export function createSuperAdminRouter({
 
   router.put('/ai', requireSuperAdminAuth, (req, res) => {
     const db = ensureSuperAdminCollections(readDb());
-    db.aiConfig = { ...db.aiConfig, ...req.body };
+    const allowed = ['atsKeywordMatching', 'humanReviewRequired', 'defaultModel'];
+    for (const key of allowed) {
+      if (req.body[key] !== undefined) db.aiConfig[key] = req.body[key];
+    }
     logAdminAudit(db, req.adminId, 'AI_CONFIG_UPDATED', 'Updated AI service settings');
     writeDb(db);
     res.json({ aiConfig: db.aiConfig });
@@ -516,7 +533,10 @@ export function createSuperAdminRouter({
 
   router.put('/settings', requireSuperAdminAuth, (req, res) => {
     const db = ensureSuperAdminCollections(readDb());
-    db.platformSettings = { ...db.platformSettings, ...req.body };
+    const allowed = ['platformName', 'defaultLanguage', 'timezone', 'currency', 'requireCompanyVerification'];
+    for (const key of allowed) {
+      if (req.body[key] !== undefined) db.platformSettings[key] = req.body[key];
+    }
     logAdminAudit(db, req.adminId, 'PLATFORM_SETTINGS_UPDATED', 'Updated global settings');
     writeDb(db);
     res.json({ settings: db.platformSettings });

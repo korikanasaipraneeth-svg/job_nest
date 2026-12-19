@@ -49,13 +49,23 @@ export function SuperAdminAuthProvider({ children }) {
       setLoading(false);
       return;
     }
+    let active = true;
     apiFetch('/api/super-admin/me')
-      .then((d) => setAdmin(d.admin))
-      .catch(() => {
-        saveToken(null);
-        setAdmin(null);
+      .then((d) => {
+        if (active) setAdmin(d.admin);
       })
-      .finally(() => setLoading(false));
+      .catch((err) => {
+        if (active && (err?.status === 401 || err?.status === 403)) {
+          saveToken(null);
+          setAdmin(null);
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [apiFetch]);
 
   const login = async (email, password, rememberMe = true) => {

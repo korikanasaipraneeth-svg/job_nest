@@ -12,8 +12,12 @@ export default function FindJobs() {
 
   const loadJobs = () => {
     apiFetch('/api/candidate/jobs').then((d) => {
-      setJobs(d.jobs || []);
-      if (!selectedJob && d.jobs?.length > 0) setSelectedJob(d.jobs[0]);
+      const list = d.jobs || [];
+      setJobs(list);
+      setSelectedJob((prev) => {
+        if (!prev) return list[0] || null;
+        return list.find((j) => j.id === prev.id) || list[0] || null;
+      });
     });
   };
 

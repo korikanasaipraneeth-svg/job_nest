@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CheckCircle2, ArrowRight } from 'lucide-react';
 import { useCompanyAuth } from '../context/CompanyAuthContext';
+import '../../candidate/candidate.css';
 
 export default function CompanySetup() {
   const { company, setCompany, apiFetch } = useCompanyAuth();

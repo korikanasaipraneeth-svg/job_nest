@@ -1,44 +1,58 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ShieldAlert, CheckCircle2, XCircle, Eye, RefreshCw } from 'lucide-react';
+import { useSuperAdminAuth } from '../context/SuperAdminAuthContext';
 
 export default function ExamProctoringAdminPanel() {
+  const { apiFetch, token } = useSuperAdminAuth();
   const [sessions, setSessions] = useState([]);
   const [retakeRequests, setRetakeRequests] = useState([]);
   const [selectedSessionId, setSelectedSessionId] = useState(null);
   const [sessionEvidence, setSessionEvidence] = useState({ evidence: [], events: [] });
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   const loadData = useCallback(async () => {
     setLoading(true);
+    setError('');
     try {
       const [monRes, retRes] = await Promise.all([
-        fetch('/api/exams/monitor').then((r) => r.json()),
-        fetch('/api/exams/admin/retake-requests').then((r) => r.json()),
+        apiFetch('/api/exams/monitor'),
+        apiFetch('/api/exams/admin/retake-requests'),
       ]);
       setSessions(monRes.sessions || []);
       setRetakeRequests(retRes.retakeRequests || []);
+    } catch (err) {
+      setError(err?.message || 'Failed to load exam proctoring data.');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [apiFetch]);
 
   useEffect(() => {
     loadData();
   }, [loadData]);
 
   const handleReviewRetake = async (requestId, decision) => {
-    await fetch(`/api/exams/admin/retake-requests/${requestId}/review`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ decision }),
-    });
-    await loadData();
+    try {
+      await apiFetch(`/api/exams/admin/retake-requests/${requestId}/review`, {
+        method: 'POST',
+        body: JSON.stringify({ decision }),
+      });
+      await loadData();
+    } catch (err) {
+      setError(err?.message || 'Failed to review retake request.');
+    }
   };
 
   const handleInspectSession = async (sessionId) => {
     setSelectedSessionId(sessionId);
-    const data = await fetch(`/api/exams/admin/sessions/${sessionId}/evidence`).then((r) => r.json());
-    setSessionEvidence({ evidence: data.evidence || [], events: data.events || [] });
+    setError('');
+    try {
+      const data = await apiFetch(`/api/exams/admin/sessions/${sessionId}/evidence`);
+      setSessionEvidence({ evidence: data.evidence || [], events: data.events || [] });
+    } catch (err) {
+      setError(err?.message || 'Failed to load session evidence.');
+    }
   };
 
   return (
@@ -51,6 +65,12 @@ export default function ExamProctoringAdminPanel() {
           <RefreshCw size={14} /> Refresh
         </button>
       </div>
+
+      {error && (
+        <div style={{ padding: 10, borderRadius: 8, background: '#fef2f2', color: '#dc2626', fontSize: 13 }}>
+          {error}
+        </div>
+      )}
 
       {/* Retake Requests */}
       <div className="cp-card" style={{ padding: 16 }}>
@@ -117,7 +137,7 @@ export default function ExamProctoringAdminPanel() {
             {sessionEvidence.evidence.map((ev) => (
               <div key={ev.id} style={{ border: '1px solid #e2e8f0', borderRadius: 8, overflow: 'hidden', fontSize: 11.5 }}>
                 <img
-                  src={`/api/exams/admin/evidence/${ev.id}/image`}
+                  src={`/api/exams/admin/evidence/${ev.id}/image?token=${encodeURIComponent(token || '')}`}
                   alt={ev.eventType}
                   style={{ width: '100%', height: 110, objectFit: 'cover', display: 'block' }}
                 />

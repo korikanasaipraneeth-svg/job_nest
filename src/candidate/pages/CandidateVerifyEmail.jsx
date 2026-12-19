@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams, useNavigate } from 'react-router-dom';
 import { CheckCircle2, AlertCircle, Loader2, Mail } from 'lucide-react';
 import { useCandidateAuth } from '../context/CandidateAuthContext';
@@ -15,9 +15,11 @@ export default function CandidateVerifyEmail() {
   const [status, setStatus] = useState(token ? 'verifying' : 'pending');
   const [message, setMessage] = useState('');
   const [resending, setResending] = useState(false);
+  const verifiedTokenRef = useRef(null);
 
   useEffect(() => {
-    if (!token) return;
+    if (!token || verifiedTokenRef.current === token) return;
+    verifiedTokenRef.current = token;
     let active = true;
     (async () => {
       try {
@@ -38,7 +40,7 @@ export default function CandidateVerifyEmail() {
     return () => {
       active = false;
     };
-  }, [token, apiFetch, completeVerificationLogin]);
+  }, [token]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleResend = async () => {
     if (!email) return;

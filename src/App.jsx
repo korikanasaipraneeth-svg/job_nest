@@ -131,7 +131,7 @@ export default function App() {
   const [exploreTab, setExploreTab] = useState('Jobs by Skills');
   const [exploreOpen, setExploreOpen] = useState(true);
   const [toastMessage, setToastMessage] = useState('');
-  const [isExiting, setIsExiting] = useState(false);
+  const [isExiting] = useState(false);
 
   useJobNestAnimations();
 
@@ -385,7 +385,7 @@ export default function App() {
                 className="btn-employer-login"
                 onClick={() => {
                   setMobileMenuOpen(false);
-                  showToast('Employer Login modal coming soon');
+                  navigate('/company/login');
                 }}
               >
                 Employer Login
@@ -395,7 +395,7 @@ export default function App() {
                 className="btn-candidate-login"
                 onClick={() => {
                   setMobileMenuOpen(false);
-                  showToast('Candidate Login modal coming soon');
+                  navigate('/candidate/login');
                 }}
               >
                 Candidate Login

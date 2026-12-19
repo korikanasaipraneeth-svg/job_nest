@@ -288,11 +288,10 @@ export default function InterviewsAssessments() {
                   <button
                     type="button"
                     className="cp-btn cp-btn-primary"
-                    onClick={() => systemChecksVerified && setFlowStep('declaration')}
-                    disabled={!systemChecksVerified}
+                    onClick={() => setFlowStep(systemChecksVerified ? 'declaration' : 'system_checks')}
                     style={{ padding: '10px 28px', fontWeight: 700, letterSpacing: '0.03em' }}
                   >
-                    ▶ START ASSESSMENT
+                    {systemChecksVerified ? '▶ START ASSESSMENT' : 'RUN SYSTEM CHECKS'}
                   </button>
                 </div>
               </div>

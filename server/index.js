@@ -238,9 +238,16 @@ function hashPassword(password, salt = crypto.randomBytes(16).toString('hex')) {
 }
 
 function verifyPassword(password, stored) {
+  if (typeof password !== 'string' || typeof stored !== 'string' || !stored.includes(':')) {
+    return false;
+  }
   const [salt, originalHash] = stored.split(':');
+  if (!salt || !originalHash) return false;
   const hash = crypto.scryptSync(password, salt, 64).toString('hex');
-  return crypto.timingSafeEqual(Buffer.from(hash, 'hex'), Buffer.from(originalHash, 'hex'));
+  const hashBuf = Buffer.from(hash, 'hex');
+  const origBuf = Buffer.from(originalHash, 'hex');
+  if (hashBuf.length !== origBuf.length) return false;
+  return crypto.timingSafeEqual(hashBuf, origBuf);
 }
 
 function signToken(payload, expiresInMs = 7 * 24 * 60 * 60 * 1000) {
@@ -251,13 +258,22 @@ function signToken(payload, expiresInMs = 7 * 24 * 60 * 60 * 1000) {
 }
 
 function verifyToken(token) {
-  if (!token || !token.includes('.')) return null;
+  if (!token || typeof token !== 'string' || !token.includes('.')) return null;
   const [encoded, sig] = token.split('.');
+  if (!encoded || !sig) return null;
   const expectedSig = crypto.createHmac('sha256', TOKEN_SECRET).update(encoded).digest('base64url');
-  if (sig !== expectedSig) return null;
-  const data = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf-8'));
-  if (Date.now() > data.exp) return null;
-  return data;
+  const sigBuf = Buffer.from(sig);
+  const expectedBuf = Buffer.from(expectedSig);
+  if (sigBuf.length !== expectedBuf.length || !crypto.timingSafeEqual(sigBuf, expectedBuf)) {
+    return null;
+  }
+  try {
+    const data = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf-8'));
+    if (!data || Date.now() > data.exp) return null;
+    return data;
+  } catch {
+    return null;
+  }
 }
 
 // Simple in-memory rate limiter for auth endpoints
@@ -432,7 +448,7 @@ app.post('/api/candidate/register', rateLimit(15, 60000), (req, res) => {
 
   res.status(201).json({
     message: 'Account created successfully. Please verify your email.',
-    verificationToken: verifyTokenStr,
+    ...(process.env.NODE_ENV !== 'production' ? { verificationToken: verifyTokenStr } : {}),
     candidate: sanitizeCandidate(newCandidate),
   });
 });
@@ -482,7 +498,7 @@ app.post('/api/candidate/resend-verification', rateLimit(10, 60000), (req, res) 
   writeDb(db);
   res.json({
     message: 'Verification link regenerated.',
-    verificationToken: newToken,
+    ...(process.env.NODE_ENV !== 'production' ? { verificationToken: newToken } : {}),
   });
 });
 
@@ -533,7 +549,7 @@ app.post('/api/candidate/forgot-password', rateLimit(10, 60000), (req, res) => {
   // Never reveal whether email exists
   res.json({
     message: 'If an account with that email exists, a password reset link has been sent.',
-    ...(resetToken ? { devResetToken: resetToken } : {}),
+    ...(resetToken && process.env.NODE_ENV !== 'production' ? { devResetToken: resetToken } : {}),
   });
 });
 
@@ -583,8 +599,9 @@ app.put('/api/candidate/profile', requireCandidateAuth, (req, res) => {
 
   const allowedFields = [
     'fullName', 'mobile', 'location', 'highestEducation', 'totalExperience',
-    'currentDesignation', 'headline', 'summary', 'photoUrl', 'skills',
+    'currentDesignation', 'headline', 'summary', 'photoUrl', 'bannerUrl', 'skills',
     'education', 'experience', 'certifications', 'projects', 'languages',
+    'internships', 'awards', 'achievements',
     'preferredRoles', 'preferredLocations', 'preferredEmploymentType',
     'expectedSalary', 'noticePeriod', 'onboardingCompleted', 'profileVisibility',
   ];
@@ -899,7 +916,7 @@ app.get('/api/candidate/quizzes/history', requireCandidateAuth, (req, res) => {
   const db = readDb();
   db.quizHistory ||= [];
   const history = db.quizHistory
-    .filter((item) => item.userId === req.user.id)
+    .filter((item) => item.userId === req.candidateId)
     .sort((a, b) => new Date(b.completedAt) - new Date(a.completedAt));
   const totalPoints = history.reduce((sum, item) => sum + (Number(item.coinsEarned) || 0), 0);
   res.json({ history, totalPoints });
@@ -914,7 +931,7 @@ app.post('/api/candidate/quizzes/history', requireCandidateAuth, (req, res) => {
   db.quizHistory ||= [];
   const entry = {
     id: `qh-${crypto.randomUUID()}`,
-    userId: req.user.id,
+    userId: req.candidateId,
     quizTitle,
     score: Number(score) || 0,
     totalQuestions: Number(totalQuestions) || 0,
@@ -958,6 +975,9 @@ app.put('/api/candidate/account/settings', requireCandidateAuth, (req, res) => {
 
 app.post('/api/candidate/account/change-password', requireCandidateAuth, (req, res) => {
   const { currentPassword, newPassword } = req.body;
+  if (!currentPassword || !newPassword || String(newPassword).length < 8) {
+    return res.status(400).json({ error: 'Current password and a new password (min 8 chars) are required.' });
+  }
   const db = readDb();
   const candidate = db.candidates.find((c) => c.id === req.candidateId);
   if (!candidate || !verifyPassword(currentPassword, candidate.passwordHash)) {
@@ -1054,9 +1074,15 @@ io.on('connection', (socket) => {
   });
 });
 
-app.use('/api/exams', createExamRouter({ readDb, writeDb, requireCandidateAuth, io }));
+app.use('/api/exams', createExamRouter({ readDb, writeDb, requireCandidateAuth, verifyToken, io }));
 app.use('/api/candidate/resume-engine', createResumeRouter({ readDb, writeDb, requireCandidateAuth }));
 app.use('/api/messages', createMessagingRouter({ readDb, writeDb, requireCandidateAuth, io, onlineUsers }));
+
+// Global error handler
+app.use((err, _req, res, _next) => {
+  console.error('Unhandled API error:', err);
+  res.status(err.status || 500).json({ error: process.env.NODE_ENV === 'production' ? 'Internal server error.' : err.message || 'Internal server error.' });
+});
 
 initPostgresSchema()
   .then((r) => {

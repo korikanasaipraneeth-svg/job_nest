@@ -179,8 +179,30 @@ export function createCompanyRouter({
 
     res.status(201).json({
       message: 'Company registered successfully. Please verify your email.',
-      verificationToken: verifyTokenStr,
+      ...(process.env.NODE_ENV !== 'production' ? { verificationToken: verifyTokenStr } : {}),
       company: newCompany,
+    });
+  });
+
+  // 2b. RESEND VERIFICATION
+  router.post('/resend-verification', rateLimit(10, 60000), (req, res) => {
+    const { email } = req.body;
+    const db = ensureCompanyCollections(readDb());
+    const user = db.companyUsers.find((u) => u.email === String(email || '').trim().toLowerCase());
+    if (!user) {
+      return res.json({ message: 'If an unverified account exists, a new verification link has been generated.' });
+    }
+    const verifyTokenStr = crypto.randomBytes(24).toString('hex');
+    db.companyVerifyTokens.push({
+      token: verifyTokenStr,
+      userId: user.id,
+      companyId: user.companyId,
+      expiresAt: Date.now() + 24 * 60 * 60 * 1000,
+    });
+    writeDb(db);
+    res.json({
+      message: 'Verification link regenerated.',
+      ...(process.env.NODE_ENV !== 'production' ? { verificationToken: verifyTokenStr } : {}),
     });
   });
 
@@ -255,12 +277,15 @@ export function createCompanyRouter({
     }
     res.json({
       message: 'If an account with that email exists, a password reset link has been sent.',
-      ...(resetToken ? { devResetToken: resetToken } : {}),
+      ...(resetToken && process.env.NODE_ENV !== 'production' ? { devResetToken: resetToken } : {}),
     });
   });
 
   router.post('/reset-password', rateLimit(10, 60000), (req, res) => {
     const { token, newPassword } = req.body;
+    if (!token || !newPassword || String(newPassword).length < 8) {
+      return res.status(400).json({ error: 'Reset token and a new password (min 8 chars) are required.' });
+    }
     const db = ensureCompanyCollections(readDb());
     const idx = db.companyResetTokens.findIndex((t) => t.token === token);
     if (idx === -1) return res.status(400).json({ error: 'Invalid or expired reset token.' });
@@ -387,6 +412,9 @@ export function createCompanyRouter({
     const db = ensureCompanyCollections(readDb());
     const member = db.companyTeam.find((t) => t.id === req.params.id && t.companyId === req.companyId);
     if (!member) return res.status(404).json({ error: 'Team member not found.' });
+    if (member.role === 'Company Owner') {
+      return res.status(400).json({ error: 'Cannot deactivate the Company Owner account.' });
+    }
     member.status = member.status === 'Active' ? 'Deactivated' : 'Active';
     writeDb(db);
     res.json({ member });
@@ -398,7 +426,7 @@ export function createCompanyRouter({
     res.json({ requisitions: db.jobRequisitions.filter((r) => r.companyId === req.companyId).reverse() });
   });
 
-  router.post('/requisitions', requireCompanyAuth, (req, res) => {
+  router.post('/requisitions', requireCompanyAuth, requireRoles(['Company Owner', 'Company Admin', 'HR Manager', 'Talent Acquisition Manager', 'Hiring Manager']), (req, res) => {
     const { title, department, headcount, salaryBudget, priority } = req.body;
     if (!title || !department) return res.status(400).json({ error: 'Title and department are required.' });
     const db = ensureCompanyCollections(readDb());
@@ -462,7 +490,7 @@ export function createCompanyRouter({
     res.status(201).json({ job });
   });
 
-  router.post('/jobs/:id/status', requireCompanyAuth, (req, res) => {
+  router.post('/jobs/:id/status', requireCompanyAuth, requireRoles(['Company Owner', 'Company Admin', 'HR Manager', 'Talent Acquisition Manager', 'Recruiter']), (req, res) => {
     const db = ensureCompanyCollections(readDb());
     const job = db.jobs.find((j) => j.id === req.params.id && j.companyId === req.companyId);
     if (!job) return res.status(404).json({ error: 'Job not found.' });
@@ -514,7 +542,7 @@ export function createCompanyRouter({
     res.json({ applications: apps });
   });
 
-  router.post('/applications/:id/stage', requireCompanyAuth, (req, res) => {
+  router.post('/applications/:id/stage', requireCompanyAuth, requireRoles(['Company Owner', 'Company Admin', 'HR Manager', 'Talent Acquisition Manager', 'Recruiter', 'Hiring Manager']), (req, res) => {
     const { status } = req.body;
     const db = ensureCompanyCollections(readDb());
     const jobIds = new Set(db.jobs.filter((j) => j.companyId === req.companyId).map((j) => j.id));
@@ -534,7 +562,7 @@ export function createCompanyRouter({
     res.json({ interviews: db.interviews.filter((i) => i.companyId === req.companyId).reverse() });
   });
 
-  router.post('/interviews', requireCompanyAuth, (req, res) => {
+  router.post('/interviews', requireCompanyAuth, requireRoles(['Company Owner', 'Company Admin', 'HR Manager', 'Talent Acquisition Manager', 'Recruiter', 'Hiring Manager']), (req, res) => {
     const { candidateName, jobTitle, scheduledAt, mode, meetingLink } = req.body;
     if (!candidateName || !jobTitle || !scheduledAt) {
       return res.status(400).json({ error: 'Candidate name, job title, and date/time are required.' });

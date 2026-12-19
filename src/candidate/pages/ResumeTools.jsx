@@ -66,13 +66,11 @@ export default function ResumeTools() {
       setDashboard(dash);
       setStructuredResumes(sRes.resumes || []);
       setUploadedResumes(uRes.resumes || []);
-      if (!activeResume && sRes.resumes?.[0]) {
-        setActiveResume(sRes.resumes[0]);
-      }
+      setActiveResume((prev) => prev || sRes.resumes?.[0] || null);
     } catch {
       // Handled gracefully
     }
-  }, [apiFetch, activeResume]);
+  }, [apiFetch]);
 
   useEffect(() => {
     loadAll();

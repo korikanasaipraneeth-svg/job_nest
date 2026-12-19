@@ -77,7 +77,9 @@ if (!db.superAdmins.some((a) => a.email === adminEmail)) {
 fs.writeFileSync(dbPath, JSON.stringify(db, null, 2));
 
 // Seed into PostgreSQL jobnest
-const pool = new pg.Pool({ connectionString: 'postgresql://postgres@localhost:5432/jobnest' });
+const pool = new pg.Pool({
+  connectionString: process.env.DATABASE_URL || 'postgresql://postgres@localhost:5432/jobnest',
+});
 await pool.query(
   'INSERT INTO candidates (full_name, email, mobile, password_hash, email_verified, onboarding_completed, location, current_designation) VALUES ($1,$2,$3,$4,true,true,$5,$6) ON CONFLICT (email) DO NOTHING',
   ['Aarav Mehta', candEmail, '+91 9876543210', hashPassword(candPw), 'Bengaluru, Karnataka', 'Frontend Engineer']

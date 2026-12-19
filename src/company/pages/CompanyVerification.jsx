@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ShieldCheck, Upload, CheckCircle2 } from 'lucide-react';
 import { useCompanyAuth } from '../context/CompanyAuthContext';
+import '../../candidate/candidate.css';
 
 export default function CompanyVerification() {
   const { company, setCompany, apiFetch } = useCompanyAuth();

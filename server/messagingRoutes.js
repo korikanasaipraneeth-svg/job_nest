@@ -50,19 +50,24 @@ function ensureMessagingCollections(db) {
 export function createMessagingRouter({ readDb, writeDb, requireCandidateAuth, io, onlineUsers }) {
   const router = express.Router();
 
-  // 1. List conversations
+  // 1. List conversations (scoped to participant)
   router.get('/conversations', requireCandidateAuth, (req, res) => {
     const db = ensureMessagingCollections(readDb());
-    const conversations = db.conversations.map((c) => {
-      const msgs = db.messages.filter((m) => m.conversationId === c.id);
-      const lastMsg = msgs[msgs.length - 1] || null;
-      return {
-        ...c,
-        online: onlineUsers?.has(c.participants?.[0]) || c.id === 'conv-recruiter-1',
-        lastMessage: lastMsg?.text || '',
-        lastMessageAt: lastMsg?.createdAt || c.updatedAt,
-      };
-    });
+    const conversations = db.conversations
+      .filter((c) => {
+        const parts = Array.isArray(c.participants) ? c.participants : [];
+        return parts.includes(req.candidateId) || parts.includes('candidate');
+      })
+      .map((c) => {
+        const msgs = db.messages.filter((m) => m.conversationId === c.id);
+        const lastMsg = msgs[msgs.length - 1] || null;
+        return {
+          ...c,
+          online: onlineUsers?.has(c.participants?.[0]) || c.id === 'conv-recruiter-1',
+          lastMessage: lastMsg?.text || '',
+          lastMessageAt: lastMsg?.createdAt || c.updatedAt,
+        };
+      });
     res.json({ conversations });
   });
 
@@ -71,6 +76,10 @@ export function createMessagingRouter({ readDb, writeDb, requireCandidateAuth, i
     const db = ensureMessagingCollections(readDb());
     const conv = db.conversations.find((c) => c.id === req.params.id);
     if (!conv) return res.status(404).json({ error: 'Conversation not found.' });
+    const parts = Array.isArray(conv.participants) ? conv.participants : [];
+    if (!parts.includes(req.candidateId) && !parts.includes('candidate')) {
+      return res.status(403).json({ error: 'Forbidden: you are not a participant in this conversation.' });
+    }
 
     conv.unreadCount = 0;
     const messages = db.messages
@@ -94,6 +103,10 @@ export function createMessagingRouter({ readDb, writeDb, requireCandidateAuth, i
     const db = ensureMessagingCollections(readDb());
     const conv = db.conversations.find((c) => c.id === req.params.id);
     if (!conv) return res.status(404).json({ error: 'Conversation not found.' });
+    const parts = Array.isArray(conv.participants) ? conv.participants : [];
+    if (!parts.includes(req.candidateId) && !parts.includes('candidate')) {
+      return res.status(403).json({ error: 'Forbidden: you are not a participant in this conversation.' });
+    }
 
     const message = {
       id: `msg-${crypto.randomUUID()}`,

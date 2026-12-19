@@ -57,10 +57,12 @@ export function CompanyAuthProvider({ children }) {
       setUser(data.user);
       setCompany(data.company);
       return data;
-    } catch {
-      saveToken(null);
-      setUser(null);
-      setCompany(null);
+    } catch (err) {
+      if (err?.status === 401 || err?.status === 403) {
+        saveToken(null);
+        setUser(null);
+        setCompany(null);
+      }
       return null;
     } finally {
       setLoading(false);
@@ -82,11 +84,11 @@ export function CompanyAuthProvider({ children }) {
     return data;
   };
 
-  const completeVerificationLogin = (newToken, usr, comp) => {
+  const completeVerificationLogin = useCallback((newToken, usr, comp) => {
     saveToken(newToken, true);
     setUser(usr);
     setCompany(comp);
-  };
+  }, []);
 
   const logout = () => {
     saveToken(null);
