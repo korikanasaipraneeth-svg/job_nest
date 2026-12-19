@@ -42,6 +42,7 @@ import whyUsualPathImg from './assets/why-usual-path.jpg';
 import whyJobnestImg from './assets/why-jobnest.jpg';
 import { PageTransition } from './components/PageTransition';
 import { TypewriterText } from './components/TypewriterText';
+import PortalInfoPage from './pages/PortalInfoPage';
 import { useJobNestAnimations } from './hooks/useJobNestAnimations';
 import './App.css';
 
@@ -1221,14 +1222,19 @@ export default function App() {
             <div>
               <h3 className="footer-col-title">Resources</h3>
               <ul className="footer-col-links">
-                {['Career Insights', 'Salary Guide', 'Interview Prep', 'FAQs'].map((link) => (
-                  <li key={link}>
+                {[
+                  { label: 'Career Insights', to: '/career-insights' },
+                  { label: 'Salary Guide', to: '/salary-guide' },
+                  { label: 'Interview Prep', to: '/interview-prep' },
+                  { label: 'FAQs', to: '/faqs' },
+                ].map((link) => (
+                  <li key={link.label}>
                     <button
                       type="button"
                       className="footer-link-btn"
-                      onClick={() => showToast(`Opening ${link}...`)}
+                      onClick={() => navigate(link.to)}
                     >
-                      {link}
+                      {link.label}
                     </button>
                   </li>
                 ))}
@@ -1238,14 +1244,18 @@ export default function App() {
             <div>
               <h3 className="footer-col-title">Employers</h3>
               <ul className="footer-col-links">
-                {['Employer Login', 'Recruiter India', 'Post a Job'].map((link) => (
-                  <li key={link}>
+                {[
+                  { label: 'Employer Login', to: '/company/login' },
+                  { label: 'Recruiter India', to: '/recruiter-india' },
+                  { label: 'Post a Job', to: '/company/jobs' },
+                ].map((link) => (
+                  <li key={link.label}>
                     <button
                       type="button"
                       className="footer-link-btn"
-                      onClick={() => showToast(`Opening ${link}...`)}
+                      onClick={() => navigate(link.to)}
                     >
-                      {link}
+                      {link.label}
                     </button>
                   </li>
                 ))}
