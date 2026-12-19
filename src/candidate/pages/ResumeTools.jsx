@@ -38,6 +38,9 @@ export default function ResumeTools() {
   const [lastSavedAt, setLastSavedAt] = useState(null);
   const [aiSuggestion, setAiSuggestion] = useState(null);
   const [aiLoading, setAiLoading] = useState(false);
+  const [githubInput, setGithubInput] = useState('');
+  const [githubLoading, setGithubLoading] = useState(false);
+  const [githubError, setGithubError] = useState('');
   const [zoom, setZoom] = useState(0.85);
   const autosaveTimerRef = useRef(null);
 
@@ -142,6 +145,45 @@ export default function ResumeTools() {
       setAiSuggestion(res);
     } finally {
       setAiLoading(false);
+    }
+  };
+
+  const handleImportGithub = async () => {
+    if (!githubInput.trim() || !activeResume) return;
+    setGithubLoading(true);
+    setGithubError('');
+    try {
+      const res = await apiFetch('/api/candidate/resume-engine/import-github', {
+        method: 'POST',
+        body: JSON.stringify({ githubInput }),
+      });
+      const gh = res?.githubData;
+      if (gh) {
+        updateActiveResume((prev) => {
+          const existingSkills = prev.data?.skills?.technical || [];
+          const mergedSkills = Array.from(new Set([...existingSkills, ...(gh.skills || [])]));
+          return {
+            ...prev,
+            data: {
+              ...prev.data,
+              personal: {
+                ...prev.data?.personal,
+                fullName: prev.data?.personal?.fullName || gh.personal?.fullName || '',
+                location: prev.data?.personal?.location || gh.personal?.location || '',
+                githubUrl: gh.personal?.githubUrl || prev.data?.personal?.githubUrl || '',
+                portfolioUrl: prev.data?.personal?.portfolioUrl || gh.personal?.portfolioUrl || '',
+                summary: prev.data?.personal?.summary || gh.personal?.summary || '',
+              },
+              projects: [...(prev.data?.projects || []), ...(gh.projects || [])],
+              skills: { ...prev.data?.skills, technical: mergedSkills },
+            },
+          };
+        });
+      }
+    } catch (err) {
+      setGithubError(err?.message || 'Could not import from GitHub.');
+    } finally {
+      setGithubLoading(false);
     }
   };
 
@@ -426,6 +468,28 @@ export default function ResumeTools() {
                 </button>
               </div>
 
+              {/* Import from GitHub */}
+              <div className="cp-card" style={{ padding: 12, display: 'grid', gap: 8, background: '#F8FAFC' }}>
+                <strong style={{ fontSize: 13.5 }}>Import from GitHub</strong>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <input
+                    placeholder="GitHub username or URL (e.g. octocat)"
+                    value={githubInput}
+                    onChange={(e) => setGithubInput(e.target.value)}
+                    style={{ flex: 1, padding: 8, borderRadius: 6, border: '1px solid var(--cp-border)', fontSize: 13 }}
+                  />
+                  <button
+                    type="button"
+                    className="cp-btn cp-btn-primary cp-btn-sm"
+                    disabled={githubLoading}
+                    onClick={handleImportGithub}
+                  >
+                    {githubLoading ? 'Importing...' : 'Import'}
+                  </button>
+                </div>
+                {githubError && <div style={{ fontSize: 12, color: '#dc2626' }}>{githubError}</div>}
+              </div>
+
               {/* Personal Info */}
               <div className="cp-card" style={{ padding: 12, display: 'grid', gap: 8 }}>
                 <strong style={{ fontSize: 13.5 }}>Personal Information</strong>
@@ -514,6 +578,198 @@ export default function ResumeTools() {
                   }
                   style={{ padding: 8, borderRadius: 6, border: '1px solid var(--cp-border)', fontSize: 13 }}
                 />
+              </div>
+
+              {/* Work Experience */}
+              <div className="cp-card" style={{ padding: 12, display: 'grid', gap: 8 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <strong style={{ fontSize: 13.5 }}>Work Experience</strong>
+                  <button
+                    type="button"
+                    className="cp-btn cp-btn-secondary cp-btn-sm"
+                    onClick={() =>
+                      updateActiveResume({
+                        data: {
+                          ...activeResume.data,
+                          experience: [
+                            ...(activeResume.data?.experience || []),
+                            { id: `exp-${Date.now()}`, company: '', jobTitle: '', startDate: '', endDate: '', responsibilities: '' },
+                          ],
+                        },
+                      })
+                    }
+                  >
+                    <Plus size={12} /> Add
+                  </button>
+                </div>
+                {(activeResume.data?.experience || []).map((ex, i) => (
+                  <div key={ex.id || i} style={{ padding: 8, border: '1px solid var(--cp-border)', borderRadius: 6, display: 'grid', gap: 6 }}>
+                    <div style={{ display: 'flex', gap: 6 }}>
+                      <input
+                        placeholder="Job Title"
+                        value={ex.jobTitle || ''}
+                        onChange={(e) => {
+                          const next = [...activeResume.data.experience];
+                          next[i] = { ...next[i], jobTitle: e.target.value };
+                          updateActiveResume({ data: { ...activeResume.data, experience: next } });
+                        }}
+                        style={{ flex: 1, padding: 6, borderRadius: 6, border: '1px solid var(--cp-border)', fontSize: 12.5 }}
+                      />
+                      <input
+                        placeholder="Company"
+                        value={ex.company || ''}
+                        onChange={(e) => {
+                          const next = [...activeResume.data.experience];
+                          next[i] = { ...next[i], company: e.target.value };
+                          updateActiveResume({ data: { ...activeResume.data, experience: next } });
+                        }}
+                        style={{ flex: 1, padding: 6, borderRadius: 6, border: '1px solid var(--cp-border)', fontSize: 12.5 }}
+                      />
+                      <button
+                        type="button"
+                        className="cp-btn cp-btn-secondary cp-btn-sm"
+                        onClick={() => {
+                          const next = activeResume.data.experience.filter((_, idx) => idx !== i);
+                          updateActiveResume({ data: { ...activeResume.data, experience: next } });
+                        }}
+                      >
+                        <Trash2 size={12} />
+                      </button>
+                    </div>
+                    <textarea
+                      rows={2}
+                      placeholder="Responsibilities & achievements..."
+                      value={ex.responsibilities || ''}
+                      onChange={(e) => {
+                        const next = [...activeResume.data.experience];
+                        next[i] = { ...next[i], responsibilities: e.target.value };
+                        updateActiveResume({ data: { ...activeResume.data, experience: next } });
+                      }}
+                      style={{ padding: 6, borderRadius: 6, border: '1px solid var(--cp-border)', fontSize: 12.5 }}
+                    />
+                  </div>
+                ))}
+              </div>
+
+              {/* Projects */}
+              <div className="cp-card" style={{ padding: 12, display: 'grid', gap: 8 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <strong style={{ fontSize: 13.5 }}>Projects</strong>
+                  <button
+                    type="button"
+                    className="cp-btn cp-btn-secondary cp-btn-sm"
+                    onClick={() =>
+                      updateActiveResume({
+                        data: {
+                          ...activeResume.data,
+                          projects: [
+                            ...(activeResume.data?.projects || []),
+                            { id: `proj-${Date.now()}`, title: '', description: '', technologies: [] },
+                          ],
+                        },
+                      })
+                    }
+                  >
+                    <Plus size={12} /> Add
+                  </button>
+                </div>
+                {(activeResume.data?.projects || []).map((pr, i) => (
+                  <div key={pr.id || i} style={{ padding: 8, border: '1px solid var(--cp-border)', borderRadius: 6, display: 'grid', gap: 6 }}>
+                    <div style={{ display: 'flex', gap: 6 }}>
+                      <input
+                        placeholder="Project Title"
+                        value={pr.title || ''}
+                        onChange={(e) => {
+                          const next = [...activeResume.data.projects];
+                          next[i] = { ...next[i], title: e.target.value };
+                          updateActiveResume({ data: { ...activeResume.data, projects: next } });
+                        }}
+                        style={{ flex: 1, padding: 6, borderRadius: 6, border: '1px solid var(--cp-border)', fontSize: 12.5 }}
+                      />
+                      <button
+                        type="button"
+                        className="cp-btn cp-btn-secondary cp-btn-sm"
+                        onClick={() => {
+                          const next = activeResume.data.projects.filter((_, idx) => idx !== i);
+                          updateActiveResume({ data: { ...activeResume.data, projects: next } });
+                        }}
+                      >
+                        <Trash2 size={12} />
+                      </button>
+                    </div>
+                    <textarea
+                      rows={2}
+                      placeholder="Project description..."
+                      value={pr.description || ''}
+                      onChange={(e) => {
+                        const next = [...activeResume.data.projects];
+                        next[i] = { ...next[i], description: e.target.value };
+                        updateActiveResume({ data: { ...activeResume.data, projects: next } });
+                      }}
+                      style={{ padding: 6, borderRadius: 6, border: '1px solid var(--cp-border)', fontSize: 12.5 }}
+                    />
+                  </div>
+                ))}
+              </div>
+
+              {/* Education */}
+              <div className="cp-card" style={{ padding: 12, display: 'grid', gap: 8 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <strong style={{ fontSize: 13.5 }}>Education</strong>
+                  <button
+                    type="button"
+                    className="cp-btn cp-btn-secondary cp-btn-sm"
+                    onClick={() =>
+                      updateActiveResume({
+                        data: {
+                          ...activeResume.data,
+                          education: [
+                            ...(activeResume.data?.education || []),
+                            { id: `edu-${Date.now()}`, institution: '', degree: '', graduationYear: '', cgpa: '' },
+                          ],
+                        },
+                      })
+                    }
+                  >
+                    <Plus size={12} /> Add
+                  </button>
+                </div>
+                {(activeResume.data?.education || []).map((ed, i) => (
+                  <div key={ed.id || i} style={{ padding: 8, border: '1px solid var(--cp-border)', borderRadius: 6, display: 'grid', gap: 6 }}>
+                    <div style={{ display: 'flex', gap: 6 }}>
+                      <input
+                        placeholder="Degree (e.g. B.Tech CSE)"
+                        value={ed.degree || ''}
+                        onChange={(e) => {
+                          const next = [...activeResume.data.education];
+                          next[i] = { ...next[i], degree: e.target.value };
+                          updateActiveResume({ data: { ...activeResume.data, education: next } });
+                        }}
+                        style={{ flex: 1, padding: 6, borderRadius: 6, border: '1px solid var(--cp-border)', fontSize: 12.5 }}
+                      />
+                      <input
+                        placeholder="Institution"
+                        value={ed.institution || ''}
+                        onChange={(e) => {
+                          const next = [...activeResume.data.education];
+                          next[i] = { ...next[i], institution: e.target.value };
+                          updateActiveResume({ data: { ...activeResume.data, education: next } });
+                        }}
+                        style={{ flex: 1, padding: 6, borderRadius: 6, border: '1px solid var(--cp-border)', fontSize: 12.5 }}
+                      />
+                      <button
+                        type="button"
+                        className="cp-btn cp-btn-secondary cp-btn-sm"
+                        onClick={() => {
+                          const next = activeResume.data.education.filter((_, idx) => idx !== i);
+                          updateActiveResume({ data: { ...activeResume.data, education: next } });
+                        }}
+                      >
+                        <Trash2 size={12} />
+                      </button>
+                    </div>
+                  </div>
+                ))}
               </div>
 
               {/* Section Order & Visibility */}

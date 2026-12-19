@@ -18,7 +18,11 @@ function ensureResumeCollections(db) {
 function mapCandidateToResumeData(candidate = {}) {
   const personal = {
     fullName: candidate.fullName || candidate.name || '',
-    professionalTitle: candidate.headline || candidate.role || candidate.title || '',
+    professionalTitle:
+      candidate.headline ||
+      candidate.title ||
+      (candidate.role && candidate.role.toLowerCase() !== 'candidate' ? candidate.role : '') ||
+      '',
     email: candidate.email || '',
     phone: candidate.mobile || candidate.phone || '',
     location: candidate.location || '',
@@ -483,6 +487,68 @@ export function createResumeRouter({ readDb, writeDb, requireCandidateAuth }) {
     db.resumeAtsAnalyses.push(record);
     writeDb(db);
     res.json(record);
+  });
+
+  // 12. Import real profile & repositories from GitHub
+  router.post('/import-github', requireCandidateAuth, async (req, res) => {
+    const { githubInput = '' } = req.body;
+    const username = String(githubInput)
+      .trim()
+      .replace(/^https?:\/\/(www\.)?github\.com\//i, '')
+      .split('/')[0]
+      .replace(/[^a-zA-Z0-9-]/g, '');
+
+    if (!username) {
+      return res.status(400).json({ error: 'Please enter a valid GitHub username or profile URL.' });
+    }
+
+    try {
+      const headers = { 'User-Agent': 'JobNest-Resume-Builder', Accept: 'application/vnd.github+json' };
+      const [userRes, reposRes] = await Promise.all([
+        fetch(`https://api.github.com/users/${username}`, { headers }),
+        fetch(`https://api.github.com/users/${username}/repos?sort=updated&per_page=6`, { headers }),
+      ]);
+
+      if (!userRes.ok) {
+        return res.status(404).json({ error: `GitHub user "${username}" not found.` });
+      }
+
+      const user = await userRes.json();
+      const repos = reposRes.ok ? await reposRes.json() : [];
+
+      const projects = (Array.isArray(repos) ? repos : [])
+        .filter((r) => !r.fork)
+        .slice(0, 5)
+        .map((r, i) => ({
+          id: `gh-proj-${i + 1}`,
+          title: r.name,
+          description: r.description || `Open-source repository (${r.language || 'Code'}).`,
+          technologies: [r.language, ...(r.topics || [])].filter(Boolean).slice(0, 5),
+          duration: r.updated_at ? new Date(r.updated_at).getFullYear().toString() : '',
+          url: r.homepage || r.html_url,
+          githubUrl: r.html_url,
+        }));
+
+      const languages = Array.from(
+        new Set((Array.isArray(repos) ? repos : []).map((r) => r.language).filter(Boolean))
+      );
+
+      res.json({
+        githubData: {
+          personal: {
+            fullName: user.name || username,
+            location: user.location || '',
+            githubUrl: user.html_url,
+            portfolioUrl: user.blog || '',
+            summary: user.bio || '',
+          },
+          projects,
+          skills: languages,
+        },
+      });
+    } catch (err) {
+      res.status(502).json({ error: err?.message || 'Failed to fetch data from GitHub API.' });
+    }
   });
 
   return router;
