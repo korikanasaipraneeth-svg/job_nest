@@ -1199,14 +1199,19 @@ export default function App() {
             <div>
               <h3 className="footer-col-title">Important Links</h3>
               <ul className="footer-col-links">
-                {['Employer Home', 'About Us', 'Contact Us', 'Fraud Alert'].map((link) => (
-                  <li key={link}>
+                {[
+                  { label: 'Employer Home', to: '/company/login' },
+                  { label: 'About Us', to: '/about-us' },
+                  { label: 'Contact Us', to: '/contact-us' },
+                  { label: 'Fraud Alert', to: '/fraud-alert' },
+                ].map((link) => (
+                  <li key={link.label}>
                     <button
                       type="button"
                       className="footer-link-btn"
-                      onClick={() => showToast(`Opening ${link}...`)}
+                      onClick={() => navigate(link.to)}
                     >
-                      {link}
+                      {link.label}
                     </button>
                   </li>
                 ))}
@@ -1217,19 +1222,19 @@ export default function App() {
               <h3 className="footer-col-title">Job Seekers</h3>
               <ul className="footer-col-links">
                 {[
-                  'Register / Login',
-                  'Job Search',
-                  'Create Free Job Alert',
-                  'Career Solutions',
-                  'Skill Assessments',
+                  { label: 'Register / Login', to: '/candidate/login' },
+                  { label: 'Job Search', to: '/candidate/jobs' },
+                  { label: 'Create Free Job Alert', to: '/job-alerts' },
+                  { label: 'Career Solutions', to: '/career-solutions' },
+                  { label: 'Skill Assessments', to: '/candidate/interviews' },
                 ].map((link) => (
-                  <li key={link}>
+                  <li key={link.label}>
                     <button
                       type="button"
                       className="footer-link-btn"
-                      onClick={() => showToast(`Opening ${link}...`)}
+                      onClick={() => navigate(link.to)}
                     >
-                      {link}
+                      {link.label}
                     </button>
                   </li>
                 ))}
