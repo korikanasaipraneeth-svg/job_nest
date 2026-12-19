@@ -20,6 +20,7 @@ export default function InterviewsAssessments() {
   const [flowStep, setFlowStep] = useState('list');
   const [selectedAssessment, setSelectedAssessment] = useState(null);
   const [declared, setDeclared] = useState(false);
+  const [systemChecksVerified, setSystemChecksVerified] = useState(false);
   const [solvedIds, setSolvedIds] = useState([]);
 
   useEffect(() => {
@@ -287,7 +288,8 @@ export default function InterviewsAssessments() {
                   <button
                     type="button"
                     className="cp-btn cp-btn-primary"
-                    onClick={() => setFlowStep('declaration')}
+                    onClick={() => systemChecksVerified && setFlowStep('declaration')}
+                    disabled={!systemChecksVerified}
                     style={{ padding: '10px 28px', fontWeight: 700, letterSpacing: '0.03em' }}
                   >
                     ▶ START ASSESSMENT
@@ -363,11 +365,11 @@ export default function InterviewsAssessments() {
             <div style={{ display: 'grid', gap: 16 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <h3 style={{ fontSize: 17, fontWeight: 700, margin: 0 }}>Real-Time System Readiness Checks</h3>
-                <button type="button" className="cp-btn cp-btn-secondary cp-btn-sm" onClick={() => setFlowStep('declaration')}>
+                <button type="button" disabled={!systemChecksVerified} className="cp-btn cp-btn-secondary cp-btn-sm" onClick={() => systemChecksVerified && setFlowStep('declaration')}>
                   Back to Declaration
                 </button>
               </div>
-              <SystemChecksPanel apiFetch={apiFetch} onVerified={() => setFlowStep('declaration')} />
+              <SystemChecksPanel apiFetch={apiFetch} onVerified={() => { setSystemChecksVerified(true); setFlowStep('declaration'); }} />
             </div>
           )}
 
