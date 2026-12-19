@@ -2,6 +2,7 @@ import express from 'express';
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
+import zlib from 'zlib';
 import { fileURLToPath } from 'url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -118,23 +119,51 @@ function mapCandidateToResumeData(candidate = {}) {
   };
 }
 
+function isCleanText(str) {
+  if (!str || str.length < 2) return false;
+  if (!/^[\x20-\x7E]+$/.test(str)) return false;
+  const alphaCount = (str.match(/[a-zA-Z0-9\s.,@:/+\-()]/g) || []).length;
+  return alphaCount / str.length > 0.85;
+}
+
 function extractTextFromBuffer(buffer, ext) {
-  const raw = buffer.toString('latin1');
   if (ext === '.pdf') {
-    // Extract readable ASCII/UTF-8 text segments from PDF streams
-    const matches = raw.match(/\(([^()]{3,200})\)/g) || [];
-    const text = matches
-      .map((m) => m.slice(1, -1).replace(/\\([()\\])/g, '$1'))
-      .filter((s) => /[a-zA-Z0-9]{2,}/.test(s))
-      .join(' ');
+    const raw = buffer.toString('latin1');
+    const chunks = [];
+
+    // 1. Decompress FlateDecode streams using Node's built-in zlib
+    const streamRegex = /stream\r?\n([\s\S]*?)\r?\nendstream/g;
+    let match;
+    while ((match = streamRegex.exec(raw)) !== null) {
+      const streamBuf = Buffer.from(match[1], 'latin1');
+      let decoded = '';
+      try {
+        decoded = zlib.inflateSync(streamBuf).toString('latin1');
+      } catch {
+        decoded = match[1];
+      }
+      const textOps = decoded.match(/\(([^()]{2,200})\)/g) || [];
+      for (const op of textOps) {
+        const inner = op.slice(1, -1).replace(/\\([()\\])/g, '$1').trim();
+        if (isCleanText(inner)) chunks.push(inner);
+      }
+    }
+
+    const text = chunks.join(' ').replace(/\s+/g, ' ').trim();
     return {
-      text: text.trim(),
-      docType: text.length > 80 ? 'EXTRACTABLE_PDF' : 'SCANNED_OR_IMAGE_PDF',
+      text,
+      docType: text.length > 50 ? 'EXTRACTABLE_PDF' : 'SCANNED_OR_IMAGE_PDF',
     };
   }
   if (ext === '.docx' || ext === '.doc') {
     const utf = buffer.toString('utf8');
-    const xmlText = utf.replace(/<[^>]+>/g, ' ').replace(/[^\x20-\x7E\n]/g, ' ').replace(/\s+/g, ' ').trim();
+    const xmlMatches = utf.match(/<w:t[^>]*>([^<]+)<\/w:t>/g) || [];
+    const xmlText = xmlMatches
+      .map((m) => m.replace(/<[^>]+>/g, ''))
+      .filter((s) => isCleanText(s))
+      .join(' ')
+      .replace(/\s+/g, ' ')
+      .trim();
     return { text: xmlText, docType: 'DOCX_DOCUMENT' };
   }
   return { text: '', docType: 'IMAGE_DOCUMENT' };
