@@ -283,7 +283,7 @@ export default function App() {
                     className="nav-dropdown-item"
                     onClick={() => {
                       setOpenDropdown(null);
-                      showToast('Opening Interview Prep');
+                      navigate('/candidate/interviews');
                     }}
                   >
                     Interview Prep
@@ -293,7 +293,7 @@ export default function App() {
                     className="nav-dropdown-item"
                     onClick={() => {
                       setOpenDropdown(null);
-                      showToast('Opening Salary Insights');
+                      navigate('/candidate/jobs');
                     }}
                   >
                     Salary Insights
@@ -321,7 +321,7 @@ export default function App() {
             <button
               type="button"
               className="btn-register"
-              onClick={() => navigate('/candidate/login')}
+              onClick={() => navigate('/candidate/register')}
             >
               Register <ArrowRight size={14} />
             </button>
