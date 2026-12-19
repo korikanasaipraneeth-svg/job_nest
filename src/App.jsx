@@ -1117,23 +1117,40 @@ export default function App() {
               </div>
 
               <div className="explore-links-grid">
-                {[
-                  'Accounting Jobs',
-                  'Banking Jobs',
-                  'Civil Engineering Jobs',
-                  'C++ Jobs',
-                  'Data Analysis Jobs',
-                  'Typing Jobs',
-                  'Data Analytics Jobs',
-                  'Content Marketing Jobs',
-                  'Digital Marketing Jobs',
-                  'Java Jobs',
-                  'Data Science Jobs',
-                  'Python Jobs',
-                  'React Native Jobs',
-                  'Enterprise Sales Jobs',
-                  '.NET Jobs',
-                ].map((item) => (
+                {(
+                  {
+                    'Jobs by Skills': [
+                      'React Jobs', 'TypeScript Jobs', 'Node.js Jobs', 'Python Jobs', 'Java Jobs',
+                      'SQL Jobs', 'AWS Jobs', 'Docker Jobs', 'Machine Learning Jobs', 'Data Science Jobs',
+                      'C++ Jobs', '.NET Jobs', 'React Native Jobs', 'Digital Marketing Jobs', 'UI/UX Design Jobs',
+                    ],
+                    'Jobs by Designation': [
+                      'Software Engineer Jobs', 'Frontend Developer Jobs', 'Backend Developer Jobs', 'Full Stack Developer Jobs', 'Data Analyst Jobs',
+                      'Product Manager Jobs', 'DevOps Engineer Jobs', 'QA Automation Engineer Jobs', 'Business Analyst Jobs', 'HR Executive Jobs',
+                      'Sales Manager Jobs', 'Content Writer Jobs', 'Graphic Designer Jobs', 'Accountant Jobs', 'Operations Manager Jobs',
+                    ],
+                    'Jobs by City': [
+                      'Jobs in Bengaluru', 'Jobs in Hyderabad', 'Jobs in Pune', 'Jobs in Mumbai', 'Jobs in Delhi NCR',
+                      'Jobs in Chennai', 'Jobs in Gurugram', 'Jobs in Noida', 'Jobs in Kolkata', 'Jobs in Ahmedabad',
+                      'Jobs in Jaipur', 'Jobs in Kochi', 'Jobs in Chandigarh', 'Jobs in Indore', 'Remote Jobs in India',
+                    ],
+                    'Jobs by Company': [
+                      'TCS Digital Jobs', 'Flipkart Jobs', 'Swiggy Jobs', 'PhonePe Jobs', 'Zoho Jobs',
+                      'Infosys Jobs', 'Wipro Jobs', 'Accenture Jobs', 'Amazon India Jobs', 'Microsoft India Jobs',
+                      'Google India Jobs', 'Razorpay Jobs', 'Cred Jobs', 'Meesho Jobs', 'Zomato Jobs',
+                    ],
+                    'Jobs by Industry': [
+                      'IT & Software Jobs', 'Fintech Jobs', 'E-Commerce Jobs', 'SaaS & Cloud Jobs', 'EdTech Jobs',
+                      'Healthcare & BioTech Jobs', 'Banking & Finance Jobs', 'Consulting Jobs', 'Telecom Jobs', 'Media & Entertainment Jobs',
+                      'Manufacturing Jobs', 'Logistics & Supply Chain Jobs', 'EV & Automotive Jobs', 'Cybersecurity Jobs', 'AI & Robotics Jobs',
+                    ],
+                    'Popular Jobs': [
+                      'Accounting Jobs', 'Banking Jobs', 'Civil Engineering Jobs', 'C++ Jobs', 'Data Analysis Jobs',
+                      'Typing Jobs', 'Data Analytics Jobs', 'Content Marketing Jobs', 'Digital Marketing Jobs', 'Java Jobs',
+                      'Data Science Jobs', 'Python Jobs', 'React Native Jobs', 'Enterprise Sales Jobs', '.NET Jobs',
+                    ],
+                  }[exploreTab] || []
+                ).map((item) => (
                   <button
                     key={item}
                     type="button"
