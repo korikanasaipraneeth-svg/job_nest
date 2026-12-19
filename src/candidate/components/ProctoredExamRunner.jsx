@@ -52,6 +52,14 @@ export default function ProctoredExamRunner({ apiFetch, assessment, onExit }) {
         }
       })
       .catch((err) => {
+        if (err?.session && (err?.lifecycleState === 'TERMINATED' || err?.lifecycleState === 'RETAKE_PENDING')) {
+          setSession(err.session);
+          setTerminatedReason(err.terminationReason || err.error);
+          if (err.lifecycleState === 'RETAKE_PENDING') {
+            setRetakeStatus('RETAKE_PENDING');
+          }
+          return;
+        }
         setInitError(err?.message || 'Backend is waking up or unreachable. Please click Retry.');
       });
   }, [apiFetch, assessment, retryKey]);
