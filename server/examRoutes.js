@@ -1,5 +1,41 @@
 import express from 'express';
 import crypto from 'crypto';
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const EVIDENCE_DIR = path.join(__dirname, 'data', 'evidence');
+
+export const EXAM_STATES = {
+  NOT_STARTED: 'NOT_STARTED',
+  SYSTEM_CHECK: 'SYSTEM_CHECK',
+  READY: 'READY',
+  IN_PROGRESS: 'IN_PROGRESS',
+  PAUSED: 'PAUSED',
+  TERMINATED: 'TERMINATED',
+  SUBMITTED: 'SUBMITTED',
+  EVALUATED: 'EVALUATED',
+  RETAKE_PENDING: 'RETAKE_PENDING',
+  RETAKE_APPROVED: 'RETAKE_APPROVED',
+  RETAKE_AVAILABLE: 'RETAKE_AVAILABLE',
+};
+
+const DEFAULT_POLICY = {
+  maxAttempts: 3,
+  requireAdminApproval: true,
+  technicalFailureAutoApprove: true,
+  attemptValidityDays: 30,
+  maxWarnings: 5,
+  maxConfirmedViolations: 3,
+  maxTabSwitches: 2,
+  maxSideLooks: 6,
+  downwardLookThresholdSeconds: 10,
+  faceAbsentGraceSeconds: 8,
+  evidenceCooldownSeconds: 15,
+  minAiConfidence: 0.65,
+  autoPauseOnDisconnect: true,
+};
 
 const DEFAULT_QUESTIONS = [
   {
@@ -64,6 +100,10 @@ function ensureExamCollections(db) {
   ];
   db.examSessions ||= [];
   db.examResults ||= [];
+  db.examRetakeRequests ||= [];
+  db.examEvidence ||= [];
+  db.systemVerificationSessions ||= [];
+  db.examPolicy = { ...DEFAULT_POLICY, ...(db.examPolicy || {}) };
   return db;
 }
 
@@ -71,7 +111,18 @@ function sanitizeQuestionsForCandidate(questions) {
   return (questions || []).map(({ correctAnswer, ...rest }) => rest);
 }
 
-export function createExamRouter({ readDb, writeDb, requireCandidateAuth }) {
+function isTechnicalTermination(reason = '') {
+  const r = String(reason).toLowerCase();
+  return (
+    r.includes('network') ||
+    r.includes('camera') ||
+    r.includes('hardware') ||
+    r.includes('technical') ||
+    r.includes('disconnected')
+  );
+}
+
+export function createExamRouter({ readDb, writeDb, requireCandidateAuth, io }) {
   const router = express.Router();
 
   // 0. System Checks: Ping & Public IP + Verification Persistence
@@ -91,6 +142,12 @@ export function createExamRouter({ readDb, writeDb, requireCandidateAuth }) {
 
   router.post('/system-checks/verify', requireCandidateAuth, (req, res) => {
     const { browserInfo, deviceInfo, networkInfo, locationInfo, checks, finalReadinessStatus } = req.body;
+    if (!checks || checks.camera !== 'ACTIVE' || checks.microphone !== 'ACTIVE' || checks.network !== 'passed') {
+      return res.status(400).json({
+        error: 'Mandatory system checks (Camera, Microphone, Network) must be active and verified.',
+      });
+    }
+
     const forwarded = req.headers['x-forwarded-for'];
     const publicIp =
       (typeof forwarded === 'string' ? forwarded.split(',')[0].trim() : null) ||
@@ -99,7 +156,6 @@ export function createExamRouter({ readDb, writeDb, requireCandidateAuth }) {
       'unknown';
 
     const db = ensureExamCollections(readDb());
-    db.systemVerificationSessions ||= [];
     const verificationSession = {
       id: `syschk-${crypto.randomUUID()}`,
       candidateId: req.candidateId,
@@ -127,7 +183,47 @@ export function createExamRouter({ readDb, writeDb, requireCandidateAuth }) {
     res.json({ assessments });
   });
 
-  // 2. Start or resume an examination session
+  // 1b. Get candidate's current lifecycle status for an assessment
+  router.get('/assessments/:assessmentId/status', requireCandidateAuth, (req, res) => {
+    const db = ensureExamCollections(readDb());
+    const { assessmentId } = req.params;
+    const candidateSessions = db.examSessions
+      .filter((s) => s.candidateId === req.candidateId && s.assessmentId === assessmentId)
+      .sort((a, b) => new Date(b.startedAt).getTime() - new Date(a.startedAt).getTime());
+
+    const latestSession = candidateSessions[0] || null;
+    const attemptCount = candidateSessions.length;
+    const policy = db.examPolicy;
+    const retakeRequest = latestSession
+      ? db.examRetakeRequests.find((r) => r.sessionId === latestSession.id) || null
+      : null;
+
+    const canRequestRetake =
+      latestSession &&
+      latestSession.status === EXAM_STATES.TERMINATED &&
+      attemptCount < policy.maxAttempts &&
+      !retakeRequest;
+
+    const canStartNewAttempt =
+      !latestSession ||
+      latestSession.status === EXAM_STATES.RETAKE_APPROVED ||
+      latestSession.status === EXAM_STATES.RETAKE_AVAILABLE ||
+      (latestSession.status === EXAM_STATES.IN_PROGRESS &&
+        new Date(latestSession.expiresAt).getTime() > Date.now());
+
+    res.json({
+      lifecycleState: latestSession ? latestSession.status : EXAM_STATES.NOT_STARTED,
+      latestSession,
+      attemptCount,
+      maxAttempts: policy.maxAttempts,
+      retakeRequest,
+      canRequestRetake,
+      canStartNewAttempt,
+      policy,
+    });
+  });
+
+  // 2. Start or resume an examination session (supports approved retakes)
   router.post('/sessions', requireCandidateAuth, (req, res) => {
     const { assessmentId, title, provider } = req.body;
     const db = ensureExamCollections(readDb());
@@ -135,42 +231,87 @@ export function createExamRouter({ readDb, writeDb, requireCandidateAuth }) {
     const assessment =
       db.examAssessments.find((a) => a.id === assessmentId) || db.examAssessments[0];
 
-    const existing = db.examSessions.find(
+    const candidateSessions = db.examSessions
+      .filter((s) => s.candidateId === req.candidateId && s.assessmentId === assessment.id)
+      .sort((a, b) => new Date(b.startedAt).getTime() - new Date(a.startedAt).getTime());
+
+    const activeSession = candidateSessions.find(
       (s) =>
-        s.candidateId === req.candidateId &&
-        s.assessmentId === assessment.id &&
-        s.status === 'IN_PROGRESS' &&
+        (s.status === EXAM_STATES.IN_PROGRESS || s.status === EXAM_STATES.PAUSED) &&
         new Date(s.expiresAt).getTime() > Date.now()
     );
 
-    if (existing) {
+    if (activeSession) {
+      if (activeSession.status === EXAM_STATES.PAUSED) {
+        activeSession.status = EXAM_STATES.IN_PROGRESS;
+        writeDb(db);
+      }
       return res.json({
-        session: existing,
+        session: activeSession,
         questions: sanitizeQuestionsForCandidate(assessment.questions),
       });
     }
 
+    const latest = candidateSessions[0];
+    if (latest) {
+      const blockedStates = [
+        EXAM_STATES.TERMINATED,
+        EXAM_STATES.RETAKE_PENDING,
+        EXAM_STATES.SUBMITTED,
+        EXAM_STATES.EVALUATED,
+      ];
+      if (blockedStates.includes(latest.status)) {
+        return res.status(403).json({
+          error:
+            latest.status === EXAM_STATES.TERMINATED
+              ? 'Previous examination was terminated. Please request a retake if eligible.'
+              : latest.status === EXAM_STATES.RETAKE_PENDING
+              ? 'Your retake request is pending administrator approval.'
+              : 'Examination has already been submitted.',
+          lifecycleState: latest.status,
+          terminationReason: latest.terminationReason || null,
+          session: latest,
+        });
+      }
+    }
+
+    if (candidateSessions.length >= db.examPolicy.maxAttempts) {
+      return res.status(403).json({
+        error: `Maximum allowed attempts (${db.examPolicy.maxAttempts}) reached.`,
+      });
+    }
+
+    const candidate = (db.candidates || []).find((c) => c.id === req.candidateId);
     const now = Date.now();
     const durationMs = (assessment.durationMinutes || 60) * 60 * 1000;
     const session = {
       id: `exam-${crypto.randomUUID()}`,
       candidateId: req.candidateId,
-      candidateName: 'Candidate',
-      candidateEmail: '',
+      candidateName: candidate?.name || 'Candidate',
+      candidateEmail: candidate?.email || '',
       assessmentId: assessment.id,
+      attemptNumber: candidateSessions.length + 1,
+      previousSessionId: latest?.id || null,
       title: title || assessment.title,
       provider: provider || assessment.provider,
-      status: 'IN_PROGRESS',
+      status: EXAM_STATES.IN_PROGRESS,
       startedAt: new Date(now).toISOString(),
       expiresAt: new Date(now + durationMs).toISOString(),
       answers: {},
       markedForReview: [],
       proctoringEvents: [],
       violationCount: 0,
+      warningCount: 0,
     };
 
     db.examSessions.push(session);
     writeDb(db);
+
+    io?.emit('exam_session_started', {
+      sessionId: session.id,
+      candidateId: session.candidateId,
+      attemptNumber: session.attemptNumber,
+    });
 
     res.status(201).json({
       session,
@@ -186,8 +327,8 @@ export function createExamRouter({ readDb, writeDb, requireCandidateAuth }) {
       (s) => s.id === req.params.id && s.candidateId === req.candidateId
     );
     if (!session) return res.status(404).json({ error: 'Examination session not found.' });
-    if (session.status !== 'IN_PROGRESS') {
-      return res.status(400).json({ error: 'Examination session is already closed.' });
+    if (session.status !== EXAM_STATES.IN_PROGRESS) {
+      return res.status(400).json({ error: 'Examination session is not active.' });
     }
 
     if (questionId) {
@@ -212,16 +353,23 @@ export function createExamRouter({ readDb, writeDb, requireCandidateAuth }) {
     });
   });
 
-  // 4. Record real-time proctoring event & enforce auto-termination policy
+  // 4. Record real-time proctoring event & enforce configurable policy
   router.post('/sessions/:id/proctor-event', requireCandidateAuth, (req, res) => {
-    const { type, severity = 'warning', details = '', durationSeconds = 0 } = req.body;
+    const {
+      type,
+      severity = 'warning',
+      details = '',
+      durationSeconds = 0,
+      confidence = 1.0,
+      evidenceId = null,
+    } = req.body;
     const db = ensureExamCollections(readDb());
     const session = db.examSessions.find(
       (s) => s.id === req.params.id && s.candidateId === req.candidateId
     );
     if (!session) return res.status(404).json({ error: 'Examination session not found.' });
 
-    if (session.status === 'TERMINATED') {
+    if (session.status === EXAM_STATES.TERMINATED) {
       return res.json({
         terminated: true,
         terminationReason: session.terminationReason,
@@ -229,51 +377,198 @@ export function createExamRouter({ readDb, writeDb, requireCandidateAuth }) {
       });
     }
 
+    const policy = db.examPolicy;
+    const conf = Number(confidence);
+    const isLowConfidenceAi =
+      ['LOOKING_LEFT', 'LOOKING_RIGHT', 'LOOKING_DOWN', 'MULTIPLE_PERSON_DETECTED', 'FACE_NOT_DETECTED'].includes(type) &&
+      conf < policy.minAiConfidence;
+
     const event = {
       id: `pe-${crypto.randomUUID()}`,
+      candidateId: session.candidateId,
+      examinationId: session.assessmentId,
+      sessionId: session.id,
       type: type || 'PROCTOR_ALERT',
-      severity,
+      description: details,
       details,
       durationSeconds: Number(durationSeconds) || 0,
+      confidence: conf,
+      severity: isLowConfidenceAi ? 'observation' : severity,
+      evidenceId,
+      processingStatus: 'RECORDED',
       timestamp: new Date().toISOString(),
     };
 
     session.proctoringEvents ||= [];
     session.proctoringEvents.push(event);
-    session.violationCount = session.proctoringEvents.length;
 
-    const tabSwitches = session.proctoringEvents.filter((e) => e.type === 'TAB_SWITCH').length;
-    const sideLooks = session.proctoringEvents.filter((e) => e.type === 'SIDE_LOOK').length;
+    if (event.severity !== 'observation' && event.severity !== 'info') {
+      session.violationCount = (session.violationCount || 0) + 1;
+    }
+    if (event.severity === 'warning') {
+      session.warningCount = (session.warningCount || 0) + 1;
+    }
+
+    const tabSwitches = session.proctoringEvents.filter(
+      (e) => e.type === 'TAB_SWITCH' || e.type === 'TAB_VISIBILITY_CHANGED'
+    ).length;
+    const sideLooks = session.proctoringEvents.filter(
+      (e) => (e.type === 'SIDE_LOOK' || e.type === 'LOOKING_LEFT' || e.type === 'LOOKING_RIGHT') && e.severity !== 'observation'
+    ).length;
     const downwardExceeded =
-      type === 'DOWNWARD_LOOK' && Number(durationSeconds) >= 10;
+      (type === 'DOWNWARD_LOOK' || type === 'LOOKING_DOWN') &&
+      Number(durationSeconds) >= policy.downwardLookThresholdSeconds &&
+      !isLowConfidenceAi;
 
     let terminationReason = null;
-    if (type === 'FULLSCREEN_EXIT') {
-      terminationReason = 'Exited examination fullscreen mode.';
-    } else if (type === 'AUDIO_VOICE_DETECTED') {
-      terminationReason = 'Unwanted human voice or background audio detected during examination.';
-    } else if (tabSwitches > 1) {
-      terminationReason = 'Exceeded maximum permitted tab-switch violations (MAX_TAB_SWITCH_VIOLATIONS = 1).';
-    } else if (sideLooks > 5) {
-      terminationReason = 'Exceeded maximum permitted side-looking incidents (MAX_SIDE_LOOK_INCIDENTS = 5).';
+    if (type === 'FULLSCREEN_EXIT' || type === 'FULLSCREEN_EXITED') {
+      const fsExits = session.proctoringEvents.filter(
+        (e) => e.type === 'FULLSCREEN_EXIT' || e.type === 'FULLSCREEN_EXITED'
+      ).length;
+      if (fsExits >= 2) {
+        terminationReason = 'Exited examination fullscreen mode repeatedly.';
+      }
+    } else if (tabSwitches > policy.maxTabSwitches) {
+      terminationReason = `Exceeded maximum permitted tab-switch violations (${policy.maxTabSwitches}).`;
+    } else if (sideLooks > policy.maxSideLooks) {
+      terminationReason = `Exceeded maximum permitted side-looking incidents (${policy.maxSideLooks}).`;
     } else if (downwardExceeded) {
-      terminationReason = 'Continuous downward-looking behaviour exceeded 10 seconds.';
+      terminationReason = `Continuous downward-looking behaviour exceeded ${policy.downwardLookThresholdSeconds} seconds.`;
+    } else if (session.violationCount >= policy.maxConfirmedViolations + policy.maxWarnings) {
+      terminationReason = 'Exceeded maximum permitted security violations.';
     }
 
     if (terminationReason) {
-      session.status = 'TERMINATED';
+      session.status = EXAM_STATES.TERMINATED;
       session.terminationReason = terminationReason;
       session.terminatedAt = new Date().toISOString();
     }
 
     writeDb(db);
 
+    io?.emit('proctor_event', event);
+    if (terminationReason) {
+      io?.emit('exam_terminated', {
+        sessionId: session.id,
+        candidateId: session.candidateId,
+        terminationReason,
+        terminatedAt: session.terminatedAt,
+      });
+    }
+
     res.status(201).json({
       event,
       violationCount: session.violationCount,
-      terminated: session.status === 'TERMINATED',
+      warningCount: session.warningCount || 0,
+      terminated: session.status === EXAM_STATES.TERMINATED,
       terminationReason: session.terminationReason || null,
     });
+  });
+
+  // 4b. Upload evidence screenshot (consent-gated, cooldown-enforced, non-public storage)
+  router.post('/sessions/:id/evidence', requireCandidateAuth, (req, res) => {
+    const { eventType, confidence = 1.0, imageBase64, timestamp } = req.body;
+    const db = ensureExamCollections(readDb());
+    const session = db.examSessions.find(
+      (s) => s.id === req.params.id && s.candidateId === req.candidateId
+    );
+    if (!session) return res.status(404).json({ error: 'Examination session not found.' });
+    if (!imageBase64 || typeof imageBase64 !== 'string' || !imageBase64.startsWith('data:image/')) {
+      return res.status(400).json({ error: 'Valid base64 image evidence is required.' });
+    }
+
+    // Cooldown check to prevent duplicate captures for the same event type
+    const cooldownMs = (db.examPolicy.evidenceCooldownSeconds || 15) * 1000;
+    const recentSame = db.examEvidence.find(
+      (ev) =>
+        ev.sessionId === session.id &&
+        ev.eventType === eventType &&
+        Date.now() - new Date(ev.capturedAt).getTime() < cooldownMs
+    );
+    if (recentSame) {
+      return res.status(200).json({ deduplicated: true, evidence: recentSame });
+    }
+
+    const base64Data = imageBase64.replace(/^data:image\/\w+;base64,/, '');
+    const buffer = Buffer.from(base64Data, 'base64');
+    if (buffer.length < 500 || buffer.length > 5 * 1024 * 1024) {
+      return res.status(400).json({ error: 'Evidence image size out of allowed bounds.' });
+    }
+
+    const evidenceId = `ev-${crypto.randomUUID()}`;
+    const sessionDir = path.join(EVIDENCE_DIR, session.id);
+    fs.mkdirSync(sessionDir, { recursive: true });
+    const filePath = path.join(sessionDir, `${evidenceId}.jpg`);
+    fs.writeFileSync(filePath, buffer);
+
+    const record = {
+      id: evidenceId,
+      sessionId: session.id,
+      examinationId: session.assessmentId,
+      candidateId: session.candidateId,
+      eventType: eventType || 'SUSPICIOUS_ACTIVITY',
+      confidence: Number(confidence) || 1.0,
+      capturedAt: timestamp || new Date().toISOString(),
+      storedAt: new Date().toISOString(),
+      sizeBytes: buffer.length,
+      auditTrail: [],
+    };
+
+    db.examEvidence.push(record);
+    writeDb(db);
+
+    res.status(201).json({ evidence: record });
+  });
+
+  // 4c. Candidate requests a retake after termination
+  router.post('/sessions/:id/retake-request', requireCandidateAuth, (req, res) => {
+    const { reason = '', isTechnicalFailure = false } = req.body;
+    const db = ensureExamCollections(readDb());
+    const session = db.examSessions.find(
+      (s) => s.id === req.params.id && s.candidateId === req.candidateId
+    );
+    if (!session) return res.status(404).json({ error: 'Examination session not found.' });
+    if (session.status !== EXAM_STATES.TERMINATED) {
+      return res.status(400).json({ error: 'Only terminated sessions can request a retake.' });
+    }
+
+    const existingReq = db.examRetakeRequests.find((r) => r.sessionId === session.id);
+    if (existingReq) {
+      return res.status(409).json({ error: 'A retake request already exists for this session.', retakeRequest: existingReq });
+    }
+
+    const candidateAttempts = db.examSessions.filter(
+      (s) => s.candidateId === req.candidateId && s.assessmentId === session.assessmentId
+    ).length;
+
+    if (candidateAttempts >= db.examPolicy.maxAttempts) {
+      return res.status(403).json({ error: 'Maximum allowed attempts reached.' });
+    }
+
+    const autoApprove =
+      (isTechnicalFailure || isTechnicalTermination(session.terminationReason)) &&
+      db.examPolicy.technicalFailureAutoApprove;
+
+    const retakeRequest = {
+      id: `retake-${crypto.randomUUID()}`,
+      sessionId: session.id,
+      assessmentId: session.assessmentId,
+      candidateId: req.candidateId,
+      candidateName: session.candidateName,
+      terminationReason: session.terminationReason,
+      candidateReason: String(reason).trim() || 'Requesting retake due to interruption.',
+      isTechnicalFailure: Boolean(isTechnicalFailure || isTechnicalTermination(session.terminationReason)),
+      status: autoApprove ? 'APPROVED' : 'PENDING',
+      requestedAt: new Date().toISOString(),
+      reviewedAt: autoApprove ? new Date().toISOString() : null,
+      reviewedBy: autoApprove ? 'SYSTEM_POLICY' : null,
+    };
+
+    session.status = autoApprove ? EXAM_STATES.RETAKE_APPROVED : EXAM_STATES.RETAKE_PENDING;
+    db.examRetakeRequests.push(retakeRequest);
+    writeDb(db);
+
+    res.status(201).json({ retakeRequest, lifecycleState: session.status });
   });
 
   // 5. Submit examination & generate result
@@ -284,7 +579,7 @@ export function createExamRouter({ readDb, writeDb, requireCandidateAuth }) {
     );
     if (!session) return res.status(404).json({ error: 'Examination session not found.' });
 
-    if (session.status === 'SUBMITTED') {
+    if (session.status === EXAM_STATES.SUBMITTED || session.status === EXAM_STATES.EVALUATED) {
       const existingResult = db.examResults.find((r) => r.sessionId === session.id);
       return res.json({ result: existingResult });
     }
@@ -317,7 +612,7 @@ export function createExamRouter({ readDb, writeDb, requireCandidateAuth }) {
     const passingScore = assessment.passingPercentage || 60;
     const passed = percentage >= passingScore;
 
-    session.status = 'SUBMITTED';
+    session.status = EXAM_STATES.EVALUATED;
     session.submittedAt = new Date().toISOString();
 
     const result = {
@@ -327,6 +622,7 @@ export function createExamRouter({ readDb, writeDb, requireCandidateAuth }) {
       candidateName: session.candidateName,
       assessmentTitle: session.title,
       provider: session.provider,
+      attemptNumber: session.attemptNumber || 1,
       totalQuestions: questions.length,
       correctCount,
       incorrectCount,
@@ -346,7 +642,7 @@ export function createExamRouter({ readDb, writeDb, requireCandidateAuth }) {
     res.json({ result });
   });
 
-  // 6. Live Recruiter Monitoring endpoint
+  // 6. Live Recruiter & Admin Monitoring endpoints
   router.get('/monitor', (_req, res) => {
     const db = ensureExamCollections(readDb());
     const sessions = db.examSessions
@@ -354,15 +650,97 @@ export function createExamRouter({ readDb, writeDb, requireCandidateAuth }) {
       .reverse()
       .map((s) => ({
         id: s.id,
+        candidateId: s.candidateId,
         candidateName: s.candidateName,
         candidateEmail: s.candidateEmail,
         title: s.title,
+        attemptNumber: s.attemptNumber || 1,
         status: s.status,
         startedAt: s.startedAt,
+        terminatedAt: s.terminatedAt || null,
+        terminationReason: s.terminationReason || null,
         violationCount: s.violationCount || 0,
         latestEvent: s.proctoringEvents?.[s.proctoringEvents.length - 1] || null,
+        evidenceCount: db.examEvidence.filter((e) => e.sessionId === s.id).length,
       }));
     res.json({ sessions });
+  });
+
+  router.get('/admin/retake-requests', (_req, res) => {
+    const db = ensureExamCollections(readDb());
+    res.json({
+      retakeRequests: [...db.examRetakeRequests].reverse(),
+      policy: db.examPolicy,
+    });
+  });
+
+  router.post('/admin/retake-requests/:requestId/review', (req, res) => {
+    const { decision, adminNote = '' } = req.body; // 'APPROVED' | 'REJECTED'
+    if (!['APPROVED', 'REJECTED'].includes(decision)) {
+      return res.status(400).json({ error: 'Decision must be APPROVED or REJECTED.' });
+    }
+    const db = ensureExamCollections(readDb());
+    const retakeReq = db.examRetakeRequests.find((r) => r.id === req.params.requestId);
+    if (!retakeReq) return res.status(404).json({ error: 'Retake request not found.' });
+
+    retakeReq.status = decision;
+    retakeReq.adminNote = adminNote;
+    retakeReq.reviewedAt = new Date().toISOString();
+    retakeReq.reviewedBy = 'ADMIN';
+
+    const session = db.examSessions.find((s) => s.id === retakeReq.sessionId);
+    if (session) {
+      session.status =
+        decision === 'APPROVED' ? EXAM_STATES.RETAKE_APPROVED : EXAM_STATES.TERMINATED;
+    }
+
+    writeDb(db);
+    io?.emit('retake_reviewed', {
+      requestId: retakeReq.id,
+      sessionId: retakeReq.sessionId,
+      decision,
+    });
+
+    res.json({ retakeRequest: retakeReq });
+  });
+
+  router.get('/admin/sessions/:id/evidence', (req, res) => {
+    const db = ensureExamCollections(readDb());
+    const evidence = db.examEvidence.filter((e) => e.sessionId === req.params.id);
+    const session = db.examSessions.find((s) => s.id === req.params.id);
+    res.json({
+      evidence,
+      events: session?.proctoringEvents || [],
+    });
+  });
+
+  router.get('/admin/evidence/:evidenceId/image', (req, res) => {
+    const db = ensureExamCollections(readDb());
+    const record = db.examEvidence.find((e) => e.id === req.params.evidenceId);
+    if (!record) return res.status(404).json({ error: 'Evidence not found.' });
+
+    const filePath = path.join(EVIDENCE_DIR, record.sessionId, `${record.id}.jpg`);
+    if (!fs.existsSync(filePath)) {
+      return res.status(404).json({ error: 'Evidence file missing from storage.' });
+    }
+
+    record.auditTrail ||= [];
+    record.auditTrail.push({
+      action: 'VIEWED',
+      viewedAt: new Date().toISOString(),
+    });
+    writeDb(db);
+
+    res.setHeader('Content-Type', 'image/jpeg');
+    res.setHeader('Cache-Control', 'no-store');
+    fs.createReadStream(filePath).pipe(res);
+  });
+
+  router.put('/admin/policy', (req, res) => {
+    const db = ensureExamCollections(readDb());
+    db.examPolicy = { ...db.examPolicy, ...(req.body || {}) };
+    writeDb(db);
+    res.json({ policy: db.examPolicy });
   });
 
   return router;

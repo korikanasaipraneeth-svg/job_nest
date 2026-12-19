@@ -1053,7 +1053,7 @@ io.on('connection', (socket) => {
   });
 });
 
-app.use('/api/exams', createExamRouter({ readDb, writeDb, requireCandidateAuth }));
+app.use('/api/exams', createExamRouter({ readDb, writeDb, requireCandidateAuth, io }));
 app.use('/api/messages', createMessagingRouter({ readDb, writeDb, requireCandidateAuth, io, onlineUsers }));
 
 initPostgresSchema()

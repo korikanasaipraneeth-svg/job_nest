@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Camera, Mic, ShieldCheck, AlertTriangle, Clock, CheckCircle2 } from 'lucide-react';
+import { analyzeVideoFrame, captureEvidenceFrame } from '../utils/aiProctor';
 
 export default function ProctoredExamRunner({ apiFetch, assessment, onExit }) {
   const [session, setSession] = useState(null);
@@ -17,8 +18,14 @@ export default function ProctoredExamRunner({ apiFetch, assessment, onExit }) {
   const [initError, setInitError] = useState('');
   const [retryKey, setRetryKey] = useState(0);
   const [terminatedReason, setTerminatedReason] = useState('');
+  const [retakeReason, setRetakeReason] = useState('');
+  const [isTechFailure, setIsTechFailure] = useState(false);
+  const [retakeSubmitting, setRetakeSubmitting] = useState(false);
+  const [retakeStatus, setRetakeStatus] = useState(null);
+  const [networkOnline, setNetworkOnline] = useState(navigator.onLine);
   const videoRef = useRef(null);
   const streamRef = useRef(null);
+  const workCanvasRef = useRef(typeof document !== 'undefined' ? document.createElement('canvas') : null);
 
   // 1. Initialize backend exam session
   useEffect(() => {
@@ -201,6 +208,127 @@ export default function ProctoredExamRunner({ apiFetch, assessment, onExit }) {
     };
   }, [session, result, terminatedReason, apiFetch]);
 
+  // 4b. AI Proctoring (Face & Head Pose) + Evidence Capture + Network Monitoring
+  useEffect(() => {
+    if (!session || result || terminatedReason) return;
+
+    let downwardSeconds = 0;
+    let absentSeconds = 0;
+
+    const uploadEvidenceAndReport = async (type, details, confidence, durationSeconds = 0) => {
+      let evidenceId = null;
+      const frame = captureEvidenceFrame(videoRef.current);
+      if (frame) {
+        try {
+          const evRes = await apiFetch(`/api/exams/sessions/${session.id}/evidence`, {
+            method: 'POST',
+            body: JSON.stringify({
+              eventType: type,
+              confidence,
+              imageBase64: frame,
+              timestamp: new Date().toISOString(),
+            }),
+          });
+          evidenceId = evRes?.evidence?.id || null;
+        } catch {
+          // Evidence upload failure should not block event reporting
+        }
+      }
+
+      try {
+        const res = await apiFetch(`/api/exams/sessions/${session.id}/proctor-event`, {
+          method: 'POST',
+          body: JSON.stringify({
+            type,
+            severity: 'warning',
+            details,
+            durationSeconds,
+            confidence,
+            evidenceId,
+          }),
+        });
+        if (res?.violationCount !== undefined) setViolationCount(res.violationCount);
+        setLastAlert(details);
+        if (res?.terminated) {
+          setTerminatedReason(res.terminationReason || 'Examination terminated due to proctoring policy.');
+        }
+      } catch {
+        // Ignore transient network errors
+      }
+    };
+
+    const aiTimer = setInterval(async () => {
+      if (!videoRef.current || !workCanvasRef.current) return;
+      const analysis = await analyzeVideoFrame(videoRef.current, workCanvasRef.current);
+      if (analysis.status === 'UNAVAILABLE') return;
+
+      if (analysis.status === 'FACE_NOT_DETECTED') {
+        absentSeconds += 2;
+        if (absentSeconds >= 8) {
+          absentSeconds = 0;
+          await uploadEvidenceAndReport('FACE_NOT_DETECTED', 'Candidate face not detected in camera frame.', analysis.confidence);
+        }
+        return;
+      }
+      absentSeconds = 0;
+
+      if (analysis.status === 'MULTIPLE_PERSON_DETECTED') {
+        await uploadEvidenceAndReport('MULTIPLE_PERSON_DETECTED', `Multiple faces detected (${analysis.faceCount}).`, analysis.confidence);
+        return;
+      }
+
+      if (analysis.headPose === 'LOOKING_DOWN') {
+        downwardSeconds += 2;
+        if (downwardSeconds >= 10) {
+          await uploadEvidenceAndReport('LOOKING_DOWN', 'Sustained downward head pose detected.', analysis.confidence, downwardSeconds);
+          downwardSeconds = 0;
+        }
+      } else {
+        downwardSeconds = 0;
+      }
+
+      if (analysis.headPose === 'LOOKING_LEFT' || analysis.headPose === 'LOOKING_RIGHT') {
+        await uploadEvidenceAndReport(analysis.headPose, `Head turned (${analysis.headPose.replace('_', ' ').toLowerCase()}).`, analysis.confidence);
+      }
+    }, 2000);
+
+    const onOnline = () => {
+      setNetworkOnline(true);
+      apiFetch(`/api/exams/sessions/${session.id}/proctor-event`, {
+        method: 'POST',
+        body: JSON.stringify({ type: 'NETWORK_RECONNECTED', severity: 'info', details: 'Network connection restored.' }),
+      }).catch(() => {});
+    };
+    const onOffline = () => {
+      setNetworkOnline(false);
+      setLastAlert('Network disconnected. Please check your internet connection.');
+    };
+
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      clearInterval(aiTimer);
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, [session, result, terminatedReason, apiFetch]);
+
+  const handleRequestRetake = async () => {
+    if (!session || retakeSubmitting) return;
+    setRetakeSubmitting(true);
+    try {
+      const res = await apiFetch(`/api/exams/sessions/${session.id}/retake-request`, {
+        method: 'POST',
+        body: JSON.stringify({ reason: retakeReason, isTechnicalFailure: isTechFailure }),
+      });
+      setRetakeStatus(res?.lifecycleState || 'RETAKE_PENDING');
+    } catch (err) {
+      setRetakeStatus(err?.message || 'Could not submit retake request.');
+    } finally {
+      setRetakeSubmitting(false);
+    }
+  };
+
   const formatTime = (sec) => {
     const m = Math.floor(sec / 60);
     const s = sec % 60;
@@ -239,10 +367,45 @@ export default function ProctoredExamRunner({ apiFetch, assessment, onExit }) {
   if (terminatedReason) {
     return (
       <div style={{ position: 'fixed', inset: 0, zIndex: 9999, background: '#F8FAFC', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
-        <div className="cp-card" style={{ padding: 32, textAlign: 'center', maxWidth: 520, border: '1px solid #FECACA' }}>
+        <div className="cp-card" style={{ padding: 32, textAlign: 'center', maxWidth: 540, width: '100%', border: '1px solid #FECACA' }}>
           <AlertTriangle size={48} color="#dc2626" style={{ margin: '0 auto 12px' }} />
           <h2 style={{ fontSize: 22, fontWeight: 800, color: '#991B1B', marginBottom: 8 }}>Examination Terminated</h2>
-          <p style={{ fontSize: 14, color: 'var(--cp-text)', marginBottom: 20 }}>{terminatedReason}</p>
+          <p style={{ fontSize: 14, color: 'var(--cp-text)', marginBottom: 12 }}>{terminatedReason}</p>
+          {session && (
+            <p style={{ fontSize: 12, color: 'var(--cp-text-muted)', marginBottom: 18 }}>
+              Session ID: <code>{session.id}</code> • Attempt #{session.attemptNumber || 1}
+            </p>
+          )}
+
+          {!retakeStatus ? (
+            <div style={{ textAlign: 'left', background: '#FFF5F5', padding: 14, borderRadius: 10, marginBottom: 18, border: '1px solid #FED7D7' }}>
+              <strong style={{ fontSize: 13, display: 'block', marginBottom: 6 }}>Request Examination Retake</strong>
+              <textarea
+                rows={2}
+                placeholder="Explain what happened (e.g., network drop, camera disconnect, or appeal)..."
+                value={retakeReason}
+                onChange={(e) => setRetakeReason(e.target.value)}
+                style={{ width: '100%', padding: 8, borderRadius: 6, border: '1px solid #CBD5E1', fontSize: 13, marginBottom: 8 }}
+              />
+              <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5, marginBottom: 10, cursor: 'pointer' }}>
+                <input type="checkbox" checked={isTechFailure} onChange={(e) => setIsTechFailure(e.target.checked)} />
+                <span>This was caused by a technical / hardware / network failure</span>
+              </label>
+              <button
+                type="button"
+                className="cp-btn cp-btn-secondary cp-btn-sm"
+                disabled={retakeSubmitting}
+                onClick={handleRequestRetake}
+              >
+                {retakeSubmitting ? 'Submitting Request...' : 'Submit Retake Request'}
+              </button>
+            </div>
+          ) : (
+            <div style={{ padding: 12, borderRadius: 8, background: '#ECFDF5', color: '#065F46', fontSize: 13, fontWeight: 600, marginBottom: 18 }}>
+              Retake Status: {retakeStatus}
+            </div>
+          )}
+
           <button type="button" className="cp-btn cp-btn-primary" onClick={onExit}>
             Return to Assessments
           </button>
