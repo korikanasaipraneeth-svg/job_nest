@@ -218,24 +218,36 @@ export default function DashboardHome() {
                     display: 'flex',
                     flexDirection: 'column',
                     justifyContent: 'space-between',
-                    gap: 12,
-                    background: '#FFFFFF',
+                    gap: 14,
+                    background: 'rgba(255, 255, 255, 0.88)',
+                    backdropFilter: 'blur(12px)',
+                    border: '1px solid rgba(226, 232, 240, 0.9)',
+                    borderRadius: 18,
+                    boxShadow: '0 10px 28px rgba(15, 23, 42, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.9)',
                   }}
                 >
                   <div>
-                    <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 2 }}>{job.title}</div>
-                    <div style={{ fontSize: 12, color: 'var(--cp-text-muted)', marginBottom: 12 }}>
+                    <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 3, color: '#0F172A' }}>{job.title}</div>
+                    <div style={{ fontSize: 12.5, color: 'var(--cp-text-muted)', marginBottom: 12 }}>
                       {job.industry || 'Technology'} • {job.location}
                     </div>
                     <div style={{ fontSize: 12, color: 'var(--cp-text-muted)' }}>Avg. Salary</div>
                     <div style={{ fontWeight: 700, fontSize: 15, color: 'var(--cp-text)', marginBottom: 10 }}>{job.salary}</div>
                     <div style={{ fontSize: 12, color: 'var(--cp-text-muted)', marginBottom: 2 }}>Key Skills</div>
-                    <div style={{ fontSize: 13, color: 'var(--cp-text)', lineHeight: 1.45, marginBottom: 12 }}>
+                    <div style={{ fontSize: 13, color: 'var(--cp-text)', lineHeight: 1.45, marginBottom: 14 }}>
                       {(job.skills || []).join(', ')}
                     </div>
-                    <div style={{ background: '#F4EAFE', borderRadius: 12, padding: '10px 12px', textAlign: 'center' }}>
-                      <div style={{ fontSize: 11, color: 'var(--cp-text-muted)', marginBottom: 6 }}>Hiring company</div>
-                      <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: '5px 12px', background: '#FFFFFF', borderRadius: 10, fontWeight: 700, fontSize: 12, color: 'var(--cp-text)', boxShadow: '0 1px 3px rgba(0,0,0,0.06)' }}>
+                    <div
+                      style={{
+                        background: 'linear-gradient(145deg, #F5F3FF, #EDE9FE)',
+                        borderRadius: 14,
+                        padding: '12px 14px',
+                        textAlign: 'center',
+                        boxShadow: 'inset 2px 2px 6px rgba(124, 58, 237, 0.08), inset -2px -2px 6px rgba(255, 255, 255, 0.9)',
+                      }}
+                    >
+                      <div style={{ fontSize: 11.5, color: 'var(--cp-text-muted)', marginBottom: 8, fontWeight: 600 }}>Hiring company</div>
+                      <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: '6px 14px', background: '#FFFFFF', borderRadius: 10, fontWeight: 700, fontSize: 12.5, color: 'var(--cp-text)', boxShadow: '0 4px 10px rgba(15, 23, 42, 0.06)' }}>
                         <span style={{ width: 22, height: 22, borderRadius: 6, background: 'var(--cp-primary)', color: '#FFFFFF', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 800 }}>
                           {(job.company || 'C').charAt(0).toUpperCase()}
                         </span>
@@ -243,11 +255,21 @@ export default function DashboardHome() {
                       </div>
                     </div>
                   </div>
-                  <div style={{ display: 'flex', gap: 8 }}>
-                    <button type="button" className="cp-btn cp-btn-primary cp-btn-sm" style={{ flex: 1 }} onClick={() => navigate('/candidate/interviews')}>
+                  <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+                    <button
+                      type="button"
+                      className="cp-btn cp-btn-primary cp-btn-sm"
+                      style={{ flex: 1, whiteSpace: 'nowrap', borderRadius: 999, padding: '9px 16px', boxShadow: '0 4px 12px rgba(91, 33, 182, 0.25)' }}
+                      onClick={() => navigate('/candidate/interviews')}
+                    >
                       Take readiness test
                     </button>
-                    <button type="button" className="cp-btn cp-btn-secondary cp-btn-sm" onClick={() => navigate(`/candidate/role/${encodeURIComponent(job.title)}`)}>
+                    <button
+                      type="button"
+                      className="cp-btn cp-btn-secondary cp-btn-sm"
+                      style={{ whiteSpace: 'nowrap', borderRadius: 999, padding: '9px 16px' }}
+                      onClick={() => navigate(`/candidate/role/${encodeURIComponent(job.title)}`)}
+                    >
                       Know more
                     </button>
                   </div>
