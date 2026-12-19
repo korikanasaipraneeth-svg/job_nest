@@ -250,10 +250,14 @@ export default function DashboardHome() {
                       }}
                     >
                       <div style={{ fontSize: 11.5, color: 'var(--cp-text-muted)', marginBottom: 8, fontWeight: 600 }}>Hiring company</div>
-                      <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: '6px 14px', background: '#FFFFFF', borderRadius: 10, fontWeight: 700, fontSize: 12.5, color: 'var(--cp-text)', boxShadow: '0 4px 10px rgba(15, 23, 42, 0.06)' }}>
-                        <span style={{ width: 22, height: 22, borderRadius: 6, background: 'var(--cp-primary)', color: '#FFFFFF', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 800 }}>
-                          {(job.company || 'C').charAt(0).toUpperCase()}
-                        </span>
+                      <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 10, padding: '7px 16px', background: '#FFFFFF', borderRadius: 12, fontWeight: 700, fontSize: 13, color: '#0F172A', boxShadow: '0 4px 12px rgba(15, 23, 42, 0.08)', border: '1px solid rgba(226, 232, 240, 0.8)' }}>
+                        {job.companyLogo ? (
+                          <img src={job.companyLogo} alt={job.company} style={{ width: 26, height: 26, borderRadius: 7, objectFit: 'contain', background: '#F8FAFC' }} />
+                        ) : (
+                          <span style={{ width: 26, height: 26, borderRadius: 7, background: 'linear-gradient(135deg, #6D28D9, #4F46E5)', color: '#FFFFFF', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 11.5, fontWeight: 800, letterSpacing: '0.03em', boxShadow: '0 2px 6px rgba(109, 40, 217, 0.3)' }}>
+                            {(job.company || 'CO').slice(0, 2).toUpperCase()}
+                          </span>
+                        )}
                         <span>{job.company}</span>
                       </div>
                     </div>
