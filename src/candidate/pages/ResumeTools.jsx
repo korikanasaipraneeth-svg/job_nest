@@ -297,6 +297,20 @@ export default function ResumeTools() {
 
   return (
     <div className="cp-card">
+      <style>{`
+        @media print {
+          body * { visibility: hidden !important; }
+          #resume-print-area, #resume-print-area * { visibility: visible !important; }
+          #resume-print-area {
+            position: fixed !important;
+            left: 0 !important;
+            top: 0 !important;
+            width: 100% !important;
+            box-shadow: none !important;
+            margin: 0 !important;
+          }
+        }
+      `}</style>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 16 }}>
         <h1 style={{ fontSize: 20, fontWeight: 700, margin: 0 }}>Resume &amp; AI Tools</h1>
         <button type="button" className="cp-btn cp-btn-primary cp-btn-sm" onClick={() => handleCreateResume(true)}>
