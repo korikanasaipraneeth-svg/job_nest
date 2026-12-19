@@ -1,13 +1,38 @@
 export const RESUME_TEMPLATES = [
-  { id: 'ats-classic', name: 'ATS Classic', desc: 'Single-column B&W, ATS-friendly' },
-  { id: 'modern-professional', name: 'Modern Professional', desc: 'Clean hierarchy with accent color' },
-  { id: 'software-developer', name: 'Software Developer', desc: 'Tech skills & project-focused' },
-  { id: 'fresher-graduate', name: 'Fresher / Graduate', desc: 'Education-first & academic projects' },
-  { id: 'experienced-professional', name: 'Experienced Professional', desc: 'Experience-first career summary' },
-  { id: 'executive', name: 'Executive', desc: 'Leadership & career highlights' },
-  { id: 'creative', name: 'Creative', desc: 'Modern visual identity & portfolio' },
-  { id: 'academic', name: 'Academic', desc: 'Research, publications & education' },
+  { id: 'ats-classic', name: 'ATS Classic', desc: 'Single-column B&W, ATS-friendly', accent: '#111827' },
+  { id: 'modern-professional', name: 'Modern Professional', desc: 'Clean hierarchy with accent color', accent: '#5B21B6' },
+  { id: 'software-developer', name: 'Software Developer', desc: 'Tech skills & project-focused', accent: '#2563EB' },
+  { id: 'fresher-graduate', name: 'Fresher / Graduate', desc: 'Education-first & academic projects', accent: '#059669' },
+  { id: 'experienced-professional', name: 'Experienced Professional', desc: 'Experience-first career summary', accent: '#0F766E' },
+  { id: 'executive', name: 'Executive', desc: 'Leadership & career highlights', accent: '#1E293B' },
+  { id: 'creative', name: 'Creative', desc: 'Modern visual identity & portfolio', accent: '#DB2777' },
+  { id: 'academic', name: 'Academic', desc: 'Research, publications & education', accent: '#4338CA' },
+  { id: 'minimalist', name: 'Minimalist', desc: 'Ultra-clean whitespace & typography', accent: '#374151' },
+  { id: 'two-column-pro', name: 'Two-Column Pro', desc: 'Structured header & crisp dividers', accent: '#7C3AED' },
+  { id: 'tech-lead', name: 'Tech Lead', desc: 'Architecture, impact & team leadership', accent: '#0284C7' },
+  { id: 'product-design', name: 'Product & Design', desc: 'Case studies, UX & product metrics', accent: '#E11D48' },
 ];
+
+export const SAMPLE_PREVIEW_DATA = {
+  personal: {
+    fullName: 'Aarav Mehta',
+    professionalTitle: 'Full-Stack Software Engineer',
+    email: 'aarav@example.com',
+    phone: '+91 98765 43210',
+    location: 'Bengaluru, India',
+    summary: 'Full-stack engineer with experience building scalable React, Node.js, and PostgreSQL web applications.',
+  },
+  experience: [
+    { id: '1', jobTitle: 'Software Engineer', company: 'TechCorp', startDate: '2024', current: true, responsibilities: 'Built high-throughput APIs and responsive React dashboards.' },
+  ],
+  projects: [
+    { id: '1', title: 'AI Resume Engine', description: 'Automated resume parsing and ATS scoring platform.', technologies: ['React', 'Node.js'] },
+  ],
+  education: [
+    { id: '1', degree: 'B.Tech in Computer Science', institution: 'NIT', graduationYear: '2024', cgpa: '8.9' },
+  ],
+  skills: { technical: ['React', 'TypeScript', 'Node.js', 'PostgreSQL', 'Docker'] },
+};
 
 export default function ResumeTemplateRenderer({
   templateId = 'ats-classic',

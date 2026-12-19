@@ -21,7 +21,7 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 import { useCandidateAuth } from '../context/CandidateAuthContext';
-import ResumeTemplateRenderer, { RESUME_TEMPLATES } from '../components/ResumeTemplates';
+import ResumeTemplateRenderer, { RESUME_TEMPLATES, SAMPLE_PREVIEW_DATA } from '../components/ResumeTemplates';
 
 export default function ResumeTools() {
   const { apiFetch } = useCandidateAuth();
@@ -838,19 +838,28 @@ export default function ResumeTools() {
 
       {/* 4. RESUME TEMPLATES */}
       {tab === 'templates' && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 14 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 18 }}>
           {RESUME_TEMPLATES.map((t) => (
-            <div key={t.id} className="cp-card" style={{ padding: 16, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 10 }}>
+            <div key={t.id} className="cp-card" style={{ padding: 14, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 12 }}>
+              <div style={{ height: 220, overflow: 'hidden', borderRadius: 8, border: '1px solid var(--cp-border)', background: '#f1f5f9', position: 'relative' }}>
+                <div style={{ transform: 'scale(0.31)', transformOrigin: 'top left', width: 794, pointerEvents: 'none' }}>
+                  <ResumeTemplateRenderer
+                    templateId={t.id}
+                    data={activeResume?.data?.personal?.fullName ? activeResume.data : SAMPLE_PREVIEW_DATA}
+                    styleConfig={{ accentColor: t.accent || '#5B21B6', fontSize: 12.5, marginPx: 28 }}
+                  />
+                </div>
+              </div>
               <div>
                 <strong style={{ fontSize: 15 }}>{t.name}</strong>
-                <p style={{ fontSize: 12.5, color: 'var(--cp-text-muted)', marginTop: 4 }}>{t.desc}</p>
+                <p style={{ fontSize: 12.5, color: 'var(--cp-text-muted)', marginTop: 2, marginBottom: 0 }}>{t.desc}</p>
               </div>
               <button
                 type="button"
                 className="cp-btn cp-btn-primary cp-btn-sm"
                 onClick={() => {
                   if (activeResume) {
-                    updateActiveResume({ templateId: t.id });
+                    updateActiveResume({ templateId: t.id, styleConfig: { ...activeResume.styleConfig, accentColor: t.accent } });
                     setTab('builder');
                   } else {
                     handleCreateResume(true);
