@@ -1167,7 +1167,7 @@ export default function App() {
                 <button
                   type="button"
                   className="explore-link-item explore-view-all"
-                  onClick={() => showToast(`Viewing all ${exploreTab}...`)}
+                  onClick={() => navigate('/trending-jobs')}
                 >
                   <span className="explore-dot explore-dot-teal" />
                   View All
