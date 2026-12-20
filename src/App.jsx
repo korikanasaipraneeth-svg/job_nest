@@ -43,6 +43,9 @@ import whyJobnestImg from './assets/why-jobnest.jpg';
 import { PageTransition } from './components/PageTransition';
 import { TypewriterText } from './components/TypewriterText';
 import PortalInfoPage from './pages/PortalInfoPage';
+import AboutUsPage from './pages/AboutUsPage';
+import ContactUsPage from './pages/ContactUsPage';
+import FraudAlertPage from './pages/FraudAlertPage';
 import { useJobNestAnimations } from './hooks/useJobNestAnimations';
 import './App.css';
 
