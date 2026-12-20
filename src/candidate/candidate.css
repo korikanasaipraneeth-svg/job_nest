@@ -27,6 +27,15 @@
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }
 
+.cp-root h1,
+.cp-root h2,
+.cp-root h3,
+.cp-page-title,
+.cp-auth-title,
+.cp-brand-name {
+  font-family: 'Manrope', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
 /* Auth Pages */
 .cp-auth-shell {
   min-height: 100vh;

@@ -19,8 +19,27 @@ export function createCompanyRouter({
   signToken,
   verifyToken,
   rateLimit,
+  io,
 }) {
   const router = express.Router();
+
+  const pushCandidateNotification = (db, candidateId, title, message, type = 'application') => {
+    if (!candidateId) return;
+    db.notifications ||= [];
+    const notif = {
+      id: `notif-${crypto.randomUUID()}`,
+      candidateId,
+      title,
+      message,
+      type,
+      read: false,
+      createdAt: new Date().toISOString(),
+    };
+    db.notifications.push(notif);
+    if (io) {
+      io.to(`user:${candidateId}`).emit('notification_new', notif);
+    }
+  };
 
   function ensureCompanyCollections(db) {
     db.companyUsers ||= [];
@@ -552,6 +571,46 @@ export function createCompanyRouter({
     appRec.timeline ||= [];
     appRec.timeline.push({ stage: status, date: new Date().toISOString(), completed: true });
     logAudit(db, req.companyId, req.companyUserId, 'APPLICATION_STAGE_CHANGED', `${appRec.jobTitle} -> ${status}`);
+    pushCandidateNotification(
+      db,
+      appRec.candidateId,
+      `Application Update: ${appRec.jobTitle}`,
+      `Your application status has been updated to ${status}.`,
+      'application'
+    );
+    writeDb(db);
+    if (io && appRec.candidateId) {
+      io.to(`user:${appRec.candidateId}`).emit('application_status_updated', {
+        applicationId: appRec.id,
+        jobId: appRec.jobId,
+        status,
+      });
+    }
+    res.json({ application: appRec });
+  });
+
+  router.post('/applications/:id/notes', requireCompanyAuth, requireRoles(['Company Owner', 'Company Admin', 'HR Manager', 'Talent Acquisition Manager', 'Recruiter', 'Hiring Manager']), (req, res) => {
+    const { note } = req.body;
+    if (!note) return res.status(400).json({ error: 'Note is required.' });
+    const db = ensureCompanyCollections(readDb());
+    const jobIds = new Set(db.jobs.filter((j) => j.companyId === req.companyId).map((j) => j.id));
+    const appRec = db.applications.find((a) => a.id === req.params.id && jobIds.has(a.jobId));
+    if (!appRec) return res.status(404).json({ error: 'Application not found.' });
+    appRec.notes ||= [];
+    appRec.notes.push({ id: `note-${crypto.randomUUID()}`, authorId: req.companyUserId, text: note, createdAt: new Date().toISOString() });
+    writeDb(db);
+    res.json({ application: appRec });
+  });
+
+  router.post('/applications/:id/tags', requireCompanyAuth, requireRoles(['Company Owner', 'Company Admin', 'HR Manager', 'Talent Acquisition Manager', 'Recruiter', 'Hiring Manager']), (req, res) => {
+    const { tag } = req.body;
+    if (!tag) return res.status(400).json({ error: 'Tag is required.' });
+    const db = ensureCompanyCollections(readDb());
+    const jobIds = new Set(db.jobs.filter((j) => j.companyId === req.companyId).map((j) => j.id));
+    const appRec = db.applications.find((a) => a.id === req.params.id && jobIds.has(a.jobId));
+    if (!appRec) return res.status(404).json({ error: 'Application not found.' });
+    appRec.tags ||= [];
+    if (!appRec.tags.includes(tag)) appRec.tags.push(tag);
     writeDb(db);
     res.json({ application: appRec });
   });
@@ -563,7 +622,7 @@ export function createCompanyRouter({
   });
 
   router.post('/interviews', requireCompanyAuth, requireRoles(['Company Owner', 'Company Admin', 'HR Manager', 'Talent Acquisition Manager', 'Recruiter', 'Hiring Manager']), (req, res) => {
-    const { candidateName, jobTitle, scheduledAt, mode, meetingLink } = req.body;
+    const { candidateId, candidateName, jobTitle, scheduledAt, mode, meetingLink, interviewer, notes } = req.body;
     if (!candidateName || !jobTitle || !scheduledAt) {
       return res.status(400).json({ error: 'Candidate name, job title, and date/time are required.' });
     }
@@ -571,17 +630,56 @@ export function createCompanyRouter({
     const interview = {
       id: `int-${crypto.randomUUID()}`,
       companyId: req.companyId,
+      candidateId: candidateId || null,
       candidateName,
       jobTitle,
       scheduledAt,
       mode: mode || 'Video',
       meetingLink: meetingLink || '',
+      interviewer: interviewer || '',
+      notes: notes || '',
       status: 'Scheduled',
       feedback: '',
     };
     db.interviews.push(interview);
+    pushCandidateNotification(
+      db,
+      candidateId,
+      `Interview Scheduled: ${jobTitle}`,
+      `Your ${interview.mode} interview is scheduled for ${scheduledAt}.`,
+      'interview'
+    );
     writeDb(db);
+    if (io && candidateId) {
+      io.to(`user:${candidateId}`).emit('interview_updated', interview);
+    }
     res.status(201).json({ interview });
+  });
+
+  router.patch('/interviews/:id', requireCompanyAuth, requireRoles(['Company Owner', 'Company Admin', 'HR Manager', 'Talent Acquisition Manager', 'Recruiter', 'Hiring Manager', 'Interviewer']), (req, res) => {
+    const db = ensureCompanyCollections(readDb());
+    const interview = db.interviews.find((i) => i.id === req.params.id && i.companyId === req.companyId);
+    if (!interview) return res.status(404).json({ error: 'Interview not found.' });
+    const { status, scheduledAt, meetingLink, feedback, notes } = req.body;
+    if (status) interview.status = status;
+    if (scheduledAt) interview.scheduledAt = scheduledAt;
+    if (meetingLink !== undefined) interview.meetingLink = meetingLink;
+    if (feedback !== undefined) interview.feedback = feedback;
+    if (notes !== undefined) interview.notes = notes;
+    if (interview.candidateId) {
+      pushCandidateNotification(
+        db,
+        interview.candidateId,
+        `Interview ${interview.status}: ${interview.jobTitle}`,
+        `Interview update: ${interview.status}${scheduledAt ? ` (${scheduledAt})` : ''}.`,
+        'interview'
+      );
+    }
+    writeDb(db);
+    if (io && interview.candidateId) {
+      io.to(`user:${interview.candidateId}`).emit('interview_updated', interview);
+    }
+    res.json({ interview });
   });
 
   // 15. OFFERS & HIRING
@@ -591,7 +689,7 @@ export function createCompanyRouter({
   });
 
   router.post('/offers', requireCompanyAuth, requireRoles(['Company Owner', 'Company Admin', 'HR Manager', 'Hiring Manager']), (req, res) => {
-    const { candidateName, jobTitle, salary, joiningDate } = req.body;
+    const { candidateId, candidateName, jobTitle, salary, joiningDate, expiryDate } = req.body;
     if (!candidateName || !jobTitle || !salary) {
       return res.status(400).json({ error: 'Candidate name, job title, and salary are required.' });
     }
@@ -599,15 +697,27 @@ export function createCompanyRouter({
     const offer = {
       id: `off-${crypto.randomUUID()}`,
       companyId: req.companyId,
+      candidateId: candidateId || null,
       candidateName,
       jobTitle,
       salary,
       joiningDate: joiningDate || '',
+      expiryDate: expiryDate || '',
       status: 'Sent',
       createdAt: new Date().toISOString(),
     };
     db.offers.push(offer);
+    pushCandidateNotification(
+      db,
+      candidateId,
+      `Offer Received: ${jobTitle}`,
+      `You have received an offer for ${jobTitle} (${salary}).`,
+      'offer'
+    );
     writeDb(db);
+    if (io && candidateId) {
+      io.to(`user:${candidateId}`).emit('offer_updated', offer);
+    }
     res.status(201).json({ offer });
   });
 
@@ -618,6 +728,33 @@ export function createCompanyRouter({
       messages: db.companyMessages.filter((m) => m.companyId === req.companyId).reverse(),
       auditLogs: db.companyAuditLogs.filter((l) => l.companyId === req.companyId).slice(-15).reverse(),
     });
+  });
+
+  router.post('/communication/messages', requireCompanyAuth, (req, res) => {
+    const { candidateId, text } = req.body;
+    if (!candidateId || !text) {
+      return res.status(400).json({ error: 'Candidate ID and message text are required.' });
+    }
+    const db = ensureCompanyCollections(readDb());
+    const msg = {
+      id: `msg-${crypto.randomUUID()}`,
+      companyId: req.companyId,
+      candidateId,
+      senderId: req.companyUserId,
+      senderRole: 'employer',
+      text,
+      createdAt: new Date().toISOString(),
+      read: false,
+    };
+    db.companyMessages.push(msg);
+    db.messages ||= [];
+    db.messages.push(msg);
+    pushCandidateNotification(db, candidateId, 'New Message from Employer', text.slice(0, 80), 'message');
+    writeDb(db);
+    if (io) {
+      io.to(`user:${candidateId}`).emit('new_message', msg);
+    }
+    res.status(201).json({ message: msg });
   });
 
   router.get('/support/tickets', requireCompanyAuth, (req, res) => {

@@ -25,6 +25,7 @@ export function createSuperAdminRouter({
   signToken,
   verifyToken,
   rateLimit,
+  io,
 }) {
   const router = express.Router();
 
@@ -251,6 +252,7 @@ export function createSuperAdminRouter({
     user.status = status;
     logAdminAudit(db, req.adminId, 'USER_STATUS_UPDATED', `${user.email} -> ${status}`);
     writeDb(db);
+    if (io) io.to(`user:${user.id}`).emit('user_status_updated', { userId: user.id, status: user.status });
     res.json({ status: user.status });
   });
 
@@ -301,6 +303,7 @@ export function createSuperAdminRouter({
     company.verificationHistory.push({ status, date: new Date().toISOString(), note: note || `Updated by Super Admin` });
     logAdminAudit(db, req.adminId, 'COMPANY_VERIFICATION_UPDATED', `${company.name} -> ${status}`);
     writeDb(db);
+    if (io) io.to(`company:${company.id}`).emit('company_verified', { companyId: company.id, status });
     res.json({ company });
   });
 
@@ -319,6 +322,10 @@ export function createSuperAdminRouter({
     job.status = status;
     logAdminAudit(db, req.adminId, 'JOB_MODERATED', `${job.title}: ${prev} -> ${status} (${reason || 'Policy'})`);
     writeDb(db);
+    if (io) {
+      io.emit('job_moderated', { jobId: job.id, status });
+      if (job.companyId) io.to(`company:${job.companyId}`).emit('job_moderated', { jobId: job.id, status });
+    }
     res.json({ job });
   });
 

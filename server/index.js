@@ -1012,34 +1012,6 @@ app.post('/api/candidate/support/tickets', requireCandidateAuth, (req, res) => {
   res.status(201).json({ ticket });
 });
 
-// Mount Company Portal API
-app.use(
-  '/api/company',
-  createCompanyRouter({
-    readDb,
-    writeDb,
-    hashPassword,
-    verifyPassword,
-    signToken,
-    verifyToken,
-    rateLimit,
-  })
-);
-
-// Mount Super Admin Portal API
-app.use(
-  '/api/super-admin',
-  createSuperAdminRouter({
-    readDb,
-    writeDb,
-    hashPassword,
-    verifyPassword,
-    signToken,
-    verifyToken,
-    rateLimit,
-  })
-);
-
 const httpServer = http.createServer(app);
 const io = new SocketIOServer(httpServer, { cors: { origin: '*', methods: ['GET', 'POST'] } });
 const onlineUsers = new Set();
@@ -1049,6 +1021,8 @@ io.use((socket, next) => {
   const payload = verifyToken(token);
   if (payload?.id) {
     socket.userId = payload.id;
+    socket.userRole = payload.role || 'candidate';
+    socket.companyId = payload.companyId || null;
   }
   next();
 });
@@ -1056,6 +1030,11 @@ io.use((socket, next) => {
 io.on('connection', (socket) => {
   if (socket.userId) {
     onlineUsers.add(socket.userId);
+    socket.join(`user:${socket.userId}`);
+    if (socket.companyId) socket.join(`company:${socket.companyId}`);
+    if (socket.userRole === 'super_admin' || socket.userRole === 'Super Admin') {
+      socket.join('super_admin');
+    }
     io.emit('user_online', { userId: socket.userId });
   }
   socket.on('join_conversation', (convId) => {
@@ -1074,6 +1053,36 @@ io.on('connection', (socket) => {
     }
   });
 });
+
+// Mount Company Portal API
+app.use(
+  '/api/company',
+  createCompanyRouter({
+    readDb,
+    writeDb,
+    hashPassword,
+    verifyPassword,
+    signToken,
+    verifyToken,
+    rateLimit,
+    io,
+  })
+);
+
+// Mount Super Admin Portal API
+app.use(
+  '/api/super-admin',
+  createSuperAdminRouter({
+    readDb,
+    writeDb,
+    hashPassword,
+    verifyPassword,
+    signToken,
+    verifyToken,
+    rateLimit,
+    io,
+  })
+);
 
 app.use('/api/exams', createExamRouter({ readDb, writeDb, requireCandidateAuth, verifyToken, io }));
 app.use('/api/candidate/resume-engine', createResumeRouter({ readDb, writeDb, requireCandidateAuth }));
