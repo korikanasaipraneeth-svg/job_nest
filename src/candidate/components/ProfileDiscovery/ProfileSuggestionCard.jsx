@@ -62,7 +62,13 @@ export default function ProfileSuggestionCard({ person, onConnect, onDismiss }) 
           />
         ) : (
           <div className="pd-avatar-fallback" aria-hidden="true">
-            {(person.fullName || 'P').charAt(0).toUpperCase()}
+            <svg viewBox="0 0 128 128" width="100%" height="100%" fill="none">
+              <circle cx="64" cy="50" r="24" fill="#8292a2" />
+              <path
+                d="M22 114c0-23.2 18.8-40 42-40s42 16.8 42 40"
+                fill="#9db0c2"
+              />
+            </svg>
           </div>
         )}
       </div>
@@ -107,9 +113,19 @@ export default function ProfileSuggestionCard({ person, onConnect, onDismiss }) 
                 )}
               </div>
               <span className="pd-mutual-text">
-                {mutualCount === 1
-                  ? '1 mutual connection'
-                  : `${mutualCount} mutual connections`}
+                {(() => {
+                  const firstName = mutualPreview[0]?.fullName?.split(' ')[0];
+                  if (firstName && mutualCount > 1) {
+                    const others = mutualCount - 1;
+                    return `${firstName} and ${others} other mutual connection${others === 1 ? '' : 's'}`;
+                  }
+                  if (firstName && mutualCount === 1) {
+                    return `${firstName} is a mutual connection`;
+                  }
+                  return mutualCount === 1
+                    ? '1 mutual connection'
+                    : `${mutualCount} mutual connections`;
+                })()}
               </span>
             </>
           ) : (
@@ -137,13 +153,23 @@ export default function ProfileSuggestionCard({ person, onConnect, onDismiss }) 
             <Clock size={16} strokeWidth={2.2} />
             <span>Pending</span>
           </button>
+        ) : person.connectionStatus === 'RECEIVED' || person.connectionStatus === 'INCOMING' ? (
+          <button
+            type="button"
+            onClick={handleConnectClick}
+            disabled={submitting}
+            className="pd-connect-btn"
+          >
+            <Check size={17} strokeWidth={2.2} />
+            <span>Accept</span>
+          </button>
         ) : (
           <button
             type="button"
             onClick={handleConnectClick}
             className="pd-connect-btn"
           >
-            <UserPlus size={16} strokeWidth={2.2} />
+            <UserPlus size={17} strokeWidth={2.2} />
             <span>Connect</span>
           </button>
         )}
