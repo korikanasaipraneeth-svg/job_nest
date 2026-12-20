@@ -3,6 +3,16 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import './index.css';
 import App from './App.jsx';
+import AboutUsPage from './pages/AboutUsPage.jsx';
+import ContactUsPage from './pages/ContactUsPage.jsx';
+import FraudAlertPage from './pages/FraudAlertPage.jsx';
+import JobAlertsPage from './pages/JobAlertsPage.jsx';
+import CareerSolutionsPage from './pages/CareerSolutionsPage.jsx';
+import CareerInsightsPage from './pages/CareerInsightsPage.jsx';
+import SalaryGuidePage from './pages/SalaryGuidePage.jsx';
+import InterviewPrepPage from './pages/InterviewPrepPage.jsx';
+import FaqsPage from './pages/FaqsPage.jsx';
+import RecruiterIndiaPage from './pages/RecruiterIndiaPage.jsx';
 import { CandidateAuthProvider } from './candidate/context/CandidateAuthContext.jsx';
 import { ProtectedCandidateRoute, PublicOnlyCandidateRoute } from './candidate/components/ProtectedRoute.jsx';
 import CandidateLayout from './candidate/components/CandidateLayout.jsx';
@@ -84,6 +94,16 @@ createRoot(document.getElementById('root')).render(
           <SuperAdminAuthProvider>
           <Routes>
             <Route path="/" element={<App />} />
+            <Route path="/about-us" element={<AboutUsPage />} />
+            <Route path="/contact-us" element={<ContactUsPage />} />
+            <Route path="/fraud-alert" element={<FraudAlertPage />} />
+            <Route path="/job-alerts" element={<JobAlertsPage />} />
+            <Route path="/career-solutions" element={<CareerSolutionsPage />} />
+            <Route path="/career-insights" element={<CareerInsightsPage />} />
+            <Route path="/salary-guide" element={<SalaryGuidePage />} />
+            <Route path="/interview-prep" element={<InterviewPrepPage />} />
+            <Route path="/faqs" element={<FaqsPage />} />
+            <Route path="/recruiter-india" element={<RecruiterIndiaPage />} />
 
             {/* Candidate Portal */}
             <Route path="/candidate/login" element={<PublicOnlyCandidateRoute><CandidateLogin /></PublicOnlyCandidateRoute>} />
