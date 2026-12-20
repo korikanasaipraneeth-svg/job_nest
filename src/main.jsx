@@ -13,6 +13,9 @@ import SalaryGuidePage from './pages/SalaryGuidePage.jsx';
 import InterviewPrepPage from './pages/InterviewPrepPage.jsx';
 import FaqsPage from './pages/FaqsPage.jsx';
 import RecruiterIndiaPage from './pages/RecruiterIndiaPage.jsx';
+import TrendingBlogsPage from './pages/TrendingBlogsPage.jsx';
+import TrendingJobsPage from './pages/TrendingJobsPage.jsx';
+import CompaniesPage from './pages/CompaniesPage.jsx';
 import { CandidateAuthProvider } from './candidate/context/CandidateAuthContext.jsx';
 import { ProtectedCandidateRoute, PublicOnlyCandidateRoute } from './candidate/components/ProtectedRoute.jsx';
 import CandidateLayout from './candidate/components/CandidateLayout.jsx';
@@ -104,6 +107,9 @@ createRoot(document.getElementById('root')).render(
             <Route path="/interview-prep" element={<InterviewPrepPage />} />
             <Route path="/faqs" element={<FaqsPage />} />
             <Route path="/recruiter-india" element={<RecruiterIndiaPage />} />
+            <Route path="/trending-blogs" element={<TrendingBlogsPage />} />
+            <Route path="/trending-jobs" element={<TrendingJobsPage />} />
+            <Route path="/companies" element={<CompaniesPage />} />
 
             {/* Candidate Portal */}
             <Route path="/candidate/login" element={<PublicOnlyCandidateRoute><CandidateLogin /></PublicOnlyCandidateRoute>} />

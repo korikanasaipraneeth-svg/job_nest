@@ -225,7 +225,7 @@ export default function App() {
                     className="nav-dropdown-item"
                     onClick={() => {
                       setOpenDropdown(null);
-                      showToast('Browsing Remote & Hybrid Jobs');
+                      navigate('/trending-jobs');
                     }}
                   >
                     Remote &amp; Hybrid
@@ -235,7 +235,7 @@ export default function App() {
                     className="nav-dropdown-item"
                     onClick={() => {
                       setOpenDropdown(null);
-                      showToast('Browsing Fresher Openings');
+                      navigate('/trending-jobs');
                     }}
                   >
                     Fresher Openings
@@ -247,7 +247,7 @@ export default function App() {
               <button
                 type="button"
                 className="nav-link-btn"
-                onClick={() => showToast('Exploring Top Hiring Companies')}
+                onClick={() => navigate('/companies')}
               >
                 Companies
               </button>
@@ -256,7 +256,7 @@ export default function App() {
               <button
                 type="button"
                 className="nav-link-btn"
-                onClick={() => showToast('Exploring Career Solutions')}
+                onClick={() => navigate('/career-solutions')}
               >
                 Career Solutions
               </button>
@@ -277,7 +277,7 @@ export default function App() {
                     className="nav-dropdown-item"
                     onClick={() => {
                       setOpenDropdown(null);
-                      showToast('Opening Resume Builder');
+                      navigate('/career-solutions');
                     }}
                   >
                     Resume Builder
@@ -287,7 +287,7 @@ export default function App() {
                     className="nav-dropdown-item"
                     onClick={() => {
                       setOpenDropdown(null);
-                      navigate('/candidate/interviews');
+                      navigate('/interview-prep');
                     }}
                   >
                     Interview Prep
@@ -1186,14 +1186,14 @@ export default function App() {
               <button
                 type="button"
                 className="footer-accordion-btn"
-                onClick={() => showToast('Opening Trending Blogs...')}
+                onClick={() => navigate('/trending-blogs')}
               >
                 Trending Blogs <ChevronDown size={15} />
               </button>
               <button
                 type="button"
                 className="footer-accordion-btn"
-                onClick={() => showToast('Opening Trending Jobs...')}
+                onClick={() => navigate('/trending-jobs')}
               >
                 Trending Jobs <ChevronDown size={15} />
               </button>
