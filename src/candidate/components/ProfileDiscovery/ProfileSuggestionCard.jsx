@@ -1,0 +1,153 @@
+import { useState } from 'react';
+import { Check, Clock, ShieldCheck, UserPlus, X } from 'lucide-react';
+
+export default function ProfileSuggestionCard({ person, onConnect, onDismiss }) {
+  const [submitting, setSubmitting] = useState(false);
+
+  const handleConnectClick = async (e) => {
+    e.stopPropagation();
+    if (submitting || person.connectionStatus === 'CONNECTED' || person.connectionStatus === 'PENDING') {
+      return;
+    }
+    setSubmitting(true);
+    try {
+      await onConnect(person);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleDismissClick = (e) => {
+    e.stopPropagation();
+    onDismiss(person.id);
+  };
+
+  const headlineText = person.headline || person.collegeOrCompany || 'Member';
+  const mutualCount = Number(person.mutualConnections || 0);
+  const mutualPreview = Array.isArray(person.mutualPreview) ? person.mutualPreview : [];
+
+  return (
+    <article className="pd-card">
+      {/* Top Cover / Banner */}
+      <div className="pd-cover">
+        {person.coverUrl ? (
+          <img
+            src={person.coverUrl}
+            alt={`${person.fullName} cover`}
+            className="pd-cover-img"
+            loading="lazy"
+          />
+        ) : (
+          <div className="pd-cover-fallback" />
+        )}
+        <button
+          type="button"
+          className="pd-dismiss-btn"
+          onClick={handleDismissClick}
+          aria-label={`Dismiss ${person.fullName}`}
+          title="Dismiss"
+        >
+          <X size={16} strokeWidth={2.2} />
+        </button>
+      </div>
+
+      {/* Overlapping Circular Profile Image */}
+      <div className="pd-avatar-wrap">
+        {person.avatarUrl ? (
+          <img
+            src={person.avatarUrl}
+            alt={person.fullName}
+            className="pd-avatar"
+            loading="lazy"
+          />
+        ) : (
+          <div className="pd-avatar-fallback" aria-hidden="true">
+            {(person.fullName || 'P').charAt(0).toUpperCase()}
+          </div>
+        )}
+      </div>
+
+      {/* Profile Info + Mutuals + Connect Button */}
+      <div className="pd-body">
+        <div className="pd-info">
+          <div className="pd-name-row">
+            <h4 className="pd-name" title={person.fullName}>
+              {person.fullName}
+            </h4>
+            {person.verified && (
+              <ShieldCheck size={16} className="pd-verified-icon" aria-label="Verified" />
+            )}
+          </div>
+          <p className="pd-headline" title={headlineText}>
+            {headlineText}
+          </p>
+        </div>
+
+        <div className="pd-mutual">
+          {mutualCount > 0 ? (
+            <>
+              <div className="pd-mutual-avatars" aria-hidden="true">
+                {mutualPreview.length > 0 ? (
+                  mutualPreview.slice(0, 2).map((m, idx) =>
+                    m.avatarUrl ? (
+                      <img
+                        key={m.id || idx}
+                        src={m.avatarUrl}
+                        alt=""
+                        className="pd-mutual-avatar"
+                      />
+                    ) : (
+                      <span key={m.id || idx} className="pd-mutual-dot">
+                        {(m.fullName || 'M').charAt(0).toUpperCase()}
+                      </span>
+                    )
+                  )
+                ) : (
+                  <span className="pd-mutual-dot">M</span>
+                )}
+              </div>
+              <span className="pd-mutual-text">
+                {mutualCount === 1
+                  ? '1 mutual connection'
+                  : `${mutualCount} mutual connections`}
+              </span>
+            </>
+          ) : (
+            <span className="pd-mutual-text" style={{ textAlign: 'center' }}>
+              {person.collegeOrCompany || 'Suggested for you'}
+            </span>
+          )}
+        </div>
+
+        {person.connectionStatus === 'CONNECTED' ? (
+          <button
+            type="button"
+            disabled
+            className="pd-connect-btn pd-connect-btn--connected"
+          >
+            <Check size={16} strokeWidth={2.2} />
+            <span>Connected</span>
+          </button>
+        ) : person.connectionStatus === 'PENDING' || submitting ? (
+          <button
+            type="button"
+            disabled
+            className="pd-connect-btn pd-connect-btn--pending"
+          >
+            <Clock size={16} strokeWidth={2.2} />
+            <span>Pending</span>
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={handleConnectClick}
+            className="pd-connect-btn"
+          >
+            <UserPlus size={16} strokeWidth={2.2} />
+            <span>Connect</span>
+          </button>
+        )}
+      </div>
+    </article>
+  );
+}

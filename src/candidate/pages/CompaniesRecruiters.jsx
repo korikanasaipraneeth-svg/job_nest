@@ -16,6 +16,7 @@ import {
   Briefcase,
 } from 'lucide-react';
 import { useCandidateAuth } from '../context/CandidateAuthContext';
+import PeopleYouMayKnowSection from '../components/ProfileDiscovery/PeopleYouMayKnowSection';
 
 const BADGE_STYLES = {
   INTERNSHIP: { bg: '#E8F7EE', color: '#16834A', border: '#B8E7C9', label: 'INTERNSHIP' },
@@ -259,79 +260,13 @@ export default function CompaniesRecruiters() {
 
             {/* People You May Know (4-Column Responsive Grid) */}
             {sidebarTab !== 'companies' && (
-              <div className="cp-card" style={{ padding: 18 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-                  <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0 }}>People you may know</h3>
-                  <span style={{ fontSize: 12.5, color: '#64748B' }}>ML-matched by skills &amp; background</span>
-                </div>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))', gap: 14 }}>
-                  {people.map((person, idx) => (
-                    <div
-                      key={person.id}
-                      style={{
-                        border: '1px solid var(--cp-border)',
-                        borderRadius: 14,
-                        background: '#FFFFFF',
-                        overflow: 'hidden',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        justifyContent: 'space-between',
-                        position: 'relative',
-                      }}
-                    >
-                      {/* Top Cover + Dismiss */}
-                      <div style={{ height: 58, background: idx % 2 === 0 ? 'linear-gradient(135deg, #4338CA, #6D28D9)' : 'linear-gradient(135deg, #0F766E, #2563EB)', position: 'relative' }}>
-                        <button
-                          type="button"
-                          onClick={() => handleDismiss(person.id)}
-                          aria-label="Dismiss"
-                          style={{ position: 'absolute', top: 6, right: 6, width: 24, height: 24, borderRadius: '50%', background: 'rgba(15,23,42,0.55)', color: '#fff', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-                        >
-                          <X size={13} />
-                        </button>
-                      </div>
-
-                      {/* Overlapping Avatar + Info */}
-                      <div style={{ padding: '0 14px 14px', marginTop: -30, textAlign: 'center', flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-                        <div>
-                          {person.avatarUrl ? (
-                            <img src={person.avatarUrl} alt={person.fullName} style={{ width: 62, height: 62, borderRadius: '50%', objectFit: 'cover', border: '3px solid #fff', margin: '0 auto 8px', display: 'block', background: '#E2E8F0' }} />
-                          ) : (
-                            <div style={{ width: 62, height: 62, borderRadius: '50%', background: '#EEF2FF', color: '#4338CA', border: '3px solid #fff', margin: '0 auto 8px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: 20, boxShadow: '0 2px 8px rgba(0,0,0,0.08)' }}>
-                              {person.fullName.charAt(0).toUpperCase()}
-                            </div>
-                          )}
-                          <div style={{ fontWeight: 700, fontSize: 14.5, color: '#172033' }}>{person.fullName}</div>
-                          <div style={{ fontSize: 12, color: '#475569', marginTop: 2, minHeight: 32 }}>{person.headline}</div>
-                          <div style={{ margin: '6px 0' }}>
-                            <StatusTag type={person.workStatus} />
-                          </div>
-                          <div style={{ fontSize: 11.5, color: '#64748B', marginTop: 4 }}>{person.explanation}</div>
-                        </div>
-
-                        <div style={{ marginTop: 12 }}>
-                          <div style={{ fontSize: 11.5, color: '#64748B', marginBottom: 8 }}>
-                            {person.mutualConnections} mutual connections
-                          </div>
-                          {person.connectionStatus === 'CONNECTED' ? (
-                            <button type="button" disabled className="cp-btn cp-btn-secondary cp-btn-sm" style={{ width: '100%', borderRadius: 999, color: '#16A34A', borderColor: '#B8E7C9' }}>
-                              <Check size={14} /> Connected
-                            </button>
-                          ) : person.connectionStatus === 'PENDING' ? (
-                            <button type="button" disabled className="cp-btn cp-btn-secondary cp-btn-sm" style={{ width: '100%', borderRadius: 999 }}>
-                              <Clock size={14} /> Pending
-                            </button>
-                          ) : (
-                            <button type="button" onClick={() => handleConnect(person)} className="cp-btn cp-btn-secondary cp-btn-sm" style={{ width: '100%', borderRadius: 999, color: '#2563EB', borderColor: '#2563EB' }}>
-                              <UserPlus size={14} /> Connect
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
+              <PeopleYouMayKnowSection
+                title="People you may know"
+                people={people}
+                loading={loading}
+                onConnect={handleConnect}
+                onDismiss={handleDismiss}
+              />
             )}
 
             {/* Suggested Recruiters */}
