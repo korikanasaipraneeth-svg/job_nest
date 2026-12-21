@@ -10,7 +10,7 @@ import {
   Users,
   TrendingUp,
 } from 'lucide-react';
-import authHero3dImg from '../assets/auth-hero-3d.jpg';
+import authHero3dImg from '../assets/auth-hero-3d.png';
 import './AuthLayout.css';
 
 const ROLE_CONFIG = {
