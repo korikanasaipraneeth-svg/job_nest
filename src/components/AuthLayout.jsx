@@ -10,7 +10,6 @@ import {
   Users,
   TrendingUp,
 } from 'lucide-react';
-import authHero3dImg from '../assets/auth-hero-3d.png';
 import './AuthLayout.css';
 
 const ROLE_CONFIG = {
@@ -99,14 +98,6 @@ export default function AuthLayout({
             <p className="jn-hero-subtitle">
               Discover verified opportunities, grow your skills, and build the career you deserve with JobNest.
             </p>
-          </div>
-
-          <div className="jn-hero-visual">
-            <img
-              src={authHero3dImg}
-              alt="JobNest 3D career illustration"
-              className="jn-hero-visual-img"
-            />
           </div>
 
           <div className="jn-feature-pills">
