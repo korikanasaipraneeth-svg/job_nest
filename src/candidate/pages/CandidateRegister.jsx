@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { User, Mail, Phone, Lock, Eye, EyeOff, MapPin, AlertCircle, CheckCircle2, Loader2 } from 'lucide-react';
 import { useCandidateAuth } from '../context/CandidateAuthContext';
+import AuthLayout from '../../components/AuthLayout';
 import '../candidate.css';
 
 export default function CandidateRegister() {
@@ -111,17 +112,12 @@ export default function CandidateRegister() {
   }
 
   return (
-    <div className="cp-auth-shell">
-      <div className="cp-auth-card cp-auth-wide">
-        <Link to="/" className="cp-brand-row" style={{ textDecoration: 'none' }}>
-          <div className="cp-brand-mark">J</div>
-          <span className="cp-brand-name">JobNest</span>
-        </Link>
-
-        <h1 className="cp-auth-title">Create Candidate Account</h1>
-        <p className="cp-auth-subtitle">
-          Join thousands of professionals discovering verified opportunities on JobNest.
-        </p>
+    <AuthLayout
+      role="candidate"
+      mode="register"
+      title="Create Account ✨"
+      subtitle="Join thousands of professionals discovering verified opportunities on JobNest."
+    >
 
         {serverError && (
           <div className="cp-alert cp-alert-error" role="alert">
@@ -318,13 +314,10 @@ export default function CandidateRegister() {
           </button>
         </form>
 
-        <div style={{ marginTop: 20, paddingTop: 20, borderTop: '1px solid var(--cp-border)', textAlign: 'center', fontSize: 14 }}>
+        <div className="jn-auth-footer">
           Already have an account?{' '}
-          <Link to="/candidate/login" style={{ color: 'var(--cp-primary)', fontWeight: 600 }}>
-            Sign In
-          </Link>
+          <Link to="/candidate/login">Sign In →</Link>
         </div>
-      </div>
-    </div>
+    </AuthLayout>
   );
 }

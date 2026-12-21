@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Mail, Lock, Eye, EyeOff, AlertCircle, Loader2, ArrowRight } from 'lucide-react';
 import { useCompanyAuth } from '../context/CompanyAuthContext';
+import AuthLayout from '../../components/AuthLayout';
 import '../../candidate/candidate.css';
 
 export default function CompanyLogin() {
@@ -38,17 +39,12 @@ export default function CompanyLogin() {
   };
 
   return (
-    <div className="cp-auth-shell">
-      <div className="cp-auth-card">
-        <Link to="/" className="cp-brand-row" style={{ textDecoration: 'none' }}>
-          <div className="cp-brand-mark">J</div>
-          <span className="cp-brand-name">JobNest Employer</span>
-        </Link>
-
-        <h1 className="cp-auth-title">Employer Sign In</h1>
-        <p className="cp-auth-subtitle">
-          Access your Company Portal to manage job postings, recruitment pipelines, and hiring teams.
-        </p>
+    <AuthLayout
+      role="employer"
+      mode="login"
+      title="Welcome Back 👋"
+      subtitle="Sign in to your JobNest Employer account to manage job postings and hiring pipelines."
+    >
 
         {error && (
           <div className="cp-alert cp-alert-error" role="alert">
@@ -108,13 +104,10 @@ export default function CompanyLogin() {
           </button>
         </form>
 
-        <div style={{ marginTop: 20, paddingTop: 20, borderTop: '1px solid var(--cp-border)', textAlign: 'center', fontSize: 14 }}>
+        <div className="jn-auth-footer">
           New organization?{' '}
-          <Link to="/company/register" style={{ color: 'var(--cp-primary)', fontWeight: 600 }}>
-            Create Company Account
-          </Link>
+          <Link to="/company/register">Create Company Account →</Link>
         </div>
-      </div>
-    </div>
+    </AuthLayout>
   );
 }

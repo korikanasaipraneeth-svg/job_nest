@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Mail, Lock, Eye, EyeOff, AlertCircle, Loader2, Shield } from 'lucide-react';
 import { useSuperAdminAuth } from '../context/SuperAdminAuthContext';
+import AuthLayout from '../../components/AuthLayout';
 import '../../candidate/candidate.css';
 
 export default function SuperAdminLogin() {
@@ -31,17 +32,12 @@ export default function SuperAdminLogin() {
   };
 
   return (
-    <div className="cp-auth-shell">
-      <div className="cp-auth-card">
-        <div className="cp-brand-row">
-          <div className="cp-brand-mark">S</div>
-          <span className="cp-brand-name">JobNest Super Admin</span>
-        </div>
-
-        <h1 className="cp-auth-title">Platform Control Center</h1>
-        <p className="cp-auth-subtitle">
-          Restricted administrative access. All login attempts and actions are audited.
-        </p>
+    <AuthLayout
+      role="admin"
+      mode="login"
+      title="Admin Sign In"
+      subtitle="Restricted platform control center. All login attempts and actions are audited."
+    >
 
         {error && (
           <div className="cp-alert cp-alert-error" role="alert">
@@ -86,7 +82,6 @@ export default function SuperAdminLogin() {
             {submitting ? <><Loader2 size={16} /> Verifying...</> : <><Shield size={16} /> Sign In to Control Center</>}
           </button>
         </form>
-      </div>
-    </div>
+    </AuthLayout>
   );
 }

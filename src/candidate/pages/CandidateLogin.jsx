@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Mail, Lock, Eye, EyeOff, AlertCircle, Loader2, ArrowRight } from 'lucide-react';
 import { useCandidateAuth } from '../context/CandidateAuthContext';
+import AuthLayout from '../../components/AuthLayout';
 import '../candidate.css';
 
 export default function CandidateLogin() {
@@ -51,17 +52,12 @@ export default function CandidateLogin() {
   };
 
   return (
-    <div className="cp-auth-shell">
-      <div className="cp-auth-card">
-        <Link to="/" className="cp-brand-row" style={{ textDecoration: 'none' }}>
-          <div className="cp-brand-mark">J</div>
-          <span className="cp-brand-name">JobNest</span>
-        </Link>
-
-        <h1 className="cp-auth-title">Welcome back</h1>
-        <p className="cp-auth-subtitle">
-          Sign in to your Candidate Portal to track applications, manage your resume, and discover verified roles.
-        </p>
+    <AuthLayout
+      role="candidate"
+      mode="login"
+      title="Welcome Back 👋"
+      subtitle="Sign in to your JobNest account to explore opportunities and manage your career."
+    >
 
         {serverError && (
           <div className="cp-alert cp-alert-error" role="alert">
@@ -159,13 +155,10 @@ export default function CandidateLogin() {
           Protected by encrypted session tokens. Never share your password.
         </p>
 
-        <div style={{ marginTop: 20, paddingTop: 20, borderTop: '1px solid var(--cp-border)', textAlign: 'center', fontSize: 14 }}>
-          New to JobNest?{' '}
-          <Link to="/candidate/register" style={{ color: 'var(--cp-primary)', fontWeight: 600 }}>
-            Create Candidate Account
-          </Link>
+        <div className="jn-auth-footer">
+          Don&apos;t have an account?{' '}
+          <Link to="/candidate/register">Create Account →</Link>
         </div>
-      </div>
-    </div>
+    </AuthLayout>
   );
 }

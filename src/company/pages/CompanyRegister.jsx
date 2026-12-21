@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AlertCircle, CheckCircle2, Loader2 } from 'lucide-react';
 import { useCompanyAuth } from '../context/CompanyAuthContext';
+import AuthLayout from '../../components/AuthLayout';
 import '../../candidate/candidate.css';
 
 export default function CompanyRegister() {
@@ -90,15 +91,12 @@ export default function CompanyRegister() {
   }
 
   return (
-    <div className="cp-auth-shell">
-      <div className="cp-auth-card cp-auth-wide" style={{ maxWidth: 680 }}>
-        <Link to="/" className="cp-brand-row" style={{ textDecoration: 'none' }}>
-          <div className="cp-brand-mark">J</div>
-          <span className="cp-brand-name">JobNest Employer</span>
-        </Link>
-
-        <h1 className="cp-auth-title">Register Your Company</h1>
-        <p className="cp-auth-subtitle">Create an employer account to post jobs, manage your hiring team, and screen candidates.</p>
+    <AuthLayout
+      role="employer"
+      mode="register"
+      title="Register Company ✨"
+      subtitle="Create an employer account to post jobs, manage your hiring team, and screen candidates."
+    >
 
         {error && (
           <div className="cp-alert cp-alert-error">
@@ -186,10 +184,10 @@ export default function CompanyRegister() {
           </button>
         </form>
 
-        <div style={{ marginTop: 18, textAlign: 'center', fontSize: 14 }}>
-          Already registered? <Link to="/company/login" style={{ color: 'var(--cp-primary)', fontWeight: 600 }}>Sign In</Link>
+        <div className="jn-auth-footer">
+          Already registered?{' '}
+          <Link to="/company/login">Sign In →</Link>
         </div>
-      </div>
-    </div>
+    </AuthLayout>
   );
 }
