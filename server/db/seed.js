@@ -1,11 +1,6 @@
-import crypto from 'crypto';
 import fs from 'fs';
 import pg from 'pg';
-
-const hashPassword = (pw) => {
-  const salt = crypto.randomBytes(16).toString('hex');
-  return `${salt}:${crypto.scryptSync(pw, salt, 64).toString('hex')}`;
-};
+import { hashPassword } from '../utils/password.js';
 
 const dbPath = 'server/data/db.json';
 const db = JSON.parse(fs.readFileSync(dbPath, 'utf-8'));

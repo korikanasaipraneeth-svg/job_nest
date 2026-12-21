@@ -17,6 +17,7 @@ import { createMessagingRouter } from './messagingRoutes.js';
 import { initPostgresSchema, checkPostgresHealth, closePostgresPool } from './db/postgres.js';
 import { requestIdMiddleware, payloadMonitorMiddleware, requestTimeoutMiddleware } from './middleware/infra.js';
 import { globalApiRateLimit, sqlInjectionGuardMiddleware } from './middleware/security.js';
+import { hashPassword, verifyPassword } from './utils/password.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -235,24 +236,6 @@ function readDb() {
 
 function writeDb(db) {
   fs.writeFileSync(DB_PATH, JSON.stringify(db, null, 2));
-}
-
-function hashPassword(password, salt = crypto.randomBytes(16).toString('hex')) {
-  const hash = crypto.scryptSync(password, salt, 64).toString('hex');
-  return `${salt}:${hash}`;
-}
-
-function verifyPassword(password, stored) {
-  if (typeof password !== 'string' || typeof stored !== 'string' || !stored.includes(':')) {
-    return false;
-  }
-  const [salt, originalHash] = stored.split(':');
-  if (!salt || !originalHash) return false;
-  const hash = crypto.scryptSync(password, salt, 64).toString('hex');
-  const hashBuf = Buffer.from(hash, 'hex');
-  const origBuf = Buffer.from(originalHash, 'hex');
-  if (hashBuf.length !== origBuf.length) return false;
-  return crypto.timingSafeEqual(hashBuf, origBuf);
 }
 
 function signToken(payload, expiresInMs = 7 * 24 * 60 * 60 * 1000) {
