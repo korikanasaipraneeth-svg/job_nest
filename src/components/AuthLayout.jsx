@@ -162,6 +162,24 @@ export default function AuthLayout({
             <p className="jn-card-subtitle">{subtitle}</p>
           </div>
 
+          {/* Mode Switcher (Sign In / Sign Up) */}
+          {role !== 'admin' && (
+            <div className="jn-mode-switcher" role="tablist" aria-label="Authentication mode">
+              <Link
+                to={ROLE_CONFIG[role].loginPath}
+                className={`jn-mode-tab ${mode === 'login' ? 'active' : ''}`}
+              >
+                Sign In
+              </Link>
+              <Link
+                to={ROLE_CONFIG[role].registerPath}
+                className={`jn-mode-tab ${mode === 'register' ? 'active' : ''}`}
+              >
+                Sign Up
+              </Link>
+            </div>
+          )}
+
           {/* Role Switcher */}
           <nav className="jn-role-switcher" aria-label="Account type">
             <Link

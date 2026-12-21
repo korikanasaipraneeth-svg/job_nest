@@ -463,6 +463,42 @@
   margin: 0;
 }
 
+/* Mode Switcher (Sign In / Sign Up) */
+.jn-mode-switcher {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--jn-pill-bg);
+  margin-bottom: 12px;
+  position: relative;
+  z-index: 1;
+}
+
+.jn-mode-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 12px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+  color: var(--jn-pill-text);
+  transition: all 0.2s ease;
+}
+
+.jn-mode-tab:hover {
+  color: var(--jn-text-primary);
+}
+
+.jn-mode-tab.active {
+  background: var(--jn-card-bg);
+  color: var(--jn-primary);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+}
+
 /* Role Switcher */
 .jn-role-switcher {
   display: grid;
