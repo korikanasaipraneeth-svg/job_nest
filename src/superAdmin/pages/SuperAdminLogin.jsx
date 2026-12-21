@@ -82,6 +82,13 @@ export default function SuperAdminLogin() {
             {submitting ? <><Loader2 size={16} /> Verifying...</> : <><Shield size={16} /> Sign In to Control Center</>}
           </button>
         </form>
+
+        <div className="jn-auth-footer">
+          Don&apos;t have an account?{' '}
+          <Link to="/candidate/register">Candidate Sign Up</Link>
+          {' · '}
+          <Link to="/company/register">Employer Sign Up →</Link>
+        </div>
     </AuthLayout>
   );
 }
