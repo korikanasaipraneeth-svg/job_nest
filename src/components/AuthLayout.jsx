@@ -9,8 +9,8 @@ import {
   Zap,
   Users,
   TrendingUp,
-  Briefcase,
 } from 'lucide-react';
+import authHero3dImg from '../assets/auth-hero-3d.jpg';
 import './AuthLayout.css';
 
 const ROLE_CONFIG = {
@@ -102,31 +102,11 @@ export default function AuthLayout({
           </div>
 
           <div className="jn-hero-visual">
-            <div className="jn-visual-glow" />
-            <div className="jn-float-card">
-              <span className="jn-float-icon">
-                <Briefcase size={18} />
-              </span>
-              <div>
-                <div className="jn-float-title">Great Career Awaits!</div>
-                <div className="jn-float-sub">Verified employers &amp; instant application tracking</div>
-              </div>
-            </div>
-
-            <div className="jn-visual-stats">
-              <div className="jn-stat-box">
-                <div className="jn-stat-value">10k+</div>
-                <div className="jn-stat-label">Active Roles</div>
-              </div>
-              <div className="jn-stat-box">
-                <div className="jn-stat-value">2.5k+</div>
-                <div className="jn-stat-label">Verified Companies</div>
-              </div>
-              <div className="jn-stat-box">
-                <div className="jn-stat-value">98%</div>
-                <div className="jn-stat-label">Response Rate</div>
-              </div>
-            </div>
+            <img
+              src={authHero3dImg}
+              alt="JobNest 3D career illustration"
+              className="jn-hero-visual-img"
+            />
           </div>
 
           <div className="jn-feature-pills">
