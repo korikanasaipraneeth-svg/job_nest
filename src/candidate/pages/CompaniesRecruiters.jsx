@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { useCandidateAuth } from '../context/CandidateAuthContext';
 import PeopleYouMayKnowSection from '../components/ProfileDiscovery/PeopleYouMayKnowSection';
+import ProfileSuggestionCard from '../components/ProfileDiscovery/ProfileSuggestionCard';
 
 const BADGE_STYLES = {
   INTERNSHIP: { bg: '#E8F7EE', color: '#16834A', border: '#B8E7C9', label: 'INTERNSHIP' },
@@ -271,33 +272,36 @@ export default function CompaniesRecruiters() {
 
             {/* Suggested Recruiters */}
             {sidebarTab !== 'companies' && (
-              <div className="cp-card" style={{ padding: 18 }}>
-                <h3 style={{ fontSize: 16, fontWeight: 700, margin: '0 0 12px' }}>Suggested Recruiters</h3>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: 12 }}>
+              <section className="pd-section-card" aria-label="Suggested Recruiters">
+                <div className="pd-section-header">
+                  <div>
+                    <h3 className="pd-section-title">Suggested Recruiters</h3>
+                  </div>
+                </div>
+                <div className="pd-grid">
                   {recruiters.map((rec) => (
-                    <div key={rec.id} style={{ padding: 14, border: '1px solid var(--cp-border)', borderRadius: 14, background: '#fff', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 10 }}>
-                      <div>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'start', gap: 8 }}>
-                          <strong style={{ fontSize: 14 }}>{rec.fullName}</strong>
-                          <StatusTag type={rec.hiringType} />
-                        </div>
-                        <div style={{ fontSize: 12.5, color: '#475569', marginTop: 2 }}>{rec.designation} at {rec.company}</div>
-                        <div style={{ fontSize: 12, color: '#64748B', marginTop: 4, display: 'flex', alignItems: 'center', gap: 4 }}>
-                          <MapPin size={12} /> {rec.location}
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => handleFollow(rec.id, rec.fullName, 'RECRUITER')}
-                        className={`cp-btn cp-btn-sm ${rec.isFollowing ? 'cp-btn-secondary' : 'cp-btn-primary'}`}
-                        style={{ borderRadius: 999 }}
-                      >
-                        {rec.isFollowing ? 'Following' : 'Follow Recruiter'}
-                      </button>
-                    </div>
+                    <ProfileSuggestionCard
+                      key={rec.id}
+                      person={{
+                        id: rec.id,
+                        fullName: rec.fullName,
+                        headline: `${rec.designation} at ${rec.company}`,
+                        collegeOrCompany: rec.location,
+                        avatarUrl: rec.avatarUrl,
+                        coverUrl: rec.coverUrl,
+                        verified: Boolean(rec.verified),
+                        connectionStatus: rec.isFollowing ? 'CONNECTED' : 'NONE',
+                        mutualConnections: Number(rec.mutualConnections || 0),
+                        mutualPreview: rec.mutualPreview || [],
+                      }}
+                      connectLabel="Follow"
+                      connectedLabel="Following"
+                      onConnect={() => handleFollow(rec.id, rec.fullName, 'RECRUITER')}
+                      onDismiss={(id) => setRecruiters((prev) => prev.filter((r) => r.id !== id))}
+                    />
                   ))}
                 </div>
-              </div>
+              </section>
             )}
 
             {/* Suggested Companies */}

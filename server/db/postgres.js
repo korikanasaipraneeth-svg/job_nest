@@ -13,8 +13,17 @@ export const pool = DATABASE_URL
   ? new Pool({
       connectionString: DATABASE_URL,
       ssl: process.env.PGSSL === 'true' ? { rejectUnauthorized: false } : false,
+      max: Number(process.env.PG_POOL_MAX || 20),
+      idleTimeoutMillis: Number(process.env.PG_IDLE_TIMEOUT_MS || 30000),
+      connectionTimeoutMillis: Number(process.env.PG_CONN_TIMEOUT_MS || 5000),
     })
   : null;
+
+export async function closePostgresPool() {
+  if (pool) {
+    await pool.end();
+  }
+}
 
 export async function initPostgresSchema() {
   if (!pool) return { connected: false, reason: 'DATABASE_URL not set; using local JSON store.' };

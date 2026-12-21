@@ -1,5 +1,7 @@
 import express from 'express';
 import cors from 'cors';
+import compression from 'compression';
+import helmet from 'helmet';
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
@@ -12,7 +14,8 @@ import { createExamRouter } from './examRoutes.js';
 import { createResumeRouter } from './resumeRoutes.js';
 import { createNetworkMlRouter } from './networkMlRoutes.js';
 import { createMessagingRouter } from './messagingRoutes.js';
-import { initPostgresSchema, checkPostgresHealth } from './db/postgres.js';
+import { initPostgresSchema, checkPostgresHealth, closePostgresPool } from './db/postgres.js';
+import { requestIdMiddleware, payloadMonitorMiddleware, requestTimeoutMiddleware } from './middleware/infra.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -331,10 +334,43 @@ function computeProfileCompletion(c) {
 }
 
 const app = express();
-app.use(cors());
+app.set('trust proxy', 1);
+app.use(
+  helmet({
+    contentSecurityPolicy: false,
+    crossOriginEmbedderPolicy: false,
+  })
+);
+app.use(compression({ threshold: 1024 }));
+const allowedOrigins = process.env.CORS_ORIGIN
+  ? process.env.CORS_ORIGIN.split(',').map((o) => o.trim()).filter(Boolean)
+  : null;
+app.use(
+  cors({
+    origin: allowedOrigins ? allowedOrigins : '*',
+    credentials: Boolean(allowedOrigins),
+  })
+);
+app.use(requestIdMiddleware);
+app.use(payloadMonitorMiddleware);
+app.use(requestTimeoutMiddleware());
 app.use(express.json({ limit: '5mb' }));
+app.use(express.urlencoded({ extended: true, limit: '2mb' }));
 
-// Health check
+// Health check (liveness + readiness)
+app.get('/api/health/live', (_req, res) => {
+  res.json({ status: 'ok' });
+});
+
+app.get('/api/health/ready', async (_req, res) => {
+  try {
+    const pg = await checkPostgresHealth();
+    res.json({ status: 'ready', postgres: pg.connected });
+  } catch {
+    res.status(503).json({ status: 'not_ready' });
+  }
+});
+
 app.get('/api/health', async (_req, res) => {
   const pg = await checkPostgresHealth().catch((e) => ({ connected: false, error: e.message }));
   res.json({ status: 'ok', service: 'jobnest-portal-api', postgres: pg });
@@ -1104,3 +1140,20 @@ initPostgresSchema()
 httpServer.listen(PORT, () => {
   console.log(`JobNest Candidate API running on http://localhost:${PORT}`);
 });
+
+function gracefulShutdown(signal) {
+  console.log(`Received ${signal}, shutting down gracefully...`);
+  httpServer.close(async () => {
+    try {
+      io.close();
+      await closePostgresPool();
+    } catch (err) {
+      console.error('Error during shutdown:', err);
+    }
+    process.exit(0);
+  });
+  setTimeout(() => process.exit(1), 10000).unref();
+}
+
+process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
+process.on('SIGINT', () => gracefulShutdown('SIGINT'));

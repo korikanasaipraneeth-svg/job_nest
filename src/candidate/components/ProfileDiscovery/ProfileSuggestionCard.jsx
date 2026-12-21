@@ -1,7 +1,13 @@
 import { useState } from 'react';
 import { Check, Clock, ShieldCheck, UserPlus, X } from 'lucide-react';
 
-export default function ProfileSuggestionCard({ person, onConnect, onDismiss }) {
+export default function ProfileSuggestionCard({
+  person,
+  onConnect,
+  onDismiss,
+  connectLabel = 'Connect',
+  connectedLabel = 'Connected',
+}) {
   const [submitting, setSubmitting] = useState(false);
 
   const handleConnectClick = async (e) => {
@@ -142,7 +148,7 @@ export default function ProfileSuggestionCard({ person, onConnect, onDismiss }) 
             className="pd-connect-btn pd-connect-btn--connected"
           >
             <Check size={16} strokeWidth={2.2} />
-            <span>Connected</span>
+            <span>{connectedLabel}</span>
           </button>
         ) : person.connectionStatus === 'PENDING' || submitting ? (
           <button
@@ -170,7 +176,7 @@ export default function ProfileSuggestionCard({ person, onConnect, onDismiss }) 
             className="pd-connect-btn"
           >
             <UserPlus size={17} strokeWidth={2.2} />
-            <span>Connect</span>
+            <span>{connectLabel}</span>
           </button>
         )}
       </div>
