@@ -16,6 +16,7 @@ import { createNetworkMlRouter } from './networkMlRoutes.js';
 import { createMessagingRouter } from './messagingRoutes.js';
 import { initPostgresSchema, checkPostgresHealth, closePostgresPool } from './db/postgres.js';
 import { requestIdMiddleware, payloadMonitorMiddleware, requestTimeoutMiddleware } from './middleware/infra.js';
+import { globalApiRateLimit, sqlInjectionGuardMiddleware } from './middleware/security.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -354,7 +355,10 @@ app.use(
 app.use(requestIdMiddleware);
 app.use(payloadMonitorMiddleware);
 app.use(requestTimeoutMiddleware());
+app.disable('x-powered-by');
 app.use(express.json({ limit: '5mb' }));
+app.use('/api', globalApiRateLimit());
+app.use('/api', sqlInjectionGuardMiddleware);
 app.use(express.urlencoded({ extended: true, limit: '2mb' }));
 
 // Health check (liveness + readiness)
