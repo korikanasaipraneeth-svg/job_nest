@@ -293,19 +293,93 @@ export default function ResumeTools() {
     updateActiveResume({ hiddenSections: Array.from(hidden) });
   };
 
+  const handleExportPdf = async () => {
+    const el = document.getElementById('resume-print-area');
+    if (!el || !el.innerText.trim()) {
+      setError('Resume preview is empty. Please add your resume details before exporting.');
+      return;
+    }
+    setError('');
+
+    const iframe = document.createElement('iframe');
+    iframe.style.position = 'fixed';
+    iframe.style.right = '0';
+    iframe.style.bottom = '0';
+    iframe.style.width = '0';
+    iframe.style.height = '0';
+    iframe.style.border = '0';
+    document.body.appendChild(iframe);
+
+    const doc = iframe.contentWindow.document;
+    const styles = Array.from(document.querySelectorAll('style, link[rel="stylesheet"]'))
+      .map((node) => node.outerHTML)
+      .join('\n');
+
+    const title = (activeResume?.data?.personal?.fullName || activeResume?.title || 'Resume').replace(/[<>:"/\\|?*]+/g, '_');
+
+    doc.open();
+    doc.write(`<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>${title} - Resume</title>
+  ${styles}
+  <style>
+    @page { size: A4; margin: 10mm; }
+    html, body {
+      margin: 0 !important;
+      padding: 0 !important;
+      background: #ffffff !important;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+    #resume-print-area {
+      position: static !important;
+      width: 100% !important;
+      max-width: 794px !important;
+      margin: 0 auto !important;
+      box-shadow: none !important;
+      transform: none !important;
+      visibility: visible !important;
+    }
+    #resume-print-area * {
+      visibility: visible !important;
+    }
+  </style>
+</head>
+<body>${el.outerHTML}</body>
+</html>`);
+    doc.close();
+
+    try {
+      if (iframe.contentWindow.document.fonts?.ready) {
+        await iframe.contentWindow.document.fonts.ready;
+      }
+    } catch {
+      // ignore font readiness errors
+    }
+
+    setTimeout(() => {
+      iframe.contentWindow.focus();
+      iframe.contentWindow.print();
+      setTimeout(() => {
+        if (document.body.contains(iframe)) document.body.removeChild(iframe);
+      }, 1000);
+    }, 250);
+  };
+
   return (
     <div className="cp-card">
       <style>{`
         @media print {
           body * { visibility: hidden !important; }
+          #resume-print-zoom-wrapper { transform: none !important; }
           #resume-print-area, #resume-print-area * { visibility: visible !important; }
           #resume-print-area {
-            position: fixed !important;
-            left: 0 !important;
-            top: 0 !important;
+            position: static !important;
             width: 100% !important;
             box-shadow: none !important;
-            margin: 0 !important;
+            margin: 0 auto !important;
           }
         }
       `}</style>
@@ -827,13 +901,13 @@ export default function ResumeTools() {
                   <button type="button" className="cp-btn cp-btn-secondary cp-btn-sm" onClick={() => setZoom((z) => Math.max(0.6, z - 0.1))}>-</button>
                   <span style={{ fontSize: 12 }}>{Math.round(zoom * 100)}%</span>
                   <button type="button" className="cp-btn cp-btn-secondary cp-btn-sm" onClick={() => setZoom((z) => Math.min(1.1, z + 0.1))}>+</button>
-                  <button type="button" className="cp-btn cp-btn-primary cp-btn-sm" onClick={() => window.print()}>
+                  <button type="button" className="cp-btn cp-btn-primary cp-btn-sm" onClick={handleExportPdf}>
                     <Printer size={13} /> Export PDF
                   </button>
                 </div>
               </div>
               <div style={{ overflow: 'auto', padding: 12, background: '#e2e8f0', borderRadius: 10 }}>
-                <div style={{ transform: `scale(${zoom})`, transformOrigin: 'top center' }}>
+                <div id="resume-print-zoom-wrapper" style={{ transform: `scale(${zoom})`, transformOrigin: 'top center' }}>
                   <ResumeTemplateRenderer
                     templateId={activeResume.templateId}
                     data={activeResume.data}
