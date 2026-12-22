@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+  <defs>
+    <linearGradient id="jn-maroon" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#5C1022" />
+      <stop offset="100%" stop-color="#3A0814" />
+    </linearGradient>
+    <linearGradient id="jn-coral" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FF4D5E" />
+      <stop offset="100%" stop-color="#E8293D" />
+    </linearGradient>
+  </defs>
+
+  <!-- Subtle ground shadow -->
+  <ellipse cx="60" cy="108" rx="34" ry="3.5" fill="#4A0D1A" opacity="0.14" />
+
+  <!-- Nest: Back/inner dark swooshes -->
+  <path d="M22 68 C24 92, 42 104, 60 104 C78 104, 96 92, 98 68 C90 82, 75 90, 60 90 C45 90, 30 82, 22 68 Z" fill="url(#jn-maroon)" />
+  <path d="M27 77 C34 93, 48 100, 63 100 C77 100, 89 92, 94 79 C84 88, 72 93, 60 93 C47 93, 35 87, 27 77 Z" fill="#320610" opacity="0.85" />
+
+  <!-- Briefcase inside nest -->
+  <g transform="translate(41, 44)">
+    <!-- Handle -->
+    <path d="M13 6 V3.5 C13 2.1 14.1 1 15.5 1 H22.5 C23.9 1 25 2.1 25 3.5 V6" stroke="#4A0D1A" stroke-width="2.8" stroke-linecap="round" fill="none" />
+    <!-- Body -->
+    <rect x="2" y="6" width="34" height="24" rx="5" fill="url(#jn-maroon)" />
+    <!-- Flap line -->
+    <path d="M2 14 Q19 19 36 14" stroke="#FFFFFF" stroke-width="1.6" fill="none" opacity="0.9" />
+    <!-- Clasp -->
+    <rect x="16" y="13" width="6" height="5.5" rx="1.5" fill="#FFFFFF" />
+    <rect x="17.5" y="14.5" width="3" height="2.5" rx="0.6" fill="#4A0D1A" />
+  </g>
+
+  <!-- Nest: Front coral ribbon swoosh -->
+  <path d="M18 60 C25 78, 43 87, 62 86 C80 85, 95 75, 102 58 C95 69, 80 77, 62 78 C43 79, 27 71, 18 60 Z" fill="url(#jn-coral)" />
+  <path d="M23 68 C33 82, 49 88, 66 87 C81 86, 92 79, 98 69 C89 77, 77 81, 63 81 C47 81, 33 76, 23 68 Z" fill="url(#jn-maroon)" />
+
+  <!-- Bird body & head -->
+  <path d="M30 56 C38 47, 50 40, 56 32 C59 27, 59 20, 65 17 C71 14, 78 16, 81 21 L87 22 L81 25 C80 31, 74 36, 66 39 C55 43, 42 49, 30 56 Z" fill="url(#jn-maroon)" />
+  <!-- Bird eye -->
+  <circle cx="72.5" cy="21.5" r="1.8" fill="#FFFFFF" />
+
+  <!-- Bird coral wing -->
+  <path d="M58 31 C49 28, 39 24, 33 17 C36 25, 41 30, 48 33 C42 32, 37 30, 34 27 C39 34, 48 37, 58 35 Z" fill="url(#jn-coral)" />
+
+  <!-- 4-point sparkle star -->
+  <path d="M97 20 L99.2 26.8 L106 29 L99.2 31.2 L97 38 L94.8 31.2 L88 29 L94.8 26.8 Z" fill="url(#jn-coral)" />
+</svg>

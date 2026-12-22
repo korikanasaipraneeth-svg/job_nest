@@ -21,7 +21,7 @@ export function PageTransition({ isExiting = false }) {
       aria-hidden="true"
     >
       <div className="page-transition-brand">
-        <span className="page-transition-logo">J</span>
+        <img src="/logo-mark.svg" alt="" className="page-transition-logo" style={{ width: 36, height: 36, objectFit: 'contain', background: 'transparent' }} />
         <span className="page-transition-name">JobNest</span>
       </div>
     </div>

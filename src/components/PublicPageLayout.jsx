@@ -14,7 +14,7 @@ export default function PublicPageLayout({ children, badge, title, subtitle, ico
               <ArrowLeft size={14} aria-hidden="true" /> Home
             </button>
             <Link to="/" className="jn-public-brand" aria-label="JobNest Home">
-              <span className="jn-public-brand-mark" aria-hidden="true">J</span>
+              <img src="/logo-mark.svg" alt="" className="jn-public-brand-mark" style={{ width: 28, height: 28, objectFit: 'contain', background: 'transparent' }} aria-hidden="true" />
               <span className="jn-public-brand-name">JobNest</span>
             </Link>
           </div>
