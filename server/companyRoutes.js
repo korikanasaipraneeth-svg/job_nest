@@ -60,6 +60,7 @@ export function createCompanyRouter({
     db.offers ||= [];
     db.companyMessages ||= [];
     db.companyAuditLogs ||= [];
+    db.companyNotifications ||= [];
     db.companySupportTickets ||= [];
     db.companyResetTokens ||= [];
     db.companyVerifyTokens ||= [];
@@ -678,41 +679,600 @@ export function createCompanyRouter({
     res.json({ member: sanitizeTeamMember(member) });
   });
 
-  // 9. JOB REQUISITIONS
+  // 9. JOB REQUISITIONS & NOTIFICATIONS
+  const sanitizeRichText = (val) => {
+    if (typeof val !== 'string') return '';
+    return val
+      .replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, '')
+      .replace(/on\w+\s*=\s*(['"]).*?\1/gi, '')
+      .trim();
+  };
+
+  const addCompanyNotification = (db, companyId, { title, message, type = 'info', link = '/company/requisitions' }) => {
+    db.companyNotifications ||= [];
+    db.companyNotifications.unshift({
+      id: `notif-${crypto.randomUUID()}`,
+      companyId,
+      title,
+      message,
+      type,
+      link,
+      read: false,
+      createdAt: new Date().toISOString(),
+    });
+    if (db.companyNotifications.length > 200) {
+      db.companyNotifications = db.companyNotifications.slice(0, 200);
+    }
+  };
+
+  router.get('/notifications', requireCompanyAuth, (req, res) => {
+    const db = ensureCompanyCollections(readDb());
+    const notifications = db.companyNotifications.filter((n) => n.companyId === req.companyId);
+    res.json({ notifications });
+  });
+
+  router.post('/notifications/:id/read', requireCompanyAuth, (req, res) => {
+    const db = ensureCompanyCollections(readDb());
+    const item = db.companyNotifications.find((n) => n.id === req.params.id && n.companyId === req.companyId);
+    if (item) {
+      item.read = true;
+      writeDb(db);
+    }
+    res.json({ ok: true });
+  });
+
+  router.post('/notifications/read-all', requireCompanyAuth, (req, res) => {
+    const db = ensureCompanyCollections(readDb());
+    db.companyNotifications.forEach((n) => {
+      if (n.companyId === req.companyId) n.read = true;
+    });
+    writeDb(db);
+    res.json({ ok: true });
+  });
+
   router.get('/requisitions', requireCompanyAuth, (req, res) => {
     const db = ensureCompanyCollections(readDb());
-    res.json({ requisitions: db.jobRequisitions.filter((r) => r.companyId === req.companyId).reverse() });
-  });
+    const all = db.jobRequisitions.filter((r) => r.companyId === req.companyId);
+    const { search, department, priority, status, fromDate, toDate, sortBy = 'createdAt', sortDir = 'desc' } = req.query;
 
-  router.post('/requisitions', requireCompanyAuth, requireRoles(['Company Owner', 'Company Admin', 'HR Manager', 'Talent Acquisition Manager', 'Hiring Manager']), (req, res) => {
-    const { title, department, headcount, salaryBudget, priority } = req.body;
-    if (!title || !department) return res.status(400).json({ error: 'Title and department are required.' });
-    const db = ensureCompanyCollections(readDb());
-    const reqItem = {
-      id: `req-${crypto.randomUUID()}`,
-      companyId: req.companyId,
-      title,
-      department,
-      headcount: Number(headcount) || 1,
-      salaryBudget: salaryBudget || 'Competitive',
-      priority: priority || 'Medium',
-      status: 'Pending Approval',
-      createdAt: new Date().toISOString(),
+    let filtered = [...all];
+    if (fromDate) filtered = filtered.filter((r) => new Date(r.createdAt) >= new Date(fromDate));
+    if (toDate) filtered = filtered.filter((r) => new Date(r.createdAt) <= new Date(toDate + 'T23:59:59Z'));
+
+    // Summary stats based on date-filtered set
+    const stats = {
+      total: filtered.length,
+      draft: filtered.filter((r) => r.status === 'Draft').length,
+      pending: filtered.filter((r) => ['Submitted', 'Pending Approval', 'Under Review'].includes(r.status)).length,
+      approved: filtered.filter((r) => ['Approved', 'Job Created', 'Published'].includes(r.status)).length,
+      rejected: filtered.filter((r) => r.status === 'Rejected').length,
+      activeHiring: filtered.filter((r) => ['Approved', 'Job Created', 'Published'].includes(r.status)).length,
+      totalHeadcount: filtered.reduce((acc, r) => acc + (Number(r.headcount) || 0), 0),
+      remainingPositions: filtered.reduce((acc, r) => {
+        if (['Closed', 'Cancelled', 'Rejected'].includes(r.status)) return acc;
+        const filled = Number(r.filledCount) || 0;
+        return acc + Math.max(0, (Number(r.headcount) || 1) - filled);
+      }, 0),
     };
-    db.jobRequisitions.push(reqItem);
-    writeDb(db);
-    res.status(201).json({ requisition: reqItem });
+
+    if (search) {
+      const q = String(search).toLowerCase();
+      filtered = filtered.filter(
+        (r) =>
+          (r.title || '').toLowerCase().includes(q) ||
+          (r.reqCode || r.id || '').toLowerCase().includes(q) ||
+          (r.department || '').toLowerCase().includes(q)
+      );
+    }
+    if (department && department !== 'All') filtered = filtered.filter((r) => r.department === department);
+    if (priority && priority !== 'All') filtered = filtered.filter((r) => r.priority === priority);
+    if (status && status !== 'All') {
+      if (status === 'Pending Group') {
+        filtered = filtered.filter((r) => ['Submitted', 'Pending Approval', 'Under Review'].includes(r.status));
+      } else if (status === 'Approved Group') {
+        filtered = filtered.filter((r) => ['Approved', 'Job Created', 'Published'].includes(r.status));
+      } else {
+        filtered = filtered.filter((r) => r.status === status);
+      }
+    }
+
+    filtered.sort((a, b) => {
+      const va = a[sortBy] || '';
+      const vb = b[sortBy] || '';
+      if (va < vb) return sortDir === 'asc' ? -1 : 1;
+      if (va > vb) return sortDir === 'asc' ? 1 : -1;
+      return 0;
+    });
+
+    res.json({ requisitions: filtered, stats });
   });
 
-  router.post('/requisitions/:id/status', requireCompanyAuth, requireRoles(['Company Owner', 'Company Admin', 'HR Manager']), (req, res) => {
-    const { status } = req.body;
+  router.get('/requisitions/analytics', requireCompanyAuth, (req, res) => {
+    const db = ensureCompanyCollections(readDb());
+    const all = db.jobRequisitions.filter((r) => r.companyId === req.companyId);
+
+    const byDepartment = {};
+    const byPriority = {};
+    const byMonth = {};
+    let approvedCount = 0;
+    let decidedCount = 0;
+    let totalApprovalMs = 0;
+    let approvalTimeCount = 0;
+    let totalHeadcount = 0;
+    let approvedHeadcount = 0;
+    let filledPositions = 0;
+    let totalBudget = 0;
+
+    all.forEach((r) => {
+      const dept = r.department || 'Unassigned';
+      byDepartment[dept] = (byDepartment[dept] || 0) + 1;
+
+      const prio = r.priority || 'Medium';
+      byPriority[prio] = (byPriority[prio] || 0) + 1;
+
+      const month = (r.createdAt || '').slice(0, 7) || 'Unknown';
+      byMonth[month] = (byMonth[month] || 0) + 1;
+
+      const hc = Number(r.headcount) || 1;
+      totalHeadcount += hc;
+      filledPositions += Number(r.filledCount) || 0;
+      totalBudget += Number(r.recruitmentBudget) || Number(r.hiringBudget) || 0;
+
+      if (['Approved', 'Job Created', 'Published', 'Closed'].includes(r.status)) {
+        approvedCount += 1;
+        decidedCount += 1;
+        approvedHeadcount += hc;
+        if (r.approvedAt && r.createdAt) {
+          totalApprovalMs += Math.max(0, new Date(r.approvedAt) - new Date(r.createdAt));
+          approvalTimeCount += 1;
+        }
+      } else if (r.status === 'Rejected') {
+        decidedCount += 1;
+      }
+    });
+
+    res.json({
+      analytics: {
+        byDepartment: Object.entries(byDepartment).map(([name, count]) => ({ name, count })),
+        byPriority: Object.entries(byPriority).map(([name, count]) => ({ name, count })),
+        monthlyTrends: Object.entries(byMonth)
+          .sort(([a], [b]) => a.localeCompare(b))
+          .map(([month, count]) => ({ month, count })),
+        approvalRate: decidedCount > 0 ? Math.round((approvedCount / decidedCount) * 100) : 0,
+        avgApprovalHours: approvalTimeCount > 0 ? Math.round(totalApprovalMs / approvalTimeCount / 3600000) : 0,
+        totalHeadcount,
+        approvedHeadcount,
+        filledPositions,
+        remainingVacancies: Math.max(0, approvedHeadcount - filledPositions),
+        totalBudget,
+      },
+    });
+  });
+
+  router.get('/requisitions/:id', requireCompanyAuth, (req, res) => {
     const db = ensureCompanyCollections(readDb());
     const item = db.jobRequisitions.find((r) => r.id === req.params.id && r.companyId === req.companyId);
     if (!item) return res.status(404).json({ error: 'Requisition not found.' });
+    const linkedJob = item.jobId ? db.jobs.find((j) => j.id === item.jobId && j.companyId === req.companyId) : null;
+    res.json({ requisition: item, linkedJob });
+  });
+
+  router.post(
+    '/requisitions',
+    requireCompanyAuth,
+    requireRoles(['Company Owner', 'Company Admin', 'HR Manager', 'Talent Acquisition Manager', 'Hiring Manager']),
+    (req, res) => {
+      const body = req.body || {};
+      if (!body.title || !body.department) {
+        return res.status(400).json({ error: 'Job Title and Department are required.' });
+      }
+      const minSal = Number(body.minSalary) || 0;
+      const maxSal = Number(body.maxSalary) || 0;
+      if (minSal > 0 && maxSal > 0 && minSal > maxSal) {
+        return res.status(400).json({ error: 'Minimum salary cannot exceed maximum salary.' });
+      }
+
+      const db = ensureCompanyCollections(readDb());
+      const companyReqs = db.jobRequisitions.filter((r) => r.companyId === req.companyId);
+      const reqCode = `REQ-${new Date().getFullYear()}-${String(companyReqs.length + 1).padStart(4, '0')}`;
+      const isDraft = body.action === 'draft' || body.status === 'Draft';
+      const initialStatus = isDraft ? 'Draft' : 'Pending Approval';
+      const now = new Date().toISOString();
+
+      const desc = body.description && typeof body.description === 'object'
+        ? {
+            overview: sanitizeRichText(body.description.overview),
+            responsibilities: sanitizeRichText(body.description.responsibilities),
+            requiredSkillsText: sanitizeRichText(body.description.requiredSkillsText),
+            preferredSkillsText: sanitizeRichText(body.description.preferredSkillsText),
+            educationRequirements: sanitizeRichText(body.description.educationRequirements),
+            experienceRequirements: sanitizeRichText(body.description.experienceRequirements),
+            benefits: sanitizeRichText(body.description.benefits),
+            additionalInfo: sanitizeRichText(body.description.additionalInfo),
+          }
+        : { overview: sanitizeRichText(body.description || '') };
+
+      const reqItem = {
+        id: `req-${crypto.randomUUID()}`,
+        reqCode,
+        companyId: req.companyId,
+        createdBy: req.companyUser?.email || 'System',
+        createdByName: req.companyUser?.name || req.companyUser?.email || 'User',
+        // Section A
+        title: String(body.title).trim(),
+        department: String(body.department).trim(),
+        category: body.category || 'General',
+        headcount: Math.max(1, Number(body.headcount) || 1),
+        filledCount: 0,
+        employmentType: body.employmentType || 'Full-time',
+        priority: body.priority || 'Medium',
+        positionType: body.positionType || 'New Position',
+        replacementEmployee: body.replacementEmployee || '',
+        hiringReason: body.hiringReason || '',
+        // Section B
+        country: body.country || '',
+        state: body.state || '',
+        city: body.city || '',
+        officeBranch: body.officeBranch || '',
+        workMode: body.workMode || 'Hybrid',
+        workingDays: body.workingDays || 'Mon - Fri',
+        shiftTiming: body.shiftTiming || 'Day Shift',
+        workingHours: body.workingHours || '9:00 AM - 6:00 PM',
+        travelRequirements: body.travelRequirements || 'None',
+        // Section C
+        minExperience: Number(body.minExperience) || 0,
+        maxExperience: Number(body.maxExperience) || 0,
+        minEducation: body.minEducation || '',
+        preferredEducation: body.preferredEducation || '',
+        requiredSkills: Array.isArray(body.requiredSkills) ? body.requiredSkills : [],
+        preferredSkills: Array.isArray(body.preferredSkills) ? body.preferredSkills : [],
+        certifications: body.certifications || '',
+        languageRequirements: body.languageRequirements || '',
+        additionalQualifications: body.additionalQualifications || '',
+        // Section D
+        minSalary: minSal,
+        maxSalary: maxSal,
+        currency: body.currency || 'USD',
+        salaryPeriod: body.salaryPeriod || 'Annual',
+        variablePay: body.variablePay || '',
+        performanceBonus: body.performanceBonus || '',
+        additionalBenefits: body.additionalBenefits || '',
+        recruitmentBudget: Number(body.recruitmentBudget) || 0,
+        negotiableSalary: Boolean(body.negotiableSalary),
+        salaryBudget: minSal && maxSal ? `${body.currency || 'USD'} ${minSal.toLocaleString()} - ${maxSal.toLocaleString()}` : body.salaryBudget || 'Competitive',
+        // Section E
+        description: desc,
+        // Section F
+        hiringManager: body.hiringManager || '',
+        assignedRecruiter: body.assignedRecruiter || '',
+        interviewPanel: Array.isArray(body.interviewPanel) ? body.interviewPanel : [],
+        expectedJoiningDate: body.expectedJoiningDate || '',
+        targetCompletionDate: body.targetCompletionDate || '',
+        interviewRounds: Number(body.interviewRounds) || 2,
+        interviewType: body.interviewType || 'Technical + HR',
+        recruitmentTimeline: body.recruitmentTimeline || '',
+        hiringBudget: Number(body.hiringBudget) || 0,
+        // Section G
+        approver: body.approver || '',
+        supportingDocuments: Array.isArray(body.supportingDocuments) ? body.supportingDocuments : [],
+        // Status & History
+        status: initialStatus,
+        approvalHistory: [
+          {
+            id: `apr-${crypto.randomUUID()}`,
+            action: isDraft ? 'Saved as Draft' : 'Submitted for Approval',
+            actor: req.companyUser?.name || req.companyUser?.email || 'User',
+            role: req.companyUser?.role || 'Member',
+            comment: isDraft ? 'Draft created' : 'Requisition submitted for approval',
+            timestamp: now,
+          },
+        ],
+        activityLog: [
+          {
+            id: `act-${crypto.randomUUID()}`,
+            event: isDraft ? 'Requisition created (Draft)' : 'Requisition created & submitted',
+            actor: req.companyUser?.name || req.companyUser?.email || 'User',
+            timestamp: now,
+          },
+        ],
+        createdAt: now,
+        updatedAt: now,
+      };
+
+      db.jobRequisitions.push(reqItem);
+      if (!isDraft) {
+        addCompanyNotification(db, req.companyId, {
+          title: `New Requisition Submitted: ${reqItem.reqCode}`,
+          message: `${reqItem.title} (${reqItem.headcount} openings) in ${reqItem.department} is pending approval.`,
+          type: 'info',
+          link: '/company/requisitions',
+        });
+      }
+      writeDb(db);
+      emitCompanyEvent(req.companyId, 'company:requisitions_updated', { action: 'create', id: reqItem.id });
+      res.status(201).json({ requisition: reqItem });
+    }
+  );
+
+  router.put(
+    '/requisitions/:id',
+    requireCompanyAuth,
+    requireRoles(['Company Owner', 'Company Admin', 'HR Manager', 'Talent Acquisition Manager', 'Hiring Manager']),
+    (req, res) => {
+      const db = ensureCompanyCollections(readDb());
+      const item = db.jobRequisitions.find((r) => r.id === req.params.id && r.companyId === req.companyId);
+      if (!item) return res.status(404).json({ error: 'Requisition not found.' });
+      if (['Approved', 'Job Created', 'Published', 'Closed', 'Rejected'].includes(item.status)) {
+        return res.status(403).json({ error: `Cannot edit requisition in ${item.status} status.` });
+      }
+
+      const body = req.body || {};
+      const now = new Date().toISOString();
+      Object.assign(item, {
+        title: body.title ? String(body.title).trim() : item.title,
+        department: body.department ? String(body.department).trim() : item.department,
+        category: body.category ?? item.category,
+        headcount: body.headcount ? Math.max(1, Number(body.headcount)) : item.headcount,
+        employmentType: body.employmentType ?? item.employmentType,
+        priority: body.priority ?? item.priority,
+        positionType: body.positionType ?? item.positionType,
+        replacementEmployee: body.replacementEmployee ?? item.replacementEmployee,
+        hiringReason: body.hiringReason ?? item.hiringReason,
+        country: body.country ?? item.country,
+        state: body.state ?? item.state,
+        city: body.city ?? item.city,
+        officeBranch: body.officeBranch ?? item.officeBranch,
+        workMode: body.workMode ?? item.workMode,
+        workingDays: body.workingDays ?? item.workingDays,
+        shiftTiming: body.shiftTiming ?? item.shiftTiming,
+        workingHours: body.workingHours ?? item.workingHours,
+        travelRequirements: body.travelRequirements ?? item.travelRequirements,
+        minExperience: body.minExperience !== undefined ? Number(body.minExperience) : item.minExperience,
+        maxExperience: body.maxExperience !== undefined ? Number(body.maxExperience) : item.maxExperience,
+        minEducation: body.minEducation ?? item.minEducation,
+        preferredEducation: body.preferredEducation ?? item.preferredEducation,
+        requiredSkills: Array.isArray(body.requiredSkills) ? body.requiredSkills : item.requiredSkills,
+        preferredSkills: Array.isArray(body.preferredSkills) ? body.preferredSkills : item.preferredSkills,
+        certifications: body.certifications ?? item.certifications,
+        languageRequirements: body.languageRequirements ?? item.languageRequirements,
+        additionalQualifications: body.additionalQualifications ?? item.additionalQualifications,
+        minSalary: body.minSalary !== undefined ? Number(body.minSalary) : item.minSalary,
+        maxSalary: body.maxSalary !== undefined ? Number(body.maxSalary) : item.maxSalary,
+        currency: body.currency ?? item.currency,
+        salaryPeriod: body.salaryPeriod ?? item.salaryPeriod,
+        variablePay: body.variablePay ?? item.variablePay,
+        performanceBonus: body.performanceBonus ?? item.performanceBonus,
+        additionalBenefits: body.additionalBenefits ?? item.additionalBenefits,
+        recruitmentBudget: body.recruitmentBudget !== undefined ? Number(body.recruitmentBudget) : item.recruitmentBudget,
+        negotiableSalary: body.negotiableSalary !== undefined ? Boolean(body.negotiableSalary) : item.negotiableSalary,
+        hiringManager: body.hiringManager ?? item.hiringManager,
+        assignedRecruiter: body.assignedRecruiter ?? item.assignedRecruiter,
+        interviewPanel: Array.isArray(body.interviewPanel) ? body.interviewPanel : item.interviewPanel,
+        expectedJoiningDate: body.expectedJoiningDate ?? item.expectedJoiningDate,
+        targetCompletionDate: body.targetCompletionDate ?? item.targetCompletionDate,
+        interviewRounds: body.interviewRounds !== undefined ? Number(body.interviewRounds) : item.interviewRounds,
+        interviewType: body.interviewType ?? item.interviewType,
+        recruitmentTimeline: body.recruitmentTimeline ?? item.recruitmentTimeline,
+        hiringBudget: body.hiringBudget !== undefined ? Number(body.hiringBudget) : item.hiringBudget,
+        approver: body.approver ?? item.approver,
+        updatedAt: now,
+      });
+
+      if (body.action === 'submit' && ['Draft', 'Changes Requested'].includes(item.status)) {
+        item.status = 'Pending Approval';
+        item.approvalHistory ||= [];
+        item.approvalHistory.push({
+          id: `apr-${crypto.randomUUID()}`,
+          action: 'Resubmitted for Approval',
+          actor: req.companyUser?.name || req.companyUser?.email || 'User',
+          role: req.companyUser?.role || 'Member',
+          comment: 'Updated and submitted for approval',
+          timestamp: now,
+        });
+      }
+
+      item.activityLog ||= [];
+      item.activityLog.push({
+        id: `act-${crypto.randomUUID()}`,
+        event: 'Requisition updated',
+        actor: req.companyUser?.name || req.companyUser?.email || 'User',
+        timestamp: now,
+      });
+
+      writeDb(db);
+      res.json({ requisition: item });
+    }
+  );
+
+  router.post(
+    '/requisitions/:id/duplicate',
+    requireCompanyAuth,
+    requireRoles(['Company Owner', 'Company Admin', 'HR Manager', 'Talent Acquisition Manager', 'Hiring Manager']),
+    (req, res) => {
+      const db = ensureCompanyCollections(readDb());
+      const source = db.jobRequisitions.find((r) => r.id === req.params.id && r.companyId === req.companyId);
+      if (!source) return res.status(404).json({ error: 'Requisition not found.' });
+
+      const companyReqs = db.jobRequisitions.filter((r) => r.companyId === req.companyId);
+      const reqCode = `REQ-${new Date().getFullYear()}-${String(companyReqs.length + 1).padStart(4, '0')}`;
+      const now = new Date().toISOString();
+
+      const copy = {
+        ...JSON.parse(JSON.stringify(source)),
+        id: `req-${crypto.randomUUID()}`,
+        reqCode,
+        title: `${source.title} (Copy)`,
+        status: 'Draft',
+        jobId: null,
+        filledCount: 0,
+        approvedAt: null,
+        approvalHistory: [
+          {
+            id: `apr-${crypto.randomUUID()}`,
+            action: 'Duplicated as Draft',
+            actor: req.companyUser?.name || req.companyUser?.email || 'User',
+            role: req.companyUser?.role || 'Member',
+            comment: `Duplicated from ${source.reqCode || source.id}`,
+            timestamp: now,
+          },
+        ],
+        activityLog: [
+          {
+            id: `act-${crypto.randomUUID()}`,
+            event: `Duplicated from ${source.reqCode || source.id}`,
+            actor: req.companyUser?.name || req.companyUser?.email || 'User',
+            timestamp: now,
+          },
+        ],
+        createdAt: now,
+        updatedAt: now,
+      };
+      db.jobRequisitions.push(copy);
+      writeDb(db);
+      res.status(201).json({ requisition: copy });
+    }
+  );
+
+  router.post('/requisitions/:id/status', requireCompanyAuth, (req, res) => {
+    const { status, comment } = req.body || {};
+    const db = ensureCompanyCollections(readDb());
+    const item = db.jobRequisitions.find((r) => r.id === req.params.id && r.companyId === req.companyId);
+    if (!item) return res.status(404).json({ error: 'Requisition not found.' });
+
+    const role = req.companyUser?.role || '';
+    const isApprover = ['Company Owner', 'Company Admin', 'HR Manager'].includes(role);
+    const isCreatorOrMgr = ['Company Owner', 'Company Admin', 'HR Manager', 'Talent Acquisition Manager', 'Hiring Manager'].includes(role);
+
+    if (['Approved', 'Rejected', 'Changes Requested', 'Under Review'].includes(status) && !isApprover) {
+      return res.status(403).json({ error: 'You are not authorized to make approval decisions.' });
+    }
+    if (!isCreatorOrMgr) {
+      return res.status(403).json({ error: 'Insufficient permissions.' });
+    }
+    if (['Rejected', 'Changes Requested'].includes(status) && (!comment || !String(comment).trim())) {
+      return res.status(400).json({ error: `A comment/reason is required when setting status to ${status}.` });
+    }
+
+    const now = new Date().toISOString();
     item.status = status;
+    item.updatedAt = now;
+    if (status === 'Approved') {
+      item.approvedAt = now;
+      item.approvedBy = req.companyUser?.name || req.companyUser?.email || 'Approver';
+    }
+
+    item.approvalHistory ||= [];
+    item.approvalHistory.push({
+      id: `apr-${crypto.randomUUID()}`,
+      action: status,
+      actor: req.companyUser?.name || req.companyUser?.email || 'User',
+      role,
+      comment: comment || `Status changed to ${status}`,
+      timestamp: now,
+    });
+
+    item.activityLog ||= [];
+    item.activityLog.push({
+      id: `act-${crypto.randomUUID()}`,
+      event: `Status changed to ${status}`,
+      actor: req.companyUser?.name || req.companyUser?.email || 'User',
+      timestamp: now,
+    });
+
+    addCompanyNotification(db, req.companyId, {
+      title: `Requisition ${status}: ${item.reqCode || item.id}`,
+      message: `${item.title} was marked as ${status}${comment ? ` — "${comment}"` : ''}.`,
+      type: status === 'Approved' ? 'success' : status === 'Rejected' ? 'error' : 'warning',
+      link: '/company/requisitions',
+    });
+
     writeDb(db);
+    emitCompanyEvent(req.companyId, 'company:requisitions_updated', { action: 'status', id: item.id, status });
     res.json({ requisition: item });
   });
+
+  router.delete(
+    '/requisitions/:id',
+    requireCompanyAuth,
+    requireRoles(['Company Owner', 'Company Admin', 'HR Manager', 'Hiring Manager']),
+    (req, res) => {
+      const db = ensureCompanyCollections(readDb());
+      const idx = db.jobRequisitions.findIndex((r) => r.id === req.params.id && r.companyId === req.companyId);
+      if (idx === -1) return res.status(404).json({ error: 'Requisition not found.' });
+      if (db.jobRequisitions[idx].status !== 'Draft') {
+        return res.status(403).json({ error: 'Only Draft requisitions can be deleted.' });
+      }
+      db.jobRequisitions.splice(idx, 1);
+      writeDb(db);
+      res.json({ ok: true });
+    }
+  );
+
+  router.post(
+    '/requisitions/:id/convert-to-job',
+    requireCompanyAuth,
+    requireRoles(['Company Owner', 'Company Admin', 'HR Manager', 'Talent Acquisition Manager', 'Recruiter']),
+    (req, res) => {
+      const db = ensureCompanyCollections(readDb());
+      const item = db.jobRequisitions.find((r) => r.id === req.params.id && r.companyId === req.companyId);
+      if (!item) return res.status(404).json({ error: 'Requisition not found.' });
+      if (item.status !== 'Approved') {
+        return res.status(400).json({ error: 'Only Approved requisitions can be converted to a job posting.' });
+      }
+      if (item.jobId) {
+        return res.status(400).json({ error: 'A job posting has already been created from this requisition.' });
+      }
+
+      const company = db.companies.find((c) => c.id === req.companyId);
+      const now = new Date().toISOString();
+      const jobId = `job-${crypto.randomUUID()}`;
+      const locationStr = [item.city, item.state, item.country].filter(Boolean).join(', ') || item.officeBranch || 'Remote';
+      const descText =
+        typeof item.description === 'object'
+          ? [item.description.overview, item.description.responsibilities].filter(Boolean).join('\n\n')
+          : item.description || `${item.title} in ${item.department}`;
+
+      const job = {
+        id: jobId,
+        companyId: req.companyId,
+        requisitionId: item.id,
+        reqCode: item.reqCode,
+        companyName: company?.name || 'Company',
+        title: item.title,
+        location: locationStr,
+        workMode: item.workMode || 'Hybrid',
+        employmentType: item.employmentType || 'Full-time',
+        experience: `${item.minExperience || 0}-${item.maxExperience || 5} yrs`,
+        salary: item.salaryBudget || 'Competitive',
+        skills: item.requiredSkills || [],
+        description: descText,
+        status: 'Draft',
+        createdAt: now,
+      };
+
+      db.jobs.push(job);
+      item.jobId = jobId;
+      item.status = 'Job Created';
+      item.updatedAt = now;
+      item.activityLog ||= [];
+      item.activityLog.push({
+        id: `act-${crypto.randomUUID()}`,
+        event: `Converted to Job Posting (${jobId})`,
+        actor: req.companyUser?.name || req.companyUser?.email || 'Recruiter',
+        timestamp: now,
+      });
+
+      addCompanyNotification(db, req.companyId, {
+        title: `Job Created from ${item.reqCode || item.id}`,
+        message: `${item.title} is now ready in Job Management.`,
+        type: 'success',
+        link: '/company/jobs',
+      });
+
+      writeDb(db);
+      res.status(201).json({ job, requisition: item });
+    }
+  );
 
   // 10. JOB MANAGEMENT
   router.get('/jobs', requireCompanyAuth, (req, res) => {
