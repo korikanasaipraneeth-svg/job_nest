@@ -99,27 +99,6 @@ export default function AuthLayout({
               Discover verified opportunities, grow your skills, and build the career you deserve with JobNest.
             </p>
           </div>
-
-          <div className="jn-feature-pills">
-            <div className="jn-feature-pill">
-              <span className="jn-feature-pill-icon">
-                <Zap size={16} />
-              </span>
-              <span>Find Jobs Faster</span>
-            </div>
-            <div className="jn-feature-pill">
-              <span className="jn-feature-pill-icon">
-                <Users size={16} />
-              </span>
-              <span>Connect with Top Employers</span>
-            </div>
-            <div className="jn-feature-pill">
-              <span className="jn-feature-pill-icon">
-                <TrendingUp size={16} />
-              </span>
-              <span>Grow Your Career</span>
-            </div>
-          </div>
         </section>
 
         {/* Right Auth Card */}
