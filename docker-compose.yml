@@ -10,6 +10,45 @@ services:
       - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  mongodb:
+    image: mongo:7
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodata:/data/db
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.15.0
+    restart: unless-stopped
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+      - ES_JAVA_OPTS=-Xms512m -Xmx512m
+    ports:
+      - "9200:9200"
+    volumes:
+      - esdata:/usr/share/elasticsearch/data
 
   app:
     build:
@@ -18,13 +57,18 @@ services:
     image: jobnest-portal:latest
     restart: unless-stopped
     depends_on:
-      - db
+      db:
+        condition: service_healthy
     expose:
       - "5000"
     environment:
       NODE_ENV: production
       PORT: 5000
       DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}@db:5432/${POSTGRES_DB:-jobnest}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379}
+      MONGODB_URI: ${MONGODB_URI:-mongodb://mongodb:27017}
+      MONGODB_DB: ${MONGODB_DB:-jobnest_docs}
+      ELASTICSEARCH_URL: ${ELASTICSEARCH_URL:-http://elasticsearch:9200}
       CANDIDATE_TOKEN_SECRET: ${CANDIDATE_TOKEN_SECRET:?CANDIDATE_TOKEN_SECRET must be set}
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://localhost:5000/api/health/live"]
@@ -48,4 +92,7 @@ services:
 
 volumes:
   pgdata:
+  redisdata:
+  mongodata:
+  esdata:
   app_dist:

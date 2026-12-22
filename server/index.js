@@ -21,6 +21,11 @@ import {
   syncAdvertisementStatuses,
 } from './advertisementRoutes.js';
 import { initPostgresSchema, checkPostgresHealth, closePostgresPool } from './db/postgres.js';
+import { initRedis, checkRedisHealth, closeRedis } from './db/redis.js';
+import { initMongo, checkMongoHealth, closeMongo } from './db/mongo.js';
+import { initElasticsearch, checkElasticsearchHealth } from './db/elasticsearch.js';
+import { checkSupabaseHealth } from './db/supabase.js';
+import { runMigrations } from './db/migrate.js';
 import { requestIdMiddleware, payloadMonitorMiddleware, requestTimeoutMiddleware } from './middleware/infra.js';
 import { globalApiRateLimit, sqlInjectionGuardMiddleware } from './middleware/security.js';
 import { hashPassword, verifyPassword } from './utils/password.js';
@@ -365,8 +370,24 @@ app.get('/api/health/ready', async (_req, res) => {
 });
 
 app.get('/api/health', async (_req, res) => {
-  const pg = await checkPostgresHealth().catch((e) => ({ connected: false, error: e.message }));
-  res.json({ status: 'ok', service: 'jobnest-portal-api', postgres: pg });
+  const [pg, redis, mongo, es] = await Promise.all([
+    checkPostgresHealth().catch((e) => ({ connected: false, error: e.message })),
+    checkRedisHealth().catch((e) => ({ connected: false, error: e.message })),
+    checkMongoHealth().catch((e) => ({ connected: false, error: e.message })),
+    checkElasticsearchHealth().catch((e) => ({ connected: false, error: e.message })),
+  ]);
+  const supabase = checkSupabaseHealth();
+  res.json({
+    status: 'ok',
+    service: 'jobnest-portal-api',
+    databases: {
+      postgres: pg,
+      redis,
+      mongodb: mongo,
+      elasticsearch: es,
+      supabase,
+    },
+  });
 });
 
 // Serve uploaded advertisement images
@@ -1149,10 +1170,31 @@ app.use((err, _req, res, _next) => {
 });
 
 initPostgresSchema()
-  .then((r) => {
-    if (r.connected) console.log('PostgreSQL connected & schema verified.');
+  .then(async (r) => {
+    if (r.connected) {
+      console.log('PostgreSQL connected & schema verified.');
+      await runMigrations('up').catch((err) => console.error('Migration error:', err.message));
+    }
   })
   .catch((err) => console.error('PostgreSQL init error:', err.message));
+
+initRedis()
+  .then((r) => {
+    if (r.connected) console.log('Redis connected.');
+  })
+  .catch((err) => console.error('Redis init error:', err.message));
+
+initMongo()
+  .then((r) => {
+    if (r.connected) console.log('MongoDB connected.');
+  })
+  .catch((err) => console.error('MongoDB init error:', err.message));
+
+initElasticsearch()
+  .then((r) => {
+    if (r.connected) console.log('Elasticsearch connected & indices verified.');
+  })
+  .catch((err) => console.error('Elasticsearch init error:', err.message));
 
 httpServer.listen(PORT, () => {
   console.log(`JobNest Candidate API running on http://localhost:${PORT}`);
@@ -1163,7 +1205,7 @@ function gracefulShutdown(signal) {
   httpServer.close(async () => {
     try {
       io.close();
-      await closePostgresPool();
+      await Promise.allSettled([closePostgresPool(), closeRedis(), closeMongo()]);
     } catch (err) {
       console.error('Error during shutdown:', err);
     }

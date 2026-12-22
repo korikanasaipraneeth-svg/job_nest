@@ -1,0 +1,482 @@
+{
+  "candidates": [
+    {
+      "id": "cand-demo-1",
+      "role": "candidate",
+      "fullName": "Aarav Mehta",
+      "email": "candidate@jobnest.in",
+      "mobile": "+91 9876543210",
+      "passwordHash": "217f7ab539a66e2abab4b9b80eee0f8c:867fd911b740f3fbf434e618640f7d31cba3f4904dc608169ce46d87e8771880d7b59cfc13e9a3a1a01b8c4d8b9f578563fd986c4e9c3affedce0e4fef9cdfc5",
+      "emailVerified": true,
+      "onboardingCompleted": true,
+      "location": "Bengaluru, Karnataka",
+      "currentDesignation": "Frontend Engineer",
+      "totalExperience": "3 years",
+      "skills": [
+        "React",
+        "TypeScript",
+        "Node.js"
+      ],
+      "profileVisibility": "Public",
+      "subscription": {
+        "plan": "Free",
+        "status": "Active"
+      },
+      "referralCode": "JN-AARAV1",
+      "createdAt": "2026-12-16T14:57:59.735Z",
+      "headline": "",
+      "summary": "",
+      "education": [],
+      "experience": [],
+      "languages": [
+        "English"
+      ],
+      "preferredRoles": "",
+      "preferredLocations": "",
+      "expectedSalary": ""
+    },
+    {
+      "id": "cand-787044f5-068d-4fb4-9665-dc28e5861e83",
+      "role": "candidate",
+      "fullName": "Test Candidate",
+      "email": "test.candidate@jobnest.local",
+      "mobile": "9876543210",
+      "passwordHash": "d09e32e07d5ec91d01ac75767aa1aedc:d44b32eda7fc593e4c47598875a184728896d0432421dcfc5572efdd5900b0256550ce0f3ef3a2a26ed3b079d23f1c9703a1bf293c1cd44f49f0f67d558bc6d9",
+      "emailVerified": true,
+      "onboardingCompleted": false,
+      "location": "",
+      "experienceLevel": "",
+      "careerInterest": "",
+      "highestEducation": "",
+      "totalExperience": "",
+      "currentDesignation": "",
+      "headline": "",
+      "summary": "",
+      "photoUrl": "",
+      "skills": [],
+      "education": [],
+      "experience": [],
+      "certifications": [],
+      "projects": [],
+      "languages": [
+        "English"
+      ],
+      "preferredRoles": "",
+      "preferredLocations": "",
+      "preferredEmploymentType": "Full-time",
+      "expectedSalary": "",
+      "noticePeriod": "Immediate",
+      "profileVisibility": "Public",
+      "privacySettings": {
+        "showEmail": false,
+        "showMobile": false,
+        "allowRecruiterMessages": true
+      },
+      "notificationPreferences": {
+        "jobAlerts": true,
+        "applicationUpdates": true,
+        "interviewReminders": true
+      },
+      "subscription": {
+        "plan": "Free",
+        "status": "Active",
+        "renewals": []
+      },
+      "referralCode": "JN-861E83",
+      "createdAt": "2026-12-20T05:12:12.099Z"
+    }
+  ],
+  "resumes": [],
+  "applications": [
+    {
+      "id": "app-c744065b-74ac-4139-9563-a19803c23401",
+      "candidateId": "cand-demo-1",
+      "jobId": "job-1",
+      "jobTitle": "Senior Frontend Engineer",
+      "company": "TCS Digital",
+      "location": "Bengaluru, Karnataka",
+      "status": "Under Review",
+      "appliedAt": "2026-12-17T04:40:52.722Z",
+      "timeline": [
+        {
+          "stage": "Application Submitted",
+          "date": "2026-12-17T04:40:52.722Z",
+          "completed": true
+        },
+        {
+          "stage": "Under Review",
+          "date": "2026-12-17T04:40:52.722Z",
+          "completed": true
+        }
+      ]
+    }
+  ],
+  "savedJobs": [],
+  "followedCompanies": [],
+  "messages": [],
+  "notifications": [
+    {
+      "id": "notif-abb08d28-5361-4afb-8ca3-8f76ec5260ad",
+      "candidateId": "cand-demo-1",
+      "title": "Application Submitted",
+      "message": "Your application for Senior Frontend Engineer at TCS Digital has been received.",
+      "read": false,
+      "createdAt": "2026-12-17T04:40:52.722Z"
+    },
+    {
+      "id": "notif-65ff7005-99b0-46ef-8908-a6f01bf54f42",
+      "candidateId": "cand-787044f5-068d-4fb4-9665-dc28e5861e83",
+      "title": "Welcome to JobNest!",
+      "message": "Complete your profile to unlock personalized job matches.",
+      "read": false,
+      "createdAt": "2026-12-20T05:12:12.099Z"
+    }
+  ],
+  "jobAlerts": [],
+  "supportTickets": [],
+  "resetTokens": [],
+  "verifyTokens": [],
+  "jobs": [
+    {
+      "id": "job-1",
+      "title": "Senior Frontend Engineer",
+      "companyId": "comp-1",
+      "company": "TCS Digital",
+      "location": "Bengaluru, Karnataka",
+      "workMode": "Hybrid",
+      "employmentType": "Full-time",
+      "experience": "3-6 years",
+      "salary": "₹18L - ₹26L",
+      "industry": "IT Services",
+      "postedAt": "2026-12-14",
+      "deadline": "2027-01-15",
+      "skills": [
+        "React",
+        "TypeScript",
+        "Tailwind CSS",
+        "REST APIs"
+      ],
+      "description": "Build modern enterprise web applications with React and TypeScript.",
+      "responsibilities": [
+        "Architect reusable UI components and design systems.",
+        "Collaborate with product and backend teams on API contracts.",
+        "Optimize Core Web Vitals and accessibility."
+      ]
+    },
+    {
+      "id": "job-2",
+      "title": "Full Stack Developer (Node + React)",
+      "companyId": "comp-2",
+      "company": "Flipkart",
+      "location": "Bengaluru, Karnataka",
+      "workMode": "On-site",
+      "employmentType": "Full-time",
+      "experience": "2-5 years",
+      "salary": "₹22L - ₹32L",
+      "industry": "E-Commerce",
+      "postedAt": "2026-12-15",
+      "deadline": "2027-01-20",
+      "skills": [
+        "React",
+        "Node.js",
+        "PostgreSQL",
+        "Docker"
+      ],
+      "description": "Scale high-throughput e-commerce experiences for millions of shoppers.",
+      "responsibilities": [
+        "Develop end-to-end features across React and Node.js.",
+        "Write unit and integration tests for critical flows."
+      ]
+    },
+    {
+      "id": "job-3",
+      "title": "Product Designer (UI/UX)",
+      "companyId": "comp-3",
+      "company": "Swiggy",
+      "location": "Remote",
+      "workMode": "Remote",
+      "employmentType": "Full-time",
+      "experience": "2-4 years",
+      "salary": "₹15L - ₹22L",
+      "industry": "Consumer Tech",
+      "postedAt": "2026-12-12",
+      "deadline": "2027-01-10",
+      "skills": [
+        "Figma",
+        "Design Systems",
+        "Prototyping",
+        "User Research"
+      ],
+      "description": "Craft intuitive consumer ordering and delivery workflows.",
+      "responsibilities": [
+        "Lead end-to-end product design from discovery to handoff.",
+        "Maintain and evolve the Swiggy design system."
+      ]
+    },
+    {
+      "id": "job-4",
+      "title": "Data Analyst",
+      "companyId": "comp-4",
+      "company": "PhonePe",
+      "location": "Pune, Maharashtra",
+      "workMode": "Hybrid",
+      "employmentType": "Full-time",
+      "experience": "1-3 years",
+      "salary": "₹12L - ₹18L",
+      "industry": "Fintech",
+      "postedAt": "2026-12-10",
+      "deadline": "2027-01-05",
+      "skills": [
+        "SQL",
+        "Python",
+        "Power BI",
+        "Statistics"
+      ],
+      "description": "Turn payment telemetry into actionable product insights.",
+      "responsibilities": [
+        "Build executive dashboards and funnel analyses.",
+        "Partner with growth teams on A/B experiments."
+      ]
+    },
+    {
+      "id": "job-5",
+      "title": "Software Engineer Intern",
+      "companyId": "comp-5",
+      "company": "Zoho",
+      "location": "Chennai, Tamil Nadu",
+      "workMode": "On-site",
+      "employmentType": "Internship",
+      "experience": "0-1 years",
+      "salary": "₹35,000/month",
+      "industry": "SaaS",
+      "postedAt": "2026-12-15",
+      "deadline": "2027-01-25",
+      "skills": [
+        "JavaScript",
+        "Java",
+        "HTML",
+        "CSS"
+      ],
+      "description": "Work alongside senior engineers on Zoho cloud productivity suites.",
+      "responsibilities": [
+        "Implement UI modules and bug fixes.",
+        "Participate in code reviews and sprint ceremonies."
+      ]
+    }
+  ],
+  "companies": [
+    {
+      "id": "comp-1",
+      "name": "TCS Digital",
+      "industry": "IT Services & Consulting",
+      "size": "10,000+ employees",
+      "location": "Bengaluru, India",
+      "description": "Global leader in IT services, consulting, and business solutions.",
+      "recruiter": {
+        "name": "Ananya Sharma",
+        "role": "Talent Acquisition Lead",
+        "authorized": true
+      },
+      "verificationStatus": "Approved",
+      "setupCompleted": true
+    },
+    {
+      "id": "comp-2",
+      "name": "Flipkart",
+      "industry": "E-Commerce",
+      "size": "5,000-10,000 employees",
+      "location": "Bengaluru, India",
+      "description": "India’s leading e-commerce marketplace empowering millions of sellers.",
+      "recruiter": {
+        "name": "Rohan Verma",
+        "role": "Senior Tech Recruiter",
+        "authorized": true
+      }
+    },
+    {
+      "id": "comp-3",
+      "name": "Swiggy",
+      "industry": "Consumer Tech",
+      "size": "5,000+ employees",
+      "location": "Bengaluru, India",
+      "description": "On-demand convenience platform transforming urban food and grocery delivery.",
+      "recruiter": {
+        "name": "Meera Nair",
+        "role": "Design & Product Recruiter",
+        "authorized": true
+      }
+    },
+    {
+      "id": "comp-4",
+      "name": "PhonePe",
+      "industry": "Fintech",
+      "size": "3,000+ employees",
+      "location": "Pune, India",
+      "description": "Digital payments and financial services platform.",
+      "recruiter": {
+        "name": "Karthik Rao",
+        "role": "Analytics Hiring Partner",
+        "authorized": true
+      }
+    },
+    {
+      "id": "comp-5",
+      "name": "Zoho",
+      "industry": "SaaS",
+      "size": "10,000+ employees",
+      "location": "Chennai, India",
+      "description": "Operating system for business with 55+ cloud applications.",
+      "recruiter": {
+        "name": "Divya Krishnan",
+        "role": "Campus & Early Talent",
+        "authorized": true
+      }
+    },
+    {
+      "id": "comp-5d12718c-8ee7-4d7a-8910-5ab6019ea048",
+      "name": "Test Corp",
+      "officialEmail": "test.employer@jobnest.local",
+      "phone": "9876543211",
+      "website": "",
+      "industry": "Technology",
+      "size": "11-50 employees",
+      "country": "India",
+      "state": "",
+      "city": "",
+      "location": "India",
+      "registeredAddress": "",
+      "registrationNumber": "",
+      "description": "",
+      "logoUrl": "",
+      "verificationStatus": "Documents Pending",
+      "verificationDocuments": [],
+      "verificationHistory": [
+        {
+          "status": "Email Verification Pending",
+          "date": "2026-12-20T05:12:12.130Z",
+          "note": "Company registered."
+        },
+        {
+          "status": "Documents Pending",
+          "date": "2026-12-20T05:12:12.180Z",
+          "note": "Email verified. Awaiting verification documents."
+        }
+      ],
+      "setupCompleted": false,
+      "subscription": {
+        "plan": "Starter",
+        "status": "Active",
+        "credits": 10
+      },
+      "createdAt": "2026-12-20T05:12:12.130Z"
+    }
+  ],
+  "courses": [
+    {
+      "id": "course-1",
+      "title": "System Design for Frontend Engineers",
+      "provider": "JobNest Learning (Integrated)",
+      "type": "integrated",
+      "duration": "4h 30m",
+      "level": "Intermediate",
+      "skills": [
+        "React",
+        "Performance",
+        "Architecture"
+      ]
+    },
+    {
+      "id": "course-2",
+      "title": "SQL & Data Modeling for Product Analytics",
+      "provider": "JobNest Learning (Integrated)",
+      "type": "integrated",
+      "duration": "3h 15m",
+      "level": "Beginner",
+      "skills": [
+        "SQL",
+        "Analytics"
+      ]
+    },
+    {
+      "id": "course-3",
+      "title": "Full-Stack TypeScript & Node.js",
+      "provider": "Coursera (External)",
+      "type": "external",
+      "url": "https://www.coursera.org",
+      "duration": "12h",
+      "level": "Intermediate",
+      "skills": [
+        "TypeScript",
+        "Node.js"
+      ]
+    }
+  ],
+  "companyUsers": [
+    {
+      "id": "cuser-demo-1",
+      "companyId": "comp-1",
+      "fullName": "Ananya Sharma",
+      "email": "employer@tcs.com",
+      "mobile": "+91 9811122233",
+      "passwordHash": "ffcba545aa5254cb7fab32b289db82fa:9abf2b9bfc1d2842ca92759659fcc97a933eaaf56c89a9a174b0ff41096ba82746e23f1f185c433ff76cacc49ddf40ad22b9f622cdfd08d32dbe03c690a48963",
+      "role": "Company Owner",
+      "status": "Active",
+      "emailVerified": true,
+      "createdAt": "2026-12-16T14:57:59.784Z"
+    },
+    {
+      "id": "cuser-1cfee56b-a357-4191-907a-f211be8d80a6",
+      "companyId": "comp-5d12718c-8ee7-4d7a-8910-5ab6019ea048",
+      "fullName": "Test Recruiter",
+      "email": "test.employer@jobnest.local",
+      "mobile": "",
+      "passwordHash": "b78340ea2a44ff092e5e56d566d3b21b:4bdd605af54fcd93020fb8e64d86609142b3826e11ab6c43919e8673b59d05f90f737efaac4882d789c39f4ca4a56f834e06357a9f9de43b8940fca4025cdddb",
+      "role": "Company Owner",
+      "status": "Active",
+      "emailVerified": true,
+      "createdAt": "2026-12-20T05:12:12.175Z"
+    }
+  ],
+  "superAdmins": [
+    {
+      "id": "sa-root-1",
+      "fullName": "Platform Super Admin",
+      "email": "admin@jobnest.in",
+      "passwordHash": "572b2b8842d7f352eb98d227ba0d5ee8:a27bf78afa9c09b0dae2e024b4dc209bae09511563963af77caa4f53bed095085bf9ba4d554b5d0cd548c68b45066ecb16cf50a91e3543ca7886f0148155445c",
+      "role": "Super Admin",
+      "status": "Active",
+      "createdAt": "2026-12-16T14:57:59.831Z"
+    }
+  ],
+  "companyTeam": [
+    {
+      "id": "tm-f3ae66a8-83b3-46d5-8337-8abc9d54a7b2",
+      "companyId": "comp-5d12718c-8ee7-4d7a-8910-5ab6019ea048",
+      "userId": "cuser-1cfee56b-a357-4191-907a-f211be8d80a6",
+      "fullName": "Test Recruiter",
+      "email": "test.employer@jobnest.local",
+      "role": "Company Owner",
+      "department": "Executive",
+      "status": "Active",
+      "joinedAt": "2026-12-20T05:12:12.175Z"
+    }
+  ],
+  "companyDepartments": [],
+  "jobRequisitions": [],
+  "interviews": [],
+  "offers": [],
+  "companyMessages": [],
+  "companyAuditLogs": [
+    {
+      "id": "aud-7071d3ae-3326-47ef-9f63-664ebf634d5f",
+      "companyId": "comp-5d12718c-8ee7-4d7a-8910-5ab6019ea048",
+      "userId": "cuser-1cfee56b-a357-4191-907a-f211be8d80a6",
+      "action": "COMPANY_REGISTERED",
+      "details": "Registered Test Corp",
+      "createdAt": "2026-12-20T05:12:12.175Z"
+    }
+  ],
+  "companySupportTickets": [],
+  "companyResetTokens": [],
+  "companyVerifyTokens": []
+}
