@@ -671,10 +671,12 @@ app.put('/api/candidate/profile', requireCandidateAuth, (req, res) => {
   if (!candidate) return res.status(404).json({ error: 'Candidate not found.' });
 
   const allowedFields = [
-    'fullName', 'mobile', 'location', 'highestEducation', 'totalExperience',
-    'currentDesignation', 'headline', 'summary', 'photoUrl', 'bannerUrl', 'skills',
-    'education', 'experience', 'certifications', 'projects', 'languages',
-    'internships', 'awards', 'achievements',
+    'fullName', 'mobile', 'location', 'dateOfBirth', 'address', 'emergencyContact',
+    'guardianName', 'guardianPhone', 'institution', 'course', 'branch', 'semester',
+    'rollNumber', 'cgpa', 'githubUrl', 'linkedinUrl', 'portfolioUrl',
+    'highestEducation', 'totalExperience', 'currentDesignation', 'headline', 'summary',
+    'photoUrl', 'bannerUrl', 'skills', 'education', 'experience', 'certifications',
+    'projects', 'languages', 'internships', 'awards', 'achievements',
     'preferredRoles', 'preferredLocations', 'preferredEmploymentType',
     'expectedSalary', 'noticePeriod', 'onboardingCompleted', 'profileVisibility',
   ];
@@ -684,6 +686,16 @@ app.put('/api/candidate/profile', requireCandidateAuth, (req, res) => {
       candidate[field] = req.body[field];
     }
   }
+  candidate.updatedAt = new Date().toISOString();
+
+  // Synchronize permitted personal info to candidate's applications
+  (db.applications || []).forEach((a) => {
+    if (a.candidateId === req.candidateId) {
+      if (req.body.fullName) a.candidateName = req.body.fullName;
+      if (req.body.location) a.location = req.body.location;
+      if (req.body.skills) a.skills = req.body.skills;
+    }
+  });
   writeDb(db);
 
   res.json({

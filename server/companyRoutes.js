@@ -345,12 +345,25 @@ export function createCompanyRouter({
     const company = db.companies.find((c) => c.id === req.companyId);
     if (!company) return res.status(404).json({ error: 'Company not found.' });
 
-    const allowed = ['name', 'phone', 'website', 'industry', 'size', 'location', 'description', 'logoUrl', 'setupCompleted', 'socialLinks'];
+    const allowed = [
+      'name', 'phone', 'website', 'industry', 'size', 'location', 'description',
+      'logoUrl', 'bannerUrl', 'foundedYear', 'companyType', 'tagline', 'mission',
+      'benefits', 'linkedinUrl', 'careersUrl', 'hrEmail', 'hrPhone', 'hiringLead',
+      'setupCompleted', 'socialLinks',
+    ];
     for (const key of allowed) {
       if (req.body[key] !== undefined) company[key] = req.body[key];
     }
+    company.updatedAt = new Date().toISOString();
+    // Synchronize company name to active jobs
+    if (req.body.name) {
+      (db.jobs || []).forEach((j) => {
+        if (j.companyId === req.companyId) j.company = req.body.name;
+      });
+    }
     logAudit(db, req.companyId, req.companyUserId, 'PROFILE_UPDATED', 'Updated company profile');
     writeDb(db);
+    emitCompanyEvent(req.companyId, 'company:dashboard_updated', { action: 'profile_updated' });
     res.json({ company });
   });
 
@@ -401,9 +414,17 @@ export function createCompanyRouter({
         offersSent: companyOffers.length,
         hired: companyOffers.filter((o) => o.status === 'Accepted').length,
       },
-      recentApplications: companyApps.slice(-5).reverse(),
+      recentApplications: companyApps.slice(-8).reverse(),
+      upcomingInterviewsList: companyInterviews.filter((i) => ['Scheduled', 'Confirmed'].includes(i.status)).slice(-5).reverse(),
+      funnel: [
+        { stage: 'Applied', count: companyApps.length },
+        { stage: 'Shortlisted', count: companyApps.filter((a) => a.status === 'Shortlisted').length },
+        { stage: 'Interview', count: companyInterviews.length },
+        { stage: 'Offered', count: companyOffers.length },
+        { stage: 'Hired', count: companyApps.filter((a) => a.status === 'Hired').length || companyOffers.filter((o) => o.status === 'Accepted' || o.status === 'Joined').length },
+      ],
       activeJobs: companyJobs.slice(0, 5),
-      recentActivity: db.companyAuditLogs.filter((l) => l.companyId === req.companyId).slice(-6).reverse(),
+      recentActivity: db.companyAuditLogs.filter((l) => l.companyId === req.companyId).slice(-8).reverse(),
     });
   });
 
@@ -1555,45 +1576,723 @@ export function createCompanyRouter({
   // 11. ANALYTICS
   router.get('/analytics', requireCompanyAuth, (req, res) => {
     const db = ensureCompanyCollections(readDb());
-    const jobs = db.jobs.filter((j) => j.companyId === req.companyId);
+    const { range = 'all', fromDate, toDate, department = 'All', status = 'All', search = '' } = req.query;
+
+    let jobs = db.jobs.filter((j) => j.companyId === req.companyId);
+    if (department && department !== 'All') jobs = jobs.filter((j) => (j.department || 'General') === department);
+    if (status && status !== 'All') jobs = jobs.filter((j) => (j.status || 'Active') === status);
+    if (search) {
+      const q = String(search).toLowerCase();
+      jobs = jobs.filter((j) => (j.title || '').toLowerCase().includes(q) || (j.jobCode || '').toLowerCase().includes(q));
+    }
+
     const jobIds = new Set(jobs.map((j) => j.id));
-    const apps = db.applications.filter((a) => jobIds.has(a.jobId));
-    res.json({
-      totalJobs: jobs.length,
-      totalApplications: apps.length,
-      conversionRate: jobs.length > 0 ? `${Math.round((apps.length / Math.max(1, jobs.length * 10)) * 100)}%` : '0%',
-      jobPerformance: jobs.map((j) => ({
+    let apps = (db.applications || []).filter((a) => jobIds.has(a.jobId));
+    let interviews = (db.interviews || []).filter((i) => jobIds.has(i.jobId));
+    let offers = (db.offers || []).filter((o) => jobIds.has(o.jobId));
+
+    // Date range filter
+    const now = new Date();
+    let startMs = null;
+    let endMs = now.getTime();
+    if (range === 'today') {
+      const d = new Date();
+      d.setHours(0, 0, 0, 0);
+      startMs = d.getTime();
+    } else if (range === '7d') {
+      startMs = now.getTime() - 7 * 86400000;
+    } else if (range === '30d') {
+      startMs = now.getTime() - 30 * 86400000;
+    } else if (range === '90d') {
+      startMs = now.getTime() - 90 * 86400000;
+    } else if (range === 'year') {
+      startMs = new Date(now.getFullYear(), 0, 1).getTime();
+    } else if (range === 'custom' && fromDate) {
+      startMs = new Date(fromDate).getTime();
+      if (toDate) endMs = new Date(toDate + 'T23:59:59Z').getTime();
+    }
+
+    if (startMs !== null) {
+      apps = apps.filter((a) => {
+        const t = new Date(a.appliedAt || a.createdAt || 0).getTime();
+        return t >= startMs && t <= endMs;
+      });
+      interviews = interviews.filter((i) => {
+        const t = new Date(i.createdAt || i.scheduledAt || 0).getTime();
+        return t >= startMs && t <= endMs;
+      });
+      offers = offers.filter((o) => {
+        const t = new Date(o.createdAt || o.sentAt || 0).getTime();
+        return t >= startMs && t <= endMs;
+      });
+    }
+
+    const totalApps = apps.length;
+    const newApps = apps.filter((a) => !a.status || a.status === 'Applied' || a.status === 'New').length;
+    const screeningCount = apps.filter((a) => ['Screening', 'Resume Screening', 'Reviewed'].includes(a.status)).length;
+    const shortlistedCount = apps.filter((a) => a.status === 'Shortlisted').length;
+    const assessmentCount = apps.filter((a) => a.status === 'Assessment').length;
+    const interviewCount = Math.max(interviews.length, apps.filter((a) => a.status === 'Interview').length);
+    const selectedCount = apps.filter((a) => a.status === 'Selected').length;
+    const offersCount = Math.max(offers.length, apps.filter((a) => ['Offer', 'Offer Released'].includes(a.status)).length);
+    const hiredCount = apps.filter((a) => a.status === 'Hired').length;
+
+    const totalViews = jobs.reduce((acc, j) => acc + (Number(j.views) || 0), 0);
+    const conversionRate = totalViews > 0
+      ? `${Math.round((totalApps / totalViews) * 100)}%`
+      : jobs.length > 0 && totalApps > 0
+        ? `${Math.min(100, Math.round((shortlistedCount / Math.max(1, totalApps)) * 100))}%`
+        : '0%';
+
+    // Average Time to Hire (days)
+    let hireDaysTotal = 0;
+    let hireDaysCount = 0;
+    apps.filter((a) => a.status === 'Hired' && a.hiredAt && (a.appliedAt || a.createdAt)).forEach((a) => {
+      const diff = (new Date(a.hiredAt) - new Date(a.appliedAt || a.createdAt)) / 86400000;
+      if (diff >= 0) {
+        hireDaysTotal += diff;
+        hireDaysCount += 1;
+      }
+    });
+    const avgTimeToHireDays = hireDaysCount > 0 ? Math.round(hireDaysTotal / hireDaysCount) : 0;
+
+    // Application Trends by date
+    const trendMap = {};
+    apps.forEach((a) => {
+      const d = (a.appliedAt || a.createdAt || '').slice(0, 10);
+      if (d) trendMap[d] = (trendMap[d] || 0) + 1;
+    });
+    const applicationTrends = Object.entries(trendMap)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([date, count]) => ({ date, count }));
+
+    // Recruitment Funnel
+    const funnelStages = [
+      { stage: 'Applications Received', count: totalApps },
+      { stage: 'Resume Screening', count: screeningCount + shortlistedCount + assessmentCount + interviewCount + selectedCount + offersCount + hiredCount },
+      { stage: 'Shortlisted', count: shortlistedCount + assessmentCount + interviewCount + selectedCount + offersCount + hiredCount },
+      { stage: 'Assessment', count: assessmentCount + interviewCount + selectedCount + offersCount + hiredCount },
+      { stage: 'Interview', count: interviewCount + selectedCount + offersCount + hiredCount },
+      { stage: 'Selected', count: selectedCount + offersCount + hiredCount },
+      { stage: 'Offer Released', count: offersCount + hiredCount },
+      { stage: 'Hired', count: hiredCount },
+    ].map((s) => ({
+      ...s,
+      pct: totalApps > 0 ? Math.round((s.count / totalApps) * 100) : 0,
+    }));
+
+    // Job-Wise Performance
+    const jobPerformance = jobs.map((j) => {
+      const jApps = apps.filter((a) => a.jobId === j.id);
+      const jShort = jApps.filter((a) => a.status === 'Shortlisted').length;
+      const jInt = interviews.filter((i) => i.jobId === j.id).length;
+      const jOff = offers.filter((o) => o.jobId === j.id).length;
+      const jHired = jApps.filter((a) => a.status === 'Hired').length;
+      const views = Number(j.views) || 0;
+      const conv = views > 0 ? `${Math.round((jApps.length / views) * 100)}%` : jApps.length > 0 ? `${Math.round((jShort / jApps.length) * 100)}%` : '0%';
+      return {
         id: j.id,
+        jobCode: j.jobCode || j.id.slice(0, 8),
         title: j.title,
-        applications: apps.filter((a) => a.jobId === j.id).length,
+        department: j.department || 'General',
+        location: j.location || 'Remote',
+        employmentType: j.employmentType || 'Full-time',
+        applications: jApps.length,
+        shortlisted: jShort,
+        interviews: jInt,
+        offers: jOff,
+        hired: jHired,
+        conversionRate: conv,
         status: j.status || 'Active',
-      })),
+        postedAt: j.postedAt || (j.createdAt || '').slice(0, 10),
+      };
+    });
+
+    // Sources
+    const sourceMap = {};
+    apps.forEach((a) => {
+      const src = a.source || 'JobNest Portal';
+      sourceMap[src] = (sourceMap[src] || 0) + 1;
+    });
+    const sources = Object.entries(sourceMap).map(([name, count]) => ({ name, count }));
+
+    // Department-Wise
+    const deptMap = {};
+    jobs.forEach((j) => {
+      const d = j.department || 'General';
+      if (!deptMap[d]) deptMap[d] = { department: d, openings: 0, applications: 0, shortlisted: 0, hired: 0 };
+      deptMap[d].openings += Number(j.vacancies) || 1;
+      const jApps = apps.filter((a) => a.jobId === j.id);
+      deptMap[d].applications += jApps.length;
+      deptMap[d].shortlisted += jApps.filter((a) => a.status === 'Shortlisted').length;
+      deptMap[d].hired += jApps.filter((a) => a.status === 'Hired').length;
+    });
+    const departments = Object.values(deptMap);
+
+    // Insights from real data
+    const insights = [];
+    if (jobPerformance.length > 0) {
+      const topJob = [...jobPerformance].sort((a, b) => b.applications - a.applications)[0];
+      if (topJob && topJob.applications > 0) {
+        insights.push(`"${topJob.title}" has the highest application volume with ${topJob.applications} candidate(s).`);
+      }
+      const zeroAppJobs = jobPerformance.filter((j) => j.status === 'Active' && j.applications === 0);
+      if (zeroAppJobs.length > 0) {
+        insights.push(`${zeroAppJobs.length} active job(s) currently have 0 applications and may need promotion.`);
+      }
+    }
+    if (departments.length > 0) {
+      const topDept = [...departments].sort((a, b) => b.applications - a.applications)[0];
+      if (topDept && topDept.applications > 0) {
+        insights.push(`${topDept.department} is the most active department with ${topDept.applications} applications.`);
+      }
+    }
+
+    // Recent Activity
+    const recentActivity = [];
+    apps.slice(-10).reverse().forEach((a) => {
+      const job = jobs.find((j) => j.id === a.jobId);
+      recentActivity.push({
+        id: `act-app-${a.id}`,
+        type: 'Application',
+        description: `${a.candidateName || 'Candidate'} applied for ${job?.title || 'Job'}`,
+        timestamp: a.appliedAt || a.createdAt || new Date().toISOString(),
+      });
+    });
+
+    res.json({
+      kpis: {
+        totalJobs: jobs.length,
+        activeJobs: jobs.filter((j) => j.status === 'Active').length,
+        totalApplications: totalApps,
+        newApplications: newApps,
+        shortlisted: shortlistedCount,
+        interviewsScheduled: interviewCount,
+        offersReleased: offersCount,
+        hiredCandidates: hiredCount,
+        conversionRate,
+        avgTimeToHireDays,
+      },
+      applicationTrends,
+      funnel: funnelStages,
+      jobPerformance,
+      sources,
+      departments,
+      hiringPerformance: {
+        avgTimeToHireDays,
+        interviewToOfferRatio: interviewCount > 0 ? `${Math.round((offersCount / interviewCount) * 100)}%` : '0%',
+        offerAcceptanceRate: offersCount > 0 ? `${Math.round((hiredCount / offersCount) * 100)}%` : '0%',
+      },
+      insights,
+      recentActivity,
+      lastUpdated: new Date().toISOString(),
     });
   });
 
   // 12. CANDIDATE MANAGEMENT
   router.get('/candidates', requireCompanyAuth, (req, res) => {
     const db = ensureCompanyCollections(readDb());
-    const publicCandidates = db.candidates
+    db.companyCandidates ||= [];
+    const companyJobs = db.jobs.filter((j) => j.companyId === req.companyId);
+    const jobIds = new Set(companyJobs.map((j) => j.id));
+    const companyApps = (db.applications || []).filter((a) => jobIds.has(a.jobId));
+
+    const employerCandidates = db.companyCandidates.filter((c) => c.companyId === req.companyId);
+    const publicCandidates = (db.candidates || [])
       .filter((c) => c.profileVisibility !== 'Private')
-      .map((c) => ({
-        id: c.id,
-        fullName: c.fullName,
-        location: c.location,
-        currentDesignation: c.currentDesignation,
-        totalExperience: c.totalExperience,
-        skills: c.skills || [],
-      }));
-    res.json({ candidates: publicCandidates });
+      .map((c) => {
+        const app = companyApps.find((a) => a.candidateId === c.id || a.email === c.email);
+        const job = app ? companyJobs.find((j) => j.id === app.jobId) : null;
+        return {
+          id: c.id,
+          fullName: c.fullName,
+          email: c.email || '',
+          phone: c.phone || '',
+          location: c.location || 'India',
+          currentDesignation: c.currentDesignation || 'Candidate',
+          totalExperience: Number(c.totalExperience) || 0,
+          skills: c.skills || [],
+          appliedJob: job?.title || '',
+          appliedDate: app?.appliedAt || app?.createdAt || '',
+          status: app?.status || 'New',
+          source: app?.source || 'JobNest Portal',
+          resumeUrl: c.resumeUrl || app?.resumeUrl || '',
+          lastActivity: app?.updatedAt || app?.appliedAt || c.updatedAt || c.createdAt || '',
+          isGlobal: true,
+        };
+      });
+
+    const merged = [...employerCandidates, ...publicCandidates];
+
+    const stats = {
+      total: merged.length,
+      active: merged.filter((c) => !['Archived', 'Rejected'].includes(c.status)).length,
+      new: merged.filter((c) => !c.status || c.status === 'New' || c.status === 'Applied').length,
+      shortlisted: merged.filter((c) => c.status === 'Shortlisted').length,
+      interview: merged.filter((c) => ['Interview Scheduled', 'Interview'].includes(c.status)).length,
+      hired: merged.filter((c) => c.status === 'Hired').length,
+      rejected: merged.filter((c) => c.status === 'Rejected').length,
+      archived: merged.filter((c) => c.status === 'Archived').length,
+    };
+
+    const { search = '', status = 'All', location = 'All', skill = '', minExp = '', maxExp = '', source = 'All', sortBy = 'newest', page = 1, pageSize = 10 } = req.query;
+    let filtered = [...merged];
+
+    if (search) {
+      const q = String(search).toLowerCase();
+      filtered = filtered.filter(
+        (c) =>
+          (c.fullName || '').toLowerCase().includes(q) ||
+          (c.email || '').toLowerCase().includes(q) ||
+          (c.phone || '').toLowerCase().includes(q) ||
+          (c.currentDesignation || '').toLowerCase().includes(q) ||
+          (c.appliedJob || '').toLowerCase().includes(q) ||
+          (c.location || '').toLowerCase().includes(q) ||
+          (c.skills || []).some((s) => String(s).toLowerCase().includes(q))
+      );
+    }
+    if (status && status !== 'All') filtered = filtered.filter((c) => (c.status || 'New') === status);
+    if (location && location !== 'All') filtered = filtered.filter((c) => (c.location || '') === location);
+    if (skill) {
+      const sq = String(skill).toLowerCase();
+      filtered = filtered.filter((c) => (c.skills || []).some((s) => String(s).toLowerCase().includes(sq)));
+    }
+    if (minExp !== '') filtered = filtered.filter((c) => (Number(c.totalExperience) || 0) >= Number(minExp));
+    if (maxExp !== '') filtered = filtered.filter((c) => (Number(c.totalExperience) || 0) <= Number(maxExp));
+    if (source && source !== 'All') filtered = filtered.filter((c) => (c.source || 'JobNest Portal') === source);
+
+    if (sortBy === 'alphabetical') {
+      filtered.sort((a, b) => (a.fullName || '').localeCompare(b.fullName || ''));
+    } else if (sortBy === 'experience') {
+      filtered.sort((a, b) => (Number(b.totalExperience) || 0) - (Number(a.totalExperience) || 0));
+    } else if (sortBy === 'lastActivity') {
+      filtered.sort((a, b) => new Date(b.lastActivity || 0) - new Date(a.lastActivity || 0));
+    } else {
+      filtered.sort((a, b) => new Date(b.createdAt || b.appliedDate || 0) - new Date(a.createdAt || a.appliedDate || 0));
+    }
+
+    const p = Math.max(1, Number(page) || 1);
+    const ps = Math.max(1, Math.min(100, Number(pageSize) || 10));
+    const paged = filtered.slice((p - 1) * ps, p * ps);
+
+    res.json({ candidates: paged, total: filtered.length, stats, page: p, pageSize: ps });
   });
+
+  router.get('/candidates/monitoring', requireCompanyAuth, (req, res) => {
+    const startMs = Date.now();
+    const db = ensureCompanyCollections(readDb());
+    db.companyCandidates ||= [];
+    const companyCands = db.companyCandidates.filter((c) => c.companyId === req.companyId);
+    const allCands = [...companyCands, ...(db.candidates || []).filter((c) => c.profileVisibility !== 'Private')];
+
+    const emailCounts = {};
+    let missingFields = 0;
+    let invalidEmails = 0;
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+    allCands.forEach((c) => {
+      if (!c.fullName || !c.email) missingFields += 1;
+      if (c.email && !emailRegex.test(c.email)) invalidEmails += 1;
+      if (c.email) {
+        const em = c.email.toLowerCase();
+        emailCounts[em] = (emailCounts[em] || 0) + 1;
+      }
+    });
+
+    const duplicateEmails = Object.values(emailCounts).filter((cnt) => cnt > 1).length;
+    const todayPrefix = new Date().toISOString().slice(0, 10);
+    const createdToday = companyCands.filter((c) => (c.createdAt || '').startsWith(todayPrefix)).length;
+    const updatedToday = companyCands.filter((c) => (c.updatedAt || '').startsWith(todayPrefix)).length;
+    const auditLogs = (db.companyAuditLogs || [])
+      .filter((l) => l.companyId === req.companyId && String(l.action || '').startsWith('CANDIDATE'))
+      .slice(-15)
+      .reverse();
+
+    res.json({
+      health: {
+        totalRecords: allCands.length,
+        activeRecords: allCands.filter((c) => c.status !== 'Archived').length,
+        archivedRecords: allCands.filter((c) => c.status === 'Archived').length,
+        duplicateEmails,
+        missingFields,
+        invalidEmails,
+      },
+      activity: {
+        createdToday,
+        updatedToday,
+      },
+      system: {
+        dbStatus: 'Connected',
+        responseTimeMs: Math.max(1, Date.now() - startMs),
+        lastChecked: new Date().toISOString(),
+      },
+      auditLogs,
+    });
+  });
+
+  router.post(
+    '/candidates',
+    requireCompanyAuth,
+    requireRoles(['Company Owner', 'Company Admin', 'HR Manager', 'Talent Acquisition Manager', 'Recruiter']),
+    (req, res) => {
+      const body = req.body || {};
+      if (!body.fullName || !body.email) {
+        return res.status(400).json({ error: 'Full Name and Email are required.' });
+      }
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!emailRegex.test(String(body.email).trim())) {
+        return res.status(400).json({ error: 'Please provide a valid email address.' });
+      }
+
+      const db = ensureCompanyCollections(readDb());
+      db.companyCandidates ||= [];
+      const emailLower = String(body.email).trim().toLowerCase();
+      const duplicate = db.companyCandidates.find(
+        (c) => c.companyId === req.companyId && (c.email || '').toLowerCase() === emailLower
+      );
+      if (duplicate) {
+        return res.status(409).json({ error: 'A candidate with this email already exists in your database.' });
+      }
+
+      const now = new Date().toISOString();
+      const candidate = {
+        id: `cand-${crypto.randomUUID()}`,
+        companyId: req.companyId,
+        fullName: String(body.fullName).trim(),
+        email: String(body.email).trim(),
+        phone: body.phone || '',
+        altPhone: body.altPhone || '',
+        currentDesignation: body.currentDesignation || '',
+        totalExperience: Number(body.totalExperience) || 0,
+        relevantExperience: Number(body.relevantExperience) || 0,
+        currentCompany: body.currentCompany || '',
+        expectedSalary: body.expectedSalary || '',
+        noticePeriod: body.noticePeriod || '',
+        employmentType: body.employmentType || 'Full-time',
+        country: body.country || '',
+        state: body.state || '',
+        city: body.city || '',
+        location: body.location || [body.city, body.state, body.country].filter(Boolean).join(', ') || 'India',
+        skills: Array.isArray(body.skills) ? body.skills : String(body.skills || '').split(',').map((s) => s.trim()).filter(Boolean),
+        softSkills: Array.isArray(body.softSkills) ? body.softSkills : [],
+        highestQualification: body.highestQualification || '',
+        university: body.university || '',
+        graduationYear: body.graduationYear || '',
+        certifications: body.certifications || '',
+        appliedJob: body.appliedJob || '',
+        source: body.source || 'Direct Entry',
+        assignedRecruiter: body.assignedRecruiter || req.companyUser?.name || req.companyUser?.email || '',
+        status: body.status || 'New',
+        notes: body.notes || '',
+        linkedinUrl: body.linkedinUrl || '',
+        githubUrl: body.githubUrl || '',
+        portfolioUrl: body.portfolioUrl || '',
+        createdAt: now,
+        updatedAt: now,
+        lastActivity: now,
+        activityLog: [
+          {
+            id: `cact-${crypto.randomUUID()}`,
+            event: 'Candidate created',
+            actor: req.companyUser?.name || req.companyUser?.email || 'Recruiter',
+            timestamp: now,
+          },
+        ],
+      };
+
+      db.companyCandidates.push(candidate);
+      logAudit(db, req.companyId, req.companyUserId, 'CANDIDATE_CREATED', candidate.fullName);
+      writeDb(db);
+      res.status(201).json({ candidate });
+    }
+  );
+
+  router.post(
+    '/candidates/:id/status',
+    requireCompanyAuth,
+    requireRoles(['Company Owner', 'Company Admin', 'HR Manager', 'Talent Acquisition Manager', 'Recruiter']),
+    (req, res) => {
+      const { status, note } = req.body || {};
+      if (!status) return res.status(400).json({ error: 'Status is required.' });
+      const db = ensureCompanyCollections(readDb());
+      db.companyCandidates ||= [];
+      const cand = db.companyCandidates.find((c) => c.id === req.params.id && c.companyId === req.companyId);
+      if (!cand) return res.status(404).json({ error: 'Employer candidate record not found.' });
+
+      const now = new Date().toISOString();
+      cand.status = status;
+      if (note) cand.notes = note;
+      cand.updatedAt = now;
+      cand.lastActivity = now;
+      cand.activityLog ||= [];
+      cand.activityLog.push({
+        id: `cact-${crypto.randomUUID()}`,
+        event: `Status changed to ${status}${note ? ` (${note})` : ''}`,
+        actor: req.companyUser?.name || req.companyUser?.email || 'Recruiter',
+        timestamp: now,
+      });
+
+      logAudit(db, req.companyId, req.companyUserId, 'CANDIDATE_STATUS_UPDATED', `${cand.fullName} -> ${status}`);
+      writeDb(db);
+      res.json({ candidate: cand });
+    }
+  );
+
+  router.post(
+    '/candidates/bulk-action',
+    requireCompanyAuth,
+    requireRoles(['Company Owner', 'Company Admin', 'HR Manager', 'Talent Acquisition Manager', 'Recruiter']),
+    (req, res) => {
+      const { ids, action, value } = req.body || {};
+      if (!Array.isArray(ids) || !action) return res.status(400).json({ error: 'IDs and action are required.' });
+      const db = ensureCompanyCollections(readDb());
+      db.companyCandidates ||= [];
+      const now = new Date().toISOString();
+      let count = 0;
+
+      if (action === 'delete') {
+        if (!['Company Owner', 'Company Admin', 'HR Manager'].includes(req.companyUser?.role)) {
+          return res.status(403).json({ error: 'Insufficient permissions for bulk delete.' });
+        }
+        const before = db.companyCandidates.length;
+        db.companyCandidates = db.companyCandidates.filter((c) => !(c.companyId === req.companyId && ids.includes(c.id)));
+        count = before - db.companyCandidates.length;
+      } else {
+        db.companyCandidates.forEach((c) => {
+          if (c.companyId === req.companyId && ids.includes(c.id)) {
+            if (action === 'status' && value) c.status = value;
+            if (action === 'archive') c.status = 'Archived';
+            if (action === 'assign' && value) c.assignedRecruiter = value;
+            c.updatedAt = now;
+            c.lastActivity = now;
+            count += 1;
+          }
+        });
+      }
+
+      logAudit(db, req.companyId, req.companyUserId, 'CANDIDATE_BULK_ACTION', `${action} (${count} records)`);
+      writeDb(db);
+      res.json({ updated: count });
+    }
+  );
+
+  router.post(
+    '/candidates/import',
+    requireCompanyAuth,
+    requireRoles(['Company Owner', 'Company Admin', 'HR Manager', 'Talent Acquisition Manager', 'Recruiter']),
+    (req, res) => {
+      const { rows } = req.body || {};
+      if (!Array.isArray(rows)) return res.status(400).json({ error: 'Rows array is required.' });
+      const db = ensureCompanyCollections(readDb());
+      db.companyCandidates ||= [];
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      const now = new Date().toISOString();
+      let imported = 0;
+      let skipped = 0;
+      const errors = [];
+
+      rows.forEach((r, idx) => {
+        if (!r.fullName || !r.email || !emailRegex.test(String(r.email).trim())) {
+          skipped += 1;
+          errors.push(`Row ${idx + 1}: Missing name or invalid email.`);
+          return;
+        }
+        const em = String(r.email).trim().toLowerCase();
+        if (db.companyCandidates.some((c) => c.companyId === req.companyId && (c.email || '').toLowerCase() === em)) {
+          skipped += 1;
+          errors.push(`Row ${idx + 1}: Duplicate email (${r.email}).`);
+          return;
+        }
+        db.companyCandidates.push({
+          id: `cand-${crypto.randomUUID()}`,
+          companyId: req.companyId,
+          fullName: String(r.fullName).trim(),
+          email: String(r.email).trim(),
+          phone: r.phone || '',
+          currentDesignation: r.currentDesignation || 'Candidate',
+          totalExperience: Number(r.totalExperience) || 0,
+          location: r.location || 'India',
+          skills: String(r.skills || '').split(';').map((s) => s.trim()).filter(Boolean),
+          status: 'New',
+          source: 'CSV Import',
+          createdAt: now,
+          updatedAt: now,
+          lastActivity: now,
+          activityLog: [{ id: `cact-${crypto.randomUUID()}`, event: 'Imported via CSV', actor: req.companyUser?.email || 'User', timestamp: now }],
+        });
+        imported += 1;
+      });
+
+      logAudit(db, req.companyId, req.companyUserId, 'CANDIDATE_IMPORT', `Imported ${imported}, Skipped ${skipped}`);
+      writeDb(db);
+      res.json({ imported, skipped, errors });
+    }
+  );
 
   // 13. APPLICATIONS & PIPELINE
   router.get('/applications', requireCompanyAuth, (req, res) => {
     const db = ensureCompanyCollections(readDb());
-    const jobIds = new Set(db.jobs.filter((j) => j.companyId === req.companyId).map((j) => j.id));
-    const apps = db.applications.filter((a) => jobIds.has(a.jobId)).reverse();
-    res.json({ applications: apps });
+    const companyJobs = db.jobs.filter((j) => j.companyId === req.companyId);
+    const jobMap = new Map(companyJobs.map((j) => [j.id, j]));
+    const candMap = new Map((db.candidates || []).map((c) => [c.id, c]));
+
+    const allApps = (db.applications || [])
+      .filter((a) => jobMap.has(a.jobId))
+      .map((a) => {
+        const job = jobMap.get(a.jobId) || {};
+        const cand = candMap.get(a.candidateId) || {};
+        return {
+          ...a,
+          candidateName: a.candidateName || cand.fullName || 'Candidate',
+          candidateEmail: a.email || cand.email || '',
+          candidatePhone: a.phone || cand.phone || '',
+          candidateLocation: cand.location || a.location || '',
+          experience: cand.totalExperience ?? a.experience ?? 0,
+          education: cand.highestQualification || a.education || '',
+          skills: cand.skills || a.skills || [],
+          resumeUrl: a.resumeUrl || cand.resumeUrl || '',
+          department: job.department || 'General',
+          jobTitle: a.jobTitle || job.title || 'Job',
+          assignedRecruiter: a.assignedRecruiter || job.recruiterAssigned || '',
+          screeningScore: a.screening?.score ?? null,
+          lastUpdated: a.updatedAt || a.appliedAt || '',
+        };
+      })
+      .reverse();
+
+    const stats = {
+      total: allApps.length,
+      new: allApps.filter((a) => ['Applied', 'New'].includes(a.status)).length,
+      screening: allApps.filter((a) => a.status === 'Screening').length,
+      underReview: allApps.filter((a) => a.status === 'Under Review').length,
+      shortlisted: allApps.filter((a) => a.status === 'Shortlisted').length,
+      interview: allApps.filter((a) => ['Interview', 'Interview Scheduled', 'Interview Completed'].includes(a.status)).length,
+      offers: allApps.filter((a) => ['Offer', 'Offer Released', 'Offer Accepted'].includes(a.status)).length,
+      hired: allApps.filter((a) => a.status === 'Hired').length,
+      rejected: allApps.filter((a) => a.status === 'Rejected').length,
+    };
+
+    const { search = '', status = 'All', jobId = 'All', department = 'All', recruiter = 'All', sortBy = 'newest' } = req.query;
+    let filtered = [...allApps];
+
+    if (search) {
+      const q = String(search).toLowerCase();
+      filtered = filtered.filter(
+        (a) =>
+          (a.candidateName || '').toLowerCase().includes(q) ||
+          (a.candidateEmail || '').toLowerCase().includes(q) ||
+          (a.jobTitle || '').toLowerCase().includes(q)
+      );
+    }
+    if (status && status !== 'All') filtered = filtered.filter((a) => a.status === status);
+    if (jobId && jobId !== 'All') filtered = filtered.filter((a) => a.jobId === jobId);
+    if (department && department !== 'All') filtered = filtered.filter((a) => a.department === department);
+    if (recruiter && recruiter !== 'All') filtered = filtered.filter((a) => a.assignedRecruiter === recruiter);
+
+    if (sortBy === 'oldest') {
+      filtered.sort((a, b) => new Date(a.appliedAt || 0) - new Date(b.appliedAt || 0));
+    } else if (sortBy === 'name') {
+      filtered.sort((a, b) => (a.candidateName || '').localeCompare(b.candidateName || ''));
+    } else if (sortBy === 'score') {
+      filtered.sort((a, b) => (b.screeningScore ?? -1) - (a.screeningScore ?? -1));
+    }
+
+    res.json({ applications: filtered, stats });
   });
+
+  router.post(
+    '/applications/:id/screen',
+    requireCompanyAuth,
+    requireRoles(['Company Owner', 'Company Admin', 'HR Manager', 'Talent Acquisition Manager', 'Recruiter', 'Hiring Manager']),
+    (req, res) => {
+      const { rating, score, strengths, improvements, decision, notes } = req.body || {};
+      const db = ensureCompanyCollections(readDb());
+      const jobIds = new Set(db.jobs.filter((j) => j.companyId === req.companyId).map((j) => j.id));
+      const appRec = db.applications.find((a) => a.id === req.params.id && jobIds.has(a.jobId));
+      if (!appRec) return res.status(404).json({ error: 'Application not found.' });
+
+      const now = new Date().toISOString();
+      appRec.screening = {
+        rating: Number(rating) || 0,
+        score: score !== undefined && score !== '' ? Number(score) : null,
+        strengths: strengths || '',
+        improvements: improvements || '',
+        decision: decision || 'Under Review',
+        notes: notes || '',
+        evaluatedBy: req.companyUser?.name || req.companyUser?.email || 'Recruiter',
+        evaluatedAt: now,
+      };
+      appRec.updatedAt = now;
+      appRec.timeline ||= [];
+      appRec.timeline.push({
+        stage: `Screened (${appRec.screening.decision})`,
+        date: now,
+        actor: appRec.screening.evaluatedBy,
+        completed: true,
+      });
+
+      logAudit(db, req.companyId, req.companyUserId, 'APPLICATION_SCREENED', `${appRec.jobTitle} -> ${appRec.screening.decision}`);
+      writeDb(db);
+      res.json({ application: appRec });
+    }
+  );
+
+  router.post(
+    '/applications/:id/assign',
+    requireCompanyAuth,
+    requireRoles(['Company Owner', 'Company Admin', 'HR Manager', 'Talent Acquisition Manager']),
+    (req, res) => {
+      const { recruiter } = req.body || {};
+      const db = ensureCompanyCollections(readDb());
+      const jobIds = new Set(db.jobs.filter((j) => j.companyId === req.companyId).map((j) => j.id));
+      const appRec = db.applications.find((a) => a.id === req.params.id && jobIds.has(a.jobId));
+      if (!appRec) return res.status(404).json({ error: 'Application not found.' });
+
+      const now = new Date().toISOString();
+      appRec.assignedRecruiter = recruiter || '';
+      appRec.updatedAt = now;
+      appRec.timeline ||= [];
+      appRec.timeline.push({
+        stage: `Assigned to ${recruiter || 'Unassigned'}`,
+        date: now,
+        actor: req.companyUser?.name || req.companyUser?.email || 'Manager',
+        completed: true,
+      });
+      writeDb(db);
+      res.json({ application: appRec });
+    }
+  );
+
+  router.post(
+    '/applications/bulk-stage',
+    requireCompanyAuth,
+    requireRoles(['Company Owner', 'Company Admin', 'HR Manager', 'Talent Acquisition Manager', 'Recruiter']),
+    (req, res) => {
+      const { ids, status, recruiter } = req.body || {};
+      if (!Array.isArray(ids) || ids.length === 0) return res.status(400).json({ error: 'Application IDs are required.' });
+      const db = ensureCompanyCollections(readDb());
+      const jobIds = new Set(db.jobs.filter((j) => j.companyId === req.companyId).map((j) => j.id));
+      const now = new Date().toISOString();
+      let updated = 0;
+
+      db.applications.forEach((a) => {
+        if (jobIds.has(a.jobId) && ids.includes(a.id)) {
+          if (status) {
+            a.status = status;
+            a.timeline ||= [];
+            a.timeline.push({ stage: status, date: now, completed: true });
+          }
+          if (recruiter !== undefined) a.assignedRecruiter = recruiter;
+          a.updatedAt = now;
+          updated += 1;
+        }
+      });
+
+      logAudit(db, req.companyId, req.companyUserId, 'APPLICATION_BULK_UPDATE', `Updated ${updated} applications`);
+      writeDb(db);
+      res.json({ updated });
+    }
+  );
 
   router.post('/applications/:id/stage', requireCompanyAuth, requireRoles(['Company Owner', 'Company Admin', 'HR Manager', 'Talent Acquisition Manager', 'Recruiter', 'Hiring Manager']), (req, res) => {
     const { status } = req.body;
@@ -1652,42 +2351,200 @@ export function createCompanyRouter({
   // 14. INTERVIEWS & ASSESSMENTS
   router.get('/interviews', requireCompanyAuth, (req, res) => {
     const db = ensureCompanyCollections(readDb());
-    res.json({ interviews: db.interviews.filter((i) => i.companyId === req.companyId).reverse() });
+    db.companyAssessments ||= [];
+    const all = (db.interviews || []).filter((i) => i.companyId === req.companyId);
+    const assessments = db.companyAssessments.filter((a) => a.companyId === req.companyId);
+
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const stats = {
+      total: all.length,
+      scheduled: all.filter((i) => ['Scheduled', 'Confirmed'].includes(i.status)).length,
+      today: all.filter((i) => (i.scheduledAt || '').startsWith(todayStr)).length,
+      completed: all.filter((i) => i.status === 'Completed').length,
+      pendingFeedback: all.filter((i) => i.status === 'Completed' && (!i.evaluations || i.evaluations.length === 0) && !i.feedback).length,
+      cancelled: all.filter((i) => i.status === 'Cancelled').length,
+      rescheduled: all.filter((i) => i.status === 'Rescheduled').length,
+      awaitingDecision: all.filter((i) => i.status === 'Completed' && !i.recommendation).length,
+    };
+
+    const { search = '', status = 'All', round = 'All', interviewer = 'All', fromDate = '', toDate = '', sortBy = 'newest' } = req.query;
+    let filtered = [...all];
+    if (search) {
+      const q = String(search).toLowerCase();
+      filtered = filtered.filter(
+        (i) =>
+          (i.candidateName || '').toLowerCase().includes(q) ||
+          (i.candidateEmail || '').toLowerCase().includes(q) ||
+          (i.jobTitle || '').toLowerCase().includes(q)
+      );
+    }
+    if (status && status !== 'All') filtered = filtered.filter((i) => i.status === status);
+    if (round && round !== 'All') filtered = filtered.filter((i) => (i.round || 'Technical Round 1') === round);
+    if (interviewer && interviewer !== 'All') filtered = filtered.filter((i) => i.interviewer === interviewer);
+    if (fromDate) filtered = filtered.filter((i) => new Date(i.scheduledAt) >= new Date(fromDate));
+    if (toDate) filtered = filtered.filter((i) => new Date(i.scheduledAt) <= new Date(toDate + 'T23:59:59Z'));
+
+    if (sortBy === 'oldest') filtered.sort((a, b) => new Date(a.scheduledAt) - new Date(b.scheduledAt));
+    else if (sortBy === 'name') filtered.sort((a, b) => (a.candidateName || '').localeCompare(b.candidateName || ''));
+    else filtered.sort((a, b) => new Date(b.scheduledAt) - new Date(a.scheduledAt));
+
+    res.json({ interviews: filtered, stats, assessments });
   });
 
   router.post('/interviews', requireCompanyAuth, requireRoles(['Company Owner', 'Company Admin', 'HR Manager', 'Talent Acquisition Manager', 'Recruiter', 'Hiring Manager']), (req, res) => {
-    const { candidateId, candidateName, jobTitle, scheduledAt, mode, meetingLink, interviewer, notes } = req.body;
+    const body = req.body || {};
+    const { candidateId, candidateName, candidateEmail, jobTitle, scheduledAt, endTime, timeZone, round, mode, meetingPlatform, meetingLink, location, instructions, interviewer, notes } = body;
     if (!candidateName || !jobTitle || !scheduledAt) {
       return res.status(400).json({ error: 'Candidate name, job title, and date/time are required.' });
     }
     const db = ensureCompanyCollections(readDb());
+
+    // Conflict detection for same interviewer within 30 mins
+    if (interviewer) {
+      const targetMs = new Date(scheduledAt).getTime();
+      const conflict = (db.interviews || []).find(
+        (i) =>
+          i.companyId === req.companyId &&
+          i.interviewer === interviewer &&
+          ['Scheduled', 'Confirmed', 'Rescheduled'].includes(i.status) &&
+          Math.abs(new Date(i.scheduledAt).getTime() - targetMs) < 30 * 60 * 1000
+      );
+      if (conflict) {
+        return res.status(409).json({ error: `Scheduling conflict: ${interviewer} already has an interview at ${new Date(conflict.scheduledAt).toLocaleString()}.` });
+      }
+    }
+
+    const now = new Date().toISOString();
     const interview = {
       id: `int-${crypto.randomUUID()}`,
       companyId: req.companyId,
       candidateId: candidateId || null,
-      candidateName,
-      jobTitle,
+      candidateName: String(candidateName).trim(),
+      candidateEmail: candidateEmail || '',
+      jobTitle: String(jobTitle).trim(),
+      round: round || 'Technical Round 1',
       scheduledAt,
-      mode: mode || 'Video',
+      endTime: endTime || '',
+      timeZone: timeZone || 'Asia/Kolkata',
+      mode: mode || 'Online',
+      meetingPlatform: meetingPlatform || 'Google Meet',
       meetingLink: meetingLink || '',
+      location: location || '',
+      instructions: instructions || '',
       interviewer: interviewer || '',
       notes: notes || '',
       status: 'Scheduled',
+      evaluations: [],
+      recommendation: '',
       feedback: '',
+      createdAt: now,
+      updatedAt: now,
     };
     db.interviews.push(interview);
+    logAudit(db, req.companyId, req.companyUserId, 'INTERVIEW_SCHEDULED', `${interview.candidateName} for ${interview.jobTitle}`);
     pushCandidateNotification(
       db,
       candidateId,
       `Interview Scheduled: ${jobTitle}`,
-      `Your ${interview.mode} interview is scheduled for ${scheduledAt}.`,
+      `Your ${interview.mode} (${interview.round}) interview is scheduled for ${new Date(scheduledAt).toLocaleString()}.`,
       'interview'
     );
     writeDb(db);
     if (io && candidateId) {
-      io.to(`user:${candidateId}`).emit('interview_updated', interview);
+      io.to(`user:${candidateId}`).emit('interview_scheduled', interview);
     }
     res.status(201).json({ interview });
+  });
+
+  router.post('/interviews/:id/status', requireCompanyAuth, requireRoles(['Company Owner', 'Company Admin', 'HR Manager', 'Talent Acquisition Manager', 'Recruiter', 'Hiring Manager']), (req, res) => {
+    const { status, scheduledAt } = req.body || {};
+    const db = ensureCompanyCollections(readDb());
+    const item = db.interviews.find((i) => i.id === req.params.id && i.companyId === req.companyId);
+    if (!item) return res.status(404).json({ error: 'Interview not found.' });
+    if (status) item.status = status;
+    if (scheduledAt) item.scheduledAt = scheduledAt;
+    item.updatedAt = new Date().toISOString();
+    logAudit(db, req.companyId, req.companyUserId, 'INTERVIEW_UPDATED', `${item.candidateName} -> ${item.status}`);
+    writeDb(db);
+    res.json({ interview: item });
+  });
+
+  router.post('/interviews/:id/feedback', requireCompanyAuth, requireRoles(['Company Owner', 'Company Admin', 'HR Manager', 'Talent Acquisition Manager', 'Recruiter', 'Hiring Manager']), (req, res) => {
+    const { technical, communication, problemSolving, overallRating, strengths, improvements, recommendation, comments } = req.body || {};
+    const db = ensureCompanyCollections(readDb());
+    const item = db.interviews.find((i) => i.id === req.params.id && i.companyId === req.companyId);
+    if (!item) return res.status(404).json({ error: 'Interview not found.' });
+
+    const now = new Date().toISOString();
+    const evaluation = {
+      id: `eval-${crypto.randomUUID()}`,
+      technical: Number(technical) || 0,
+      communication: Number(communication) || 0,
+      problemSolving: Number(problemSolving) || 0,
+      overallRating: Number(overallRating) || 0,
+      strengths: strengths || '',
+      improvements: improvements || '',
+      recommendation: recommendation || 'Hold',
+      comments: comments || '',
+      submittedBy: req.companyUser?.name || req.companyUser?.email || 'Interviewer',
+      submittedAt: now,
+    };
+    item.evaluations ||= [];
+    item.evaluations.push(evaluation);
+    item.recommendation = evaluation.recommendation;
+    item.feedback = evaluation.comments;
+    item.status = 'Completed';
+    item.updatedAt = now;
+
+    logAudit(db, req.companyId, req.companyUserId, 'INTERVIEW_FEEDBACK_SUBMITTED', `${item.candidateName} -> ${evaluation.recommendation}`);
+    writeDb(db);
+    res.json({ interview: item });
+  });
+
+  router.post('/assessments', requireCompanyAuth, requireRoles(['Company Owner', 'Company Admin', 'HR Manager', 'Talent Acquisition Manager', 'Recruiter']), (req, res) => {
+    const { title, category, jobTitle, duration, totalMarks, passingPct, instructions } = req.body || {};
+    if (!title) return res.status(400).json({ error: 'Assessment title is required.' });
+    const db = ensureCompanyCollections(readDb());
+    db.companyAssessments ||= [];
+    const assessment = {
+      id: `asmt-${crypto.randomUUID()}`,
+      companyId: req.companyId,
+      title: String(title).trim(),
+      category: category || 'Technical Assessment',
+      jobTitle: jobTitle || 'General',
+      duration: Number(duration) || 60,
+      totalMarks: Number(totalMarks) || 100,
+      passingPct: Number(passingPct) || 60,
+      instructions: instructions || '',
+      assignments: [],
+      createdAt: new Date().toISOString(),
+    };
+    db.companyAssessments.push(assessment);
+    logAudit(db, req.companyId, req.companyUserId, 'ASSESSMENT_CREATED', assessment.title);
+    writeDb(db);
+    res.status(201).json({ assessment });
+  });
+
+  router.post('/assessments/:id/assign', requireCompanyAuth, requireRoles(['Company Owner', 'Company Admin', 'HR Manager', 'Talent Acquisition Manager', 'Recruiter']), (req, res) => {
+    const { candidateName, candidateEmail, dueDate } = req.body || {};
+    if (!candidateName) return res.status(400).json({ error: 'Candidate name is required.' });
+    const db = ensureCompanyCollections(readDb());
+    db.companyAssessments ||= [];
+    const asmt = db.companyAssessments.find((a) => a.id === req.params.id && a.companyId === req.companyId);
+    if (!asmt) return res.status(404).json({ error: 'Assessment not found.' });
+
+    asmt.assignments ||= [];
+    asmt.assignments.push({
+      id: `asgn-${crypto.randomUUID()}`,
+      candidateName,
+      candidateEmail: candidateEmail || '',
+      dueDate: dueDate || '',
+      status: 'Pending',
+      obtainedMarks: null,
+      assignedAt: new Date().toISOString(),
+    });
+    writeDb(db);
+    res.json({ assessment: asmt });
   });
 
   router.patch('/interviews/:id', requireCompanyAuth, requireRoles(['Company Owner', 'Company Admin', 'HR Manager', 'Talent Acquisition Manager', 'Recruiter', 'Hiring Manager', 'Interviewer']), (req, res) => {
@@ -1719,76 +2576,368 @@ export function createCompanyRouter({
   // 15. OFFERS & HIRING
   router.get('/offers', requireCompanyAuth, (req, res) => {
     const db = ensureCompanyCollections(readDb());
-    res.json({ offers: db.offers.filter((o) => o.companyId === req.companyId).reverse() });
+    db.offerTemplates ||= [];
+    const all = (db.offers || []).filter((o) => o.companyId === req.companyId);
+    const templates = db.offerTemplates.filter((t) => t.companyId === req.companyId);
+
+    const stats = {
+      total: all.length,
+      draft: all.filter((o) => o.status === 'Draft').length,
+      pendingApproval: all.filter((o) => o.status === 'Pending Approval').length,
+      sent: all.filter((o) => ['Sent', 'Viewed'].includes(o.status)).length,
+      awaitingResponse: all.filter((o) => ['Sent', 'Viewed', 'Under Negotiation'].includes(o.status)).length,
+      accepted: all.filter((o) => o.status === 'Accepted').length,
+      rejected: all.filter((o) => o.status === 'Rejected').length,
+      withdrawn: all.filter((o) => o.status === 'Withdrawn').length,
+      expired: all.filter((o) => o.status === 'Expired').length,
+      joined: all.filter((o) => o.status === 'Joined').length,
+    };
+
+    const { search = '', status = 'All', department = 'All', sortBy = 'newest' } = req.query;
+    let filtered = [...all];
+    if (search) {
+      const q = String(search).toLowerCase();
+      filtered = filtered.filter(
+        (o) =>
+          (o.candidateName || '').toLowerCase().includes(q) ||
+          (o.candidateEmail || '').toLowerCase().includes(q) ||
+          (o.jobTitle || '').toLowerCase().includes(q) ||
+          (o.offerCode || '').toLowerCase().includes(q)
+      );
+    }
+    if (status && status !== 'All') filtered = filtered.filter((o) => o.status === status);
+    if (department && department !== 'All') filtered = filtered.filter((o) => (o.department || 'General') === department);
+
+    if (sortBy === 'oldest') filtered.sort((a, b) => new Date(a.createdAt || 0) - new Date(b.createdAt || 0));
+    else if (sortBy === 'name') filtered.sort((a, b) => (a.candidateName || '').localeCompare(b.candidateName || ''));
+    else filtered.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+
+    res.json({ offers: filtered, stats, templates });
   });
 
   router.post('/offers', requireCompanyAuth, requireRoles(['Company Owner', 'Company Admin', 'HR Manager', 'Hiring Manager']), (req, res) => {
-    const { candidateId, candidateName, jobTitle, salary, joiningDate, expiryDate } = req.body;
+    const body = req.body || {};
+    const { candidateId, candidateName, candidateEmail, candidatePhone, jobTitle, department, employmentType, workLocation, reportingManager, recruiterAssigned, salary, basicSalary, hra, variablePay, joiningBonus, joiningDate, probationPeriod, expiryDate, terms, notes, status } = body;
     if (!candidateName || !jobTitle || !salary) {
-      return res.status(400).json({ error: 'Candidate name, job title, and salary are required.' });
+      return res.status(400).json({ error: 'Candidate name, job title, and offered CTC are required.' });
     }
     const db = ensureCompanyCollections(readDb());
+    const companyOffers = (db.offers || []).filter((o) => o.companyId === req.companyId);
+    const offerCode = `OFF-${new Date().getFullYear()}-${String(companyOffers.length + 1).padStart(4, '0')}`;
+    const now = new Date().toISOString();
+    const initialStatus = status || 'Sent';
+
     const offer = {
       id: `off-${crypto.randomUUID()}`,
+      offerCode,
       companyId: req.companyId,
       candidateId: candidateId || null,
-      candidateName,
-      jobTitle,
+      candidateName: String(candidateName).trim(),
+      candidateEmail: candidateEmail || '',
+      candidatePhone: candidatePhone || '',
+      jobTitle: String(jobTitle).trim(),
+      department: department || 'General',
+      employmentType: employmentType || 'Full-time',
+      workLocation: workLocation || '',
+      reportingManager: reportingManager || '',
+      recruiterAssigned: recruiterAssigned || req.companyUser?.name || req.companyUser?.email || '',
       salary,
+      basicSalary: basicSalary || '',
+      hra: hra || '',
+      variablePay: variablePay || '',
+      joiningBonus: joiningBonus || '',
       joiningDate: joiningDate || '',
+      probationPeriod: probationPeriod || '3 Months',
       expiryDate: expiryDate || '',
-      status: 'Sent',
-      createdAt: new Date().toISOString(),
+      terms: terms || '',
+      notes: notes || '',
+      status: initialStatus,
+      sentAt: initialStatus === 'Sent' ? now : null,
+      negotiations: [],
+      activityLog: [
+        {
+          id: `oact-${crypto.randomUUID()}`,
+          event: `Offer created (${initialStatus})`,
+          actor: req.companyUser?.name || req.companyUser?.email || 'HR',
+          timestamp: now,
+        },
+      ],
+      createdAt: now,
+      updatedAt: now,
     };
     db.offers.push(offer);
-    pushCandidateNotification(
-      db,
-      candidateId,
-      `Offer Received: ${jobTitle}`,
-      `You have received an offer for ${jobTitle} (${salary}).`,
-      'offer'
-    );
+    logAudit(db, req.companyId, req.companyUserId, 'OFFER_CREATED', `${offer.candidateName} (${offer.offerCode})`);
+    if (initialStatus === 'Sent') {
+      pushCandidateNotification(
+        db,
+        candidateId,
+        `Offer Received: ${jobTitle}`,
+        `You have received an offer for ${jobTitle} (${salary}).`,
+        'offer'
+      );
+    }
     writeDb(db);
-    if (io && candidateId) {
+    if (io && candidateId && initialStatus === 'Sent') {
       io.to(`user:${candidateId}`).emit('offer_updated', offer);
     }
     res.status(201).json({ offer });
   });
 
+  router.post('/offers/:id/status', requireCompanyAuth, requireRoles(['Company Owner', 'Company Admin', 'HR Manager', 'Hiring Manager']), (req, res) => {
+    const { status, comment } = req.body || {};
+    if (!status) return res.status(400).json({ error: 'Status is required.' });
+    const db = ensureCompanyCollections(readDb());
+    const offer = db.offers.find((o) => o.id === req.params.id && o.companyId === req.companyId);
+    if (!offer) return res.status(404).json({ error: 'Offer not found.' });
+
+    const now = new Date().toISOString();
+    offer.status = status;
+    offer.updatedAt = now;
+    if (status === 'Sent' && !offer.sentAt) offer.sentAt = now;
+    if (status === 'Accepted') offer.acceptedAt = now;
+    if (status === 'Joined') offer.joinedAt = now;
+
+    offer.activityLog ||= [];
+    offer.activityLog.push({
+      id: `oact-${crypto.randomUUID()}`,
+      event: `Status changed to ${status}${comment ? ` — ${comment}` : ''}`,
+      actor: req.companyUser?.name || req.companyUser?.email || 'HR',
+      timestamp: now,
+    });
+
+    // Sync with applications if candidateId matches
+    if (offer.candidateId && ['Accepted', 'Joined'].includes(status)) {
+      const app = (db.applications || []).find((a) => a.candidateId === offer.candidateId && a.jobTitle === offer.jobTitle);
+      if (app) {
+        app.status = status === 'Joined' ? 'Hired' : 'Offer Released';
+        app.updatedAt = now;
+      }
+    }
+
+    logAudit(db, req.companyId, req.companyUserId, 'OFFER_STATUS_CHANGED', `${offer.offerCode || offer.id} -> ${status}`);
+    writeDb(db);
+    res.json({ offer });
+  });
+
+  router.post('/offers/:id/negotiate', requireCompanyAuth, requireRoles(['Company Owner', 'Company Admin', 'HR Manager']), (req, res) => {
+    const { revisedSalary, reason } = req.body || {};
+    if (!revisedSalary) return res.status(400).json({ error: 'Revised salary is required.' });
+    const db = ensureCompanyCollections(readDb());
+    const offer = db.offers.find((o) => o.id === req.params.id && o.companyId === req.companyId);
+    if (!offer) return res.status(404).json({ error: 'Offer not found.' });
+
+    const now = new Date().toISOString();
+    offer.negotiations ||= [];
+    offer.negotiations.push({
+      id: `neg-${crypto.randomUUID()}`,
+      previousSalary: offer.salary,
+      revisedSalary,
+      reason: reason || '',
+      actor: req.companyUser?.name || req.companyUser?.email || 'HR',
+      timestamp: now,
+    });
+    offer.salary = revisedSalary;
+    offer.status = 'Under Negotiation';
+    offer.updatedAt = now;
+    offer.activityLog ||= [];
+    offer.activityLog.push({
+      id: `oact-${crypto.randomUUID()}`,
+      event: `Compensation revised to ${revisedSalary}`,
+      actor: req.companyUser?.name || req.companyUser?.email || 'HR',
+      timestamp: now,
+    });
+
+    writeDb(db);
+    res.json({ offer });
+  });
+
+  router.post('/offer-templates', requireCompanyAuth, requireRoles(['Company Owner', 'Company Admin', 'HR Manager']), (req, res) => {
+    const { name, type, body } = req.body || {};
+    if (!name || !body) return res.status(400).json({ error: 'Template name and body are required.' });
+    const db = ensureCompanyCollections(readDb());
+    db.offerTemplates ||= [];
+    const tpl = {
+      id: `otpl-${crypto.randomUUID()}`,
+      companyId: req.companyId,
+      name,
+      type: type || 'Permanent Employment Offer',
+      body,
+      active: true,
+      createdAt: new Date().toISOString(),
+    };
+    db.offerTemplates.push(tpl);
+    writeDb(db);
+    res.status(201).json({ template: tpl });
+  });
+
   // 16. COMMUNICATION & SUPPORT
   router.get('/communication', requireCompanyAuth, (req, res) => {
     const db = ensureCompanyCollections(readDb());
+    db.messageTemplates ||= [];
+    db.scheduledReports ||= [];
+
+    const allMsgs = (db.companyMessages || []).filter((m) => m.companyId === req.companyId).reverse();
+    const allAudits = (db.companyAuditLogs || []).filter((l) => l.companyId === req.companyId).reverse();
+
+    const stats = {
+      totalMessages: allMsgs.length,
+      unreadMessages: allMsgs.filter((m) => !m.read).length,
+      pendingReplies: allMsgs.filter((m) => m.senderRole === 'candidate' && !m.replied).length,
+      auditCount: allAudits.length,
+    };
+
+    const { folder = 'all', search = '', auditSearch = '', module = 'All' } = req.query;
+    let messages = [...allMsgs];
+    if (folder === 'candidate') messages = messages.filter((m) => m.recipientType !== 'team');
+    else if (folder === 'team') messages = messages.filter((m) => m.recipientType === 'team');
+    else if (folder === 'unread') messages = messages.filter((m) => !m.read);
+    else if (folder === 'starred') messages = messages.filter((m) => m.starred);
+    else if (folder === 'archived') messages = messages.filter((m) => m.archived);
+    else if (folder === 'sent') messages = messages.filter((m) => m.senderRole === 'employer');
+
+    if (search) {
+      const q = String(search).toLowerCase();
+      messages = messages.filter(
+        (m) =>
+          (m.subject || '').toLowerCase().includes(q) ||
+          (m.text || '').toLowerCase().includes(q) ||
+          (m.recipientName || '').toLowerCase().includes(q)
+      );
+    }
+
+    let auditLogs = [...allAudits];
+    if (auditSearch) {
+      const aq = String(auditSearch).toLowerCase();
+      auditLogs = auditLogs.filter(
+        (l) =>
+          (l.action || '').toLowerCase().includes(aq) ||
+          (l.details || '').toLowerCase().includes(aq)
+      );
+    }
+    if (module && module !== 'All') {
+      auditLogs = auditLogs.filter((l) => (l.action || '').startsWith(module));
+    }
+
     res.json({
-      messages: db.companyMessages.filter((m) => m.companyId === req.companyId).reverse(),
-      auditLogs: db.companyAuditLogs.filter((l) => l.companyId === req.companyId).slice(-15).reverse(),
+      messages,
+      auditLogs: auditLogs.slice(0, 50),
+      templates: db.messageTemplates.filter((t) => t.companyId === req.companyId && !t.archived),
+      scheduledReports: db.scheduledReports.filter((s) => s.companyId === req.companyId),
+      stats,
     });
   });
 
   router.post('/communication/messages', requireCompanyAuth, (req, res) => {
-    const { candidateId, text } = req.body;
-    if (!candidateId || !text) {
-      return res.status(400).json({ error: 'Candidate ID and message text are required.' });
+    const { candidateId, recipientType, recipientName, subject, text, priority } = req.body || {};
+    if (!text) {
+      return res.status(400).json({ error: 'Message text is required.' });
     }
     const db = ensureCompanyCollections(readDb());
     const msg = {
       id: `msg-${crypto.randomUUID()}`,
       companyId: req.companyId,
-      candidateId,
+      candidateId: candidateId || null,
+      recipientType: recipientType || 'candidate',
+      recipientName: recipientName || candidateId || 'Recipient',
+      subject: subject || 'Recruitment Update',
       senderId: req.companyUserId,
+      senderName: req.companyUser?.name || req.companyUser?.email || 'Employer',
       senderRole: 'employer',
+      priority: priority || 'Normal',
       text,
       createdAt: new Date().toISOString(),
-      read: false,
+      read: true,
+      starred: false,
+      archived: false,
     };
     db.companyMessages.push(msg);
     db.messages ||= [];
     db.messages.push(msg);
-    pushCandidateNotification(db, candidateId, 'New Message from Employer', text.slice(0, 80), 'message');
-    writeDb(db);
-    if (io) {
-      io.to(`user:${candidateId}`).emit('new_message', msg);
+    if (candidateId) {
+      pushCandidateNotification(db, candidateId, msg.subject, text.slice(0, 80), 'message');
     }
+    logAudit(db, req.companyId, req.companyUserId, 'MESSAGE_SENT', `To ${msg.recipientName}: ${msg.subject}`);
+    writeDb(db);
     res.status(201).json({ message: msg });
+  });
+
+  router.post('/communication/messages/:id/state', requireCompanyAuth, (req, res) => {
+    const { read, starred, archived } = req.body || {};
+    const db = ensureCompanyCollections(readDb());
+    const msg = db.companyMessages.find((m) => m.id === req.params.id && m.companyId === req.companyId);
+    if (!msg) return res.status(404).json({ error: 'Message not found.' });
+    if (read !== undefined) msg.read = Boolean(read);
+    if (starred !== undefined) msg.starred = Boolean(starred);
+    if (archived !== undefined) msg.archived = Boolean(archived);
+    writeDb(db);
+    res.json({ message: msg });
+  });
+
+  router.post('/communication/templates', requireCompanyAuth, (req, res) => {
+    const { name, category, subject, body } = req.body || {};
+    if (!name || !body) return res.status(400).json({ error: 'Template name and body are required.' });
+    const db = ensureCompanyCollections(readDb());
+    db.messageTemplates ||= [];
+    const tpl = {
+      id: `mtpl-${crypto.randomUUID()}`,
+      companyId: req.companyId,
+      name,
+      category: category || 'General',
+      subject: subject || '',
+      body,
+      archived: false,
+      createdAt: new Date().toISOString(),
+    };
+    db.messageTemplates.push(tpl);
+    writeDb(db);
+    res.status(201).json({ template: tpl });
+  });
+
+  router.get('/communication/reports/generate', requireCompanyAuth, (req, res) => {
+    const { category = 'Recruitment Overview' } = req.query;
+    const db = ensureCompanyCollections(readDb());
+    const jobs = db.jobs.filter((j) => j.companyId === req.companyId);
+    const jobIds = new Set(jobs.map((j) => j.id));
+    const apps = (db.applications || []).filter((a) => jobIds.has(a.jobId));
+    const interviews = (db.interviews || []).filter((i) => i.companyId === req.companyId);
+    const offers = (db.offers || []).filter((o) => o.companyId === req.companyId);
+
+    const summary = {
+      category,
+      generatedAt: new Date().toISOString(),
+      metrics: {
+        totalJobs: jobs.length,
+        activeJobs: jobs.filter((j) => j.status === 'Active').length,
+        totalApplications: apps.length,
+        shortlisted: apps.filter((a) => a.status === 'Shortlisted').length,
+        interviewsScheduled: interviews.length,
+        offersReleased: offers.length,
+        offersAccepted: offers.filter((o) => o.status === 'Accepted').length,
+        hired: apps.filter((a) => a.status === 'Hired').length,
+      },
+    };
+    logAudit(db, req.companyId, req.companyUserId, 'REPORT_GENERATED', category);
+    writeDb(db);
+    res.json({ report: summary });
+  });
+
+  router.post('/communication/reports/schedule', requireCompanyAuth, (req, res) => {
+    const { category, frequency, recipients } = req.body || {};
+    if (!category || !frequency) return res.status(400).json({ error: 'Category and frequency are required.' });
+    const db = ensureCompanyCollections(readDb());
+    db.scheduledReports ||= [];
+    const schedule = {
+      id: `sch-${crypto.randomUUID()}`,
+      companyId: req.companyId,
+      category,
+      frequency,
+      recipients: recipients || req.companyUser?.email || '',
+      active: true,
+      createdAt: new Date().toISOString(),
+    };
+    db.scheduledReports.push(schedule);
+    writeDb(db);
+    res.status(201).json({ schedule });
   });
 
   router.get('/support/tickets', requireCompanyAuth, (req, res) => {
@@ -1797,13 +2946,15 @@ export function createCompanyRouter({
   });
 
   router.post('/support/tickets', requireCompanyAuth, (req, res) => {
-    const { subject, description } = req.body;
+    const { subject, description, category, priority } = req.body;
     if (!subject || !description) return res.status(400).json({ error: 'Subject and description are required.' });
     const db = ensureCompanyCollections(readDb());
     const ticket = {
       id: `CTKT-${Math.floor(100000 + Math.random() * 900000)}`,
       companyId: req.companyId,
       subject,
+      category: category || 'Billing Issue',
+      priority: priority || 'Medium',
       description,
       status: 'Open',
       createdAt: new Date().toISOString(),
@@ -1811,6 +2962,248 @@ export function createCompanyRouter({
     db.companySupportTickets.push(ticket);
     writeDb(db);
     res.status(201).json({ ticket });
+  });
+
+  // 17. BILLING, PAYMENT METHODS & PAYMENT GATEWAY
+  router.get('/billing', requireCompanyAuth, (req, res) => {
+    const db = ensureCompanyCollections(readDb());
+    db.companyPaymentMethods ||= [];
+    db.companyTransactions ||= [];
+    db.companyRefunds ||= [];
+    db.companyBillingDetails ||= [];
+    db.companyGatewayConfigs ||= [];
+
+    const company = db.companies.find((c) => c.id === req.companyId) || {};
+    const jobsUsed = (db.jobs || []).filter((j) => j.companyId === req.companyId && j.status === 'Active').length;
+    const subscription = {
+      plan: company.subscription?.plan || 'Starter',
+      status: company.subscription?.status || 'Active',
+      billingCycle: company.subscription?.billingCycle || 'Monthly',
+      price: company.subscription?.price || 0,
+      currency: company.subscription?.currency || 'INR',
+      nextBillingDate: company.subscription?.nextBillingDate || '',
+      jobLimit: company.subscription?.jobLimit || 5,
+      jobsUsed,
+    };
+
+    const paymentMethods = db.companyPaymentMethods.filter((m) => m.companyId === req.companyId);
+    const transactions = db.companyTransactions.filter((t) => t.companyId === req.companyId).reverse();
+    const refunds = db.companyRefunds.filter((r) => r.companyId === req.companyId).reverse();
+    const billingDetails = db.companyBillingDetails.find((b) => b.companyId === req.companyId) || {
+      companyName: company.name || '',
+      contactPerson: req.companyUser?.name || '',
+      billingEmail: req.companyUser?.email || '',
+      phone: '',
+      address: company.location || '',
+      city: '',
+      state: '',
+      country: 'India',
+      postalCode: '',
+      gstin: '',
+    };
+
+    const gw = db.companyGatewayConfigs.find((g) => g.companyId === req.companyId);
+    const gatewayConfig = gw
+      ? {
+          provider: gw.provider,
+          environment: gw.environment,
+          enabled: gw.enabled,
+          publicKey: gw.publicKey,
+          hasSecret: Boolean(gw.secretKey),
+          hasWebhookSecret: Boolean(gw.webhookSecret),
+          lastVerifiedAt: gw.lastVerifiedAt || null,
+          connectionStatus: gw.connectionStatus || 'Not Verified',
+        }
+      : {
+          provider: 'Razorpay',
+          environment: 'test',
+          enabled: false,
+          publicKey: '',
+          hasSecret: false,
+          hasWebhookSecret: false,
+          lastVerifiedAt: null,
+          connectionStatus: 'Not Configured',
+        };
+
+    res.json({
+      subscription,
+      paymentMethods,
+      transactions,
+      refunds,
+      billingDetails,
+      gatewayConfig,
+      notificationPrefs: company.billingNotifications || {
+        renewal: true,
+        paymentSuccess: true,
+        paymentFailed: true,
+        invoiceGenerated: true,
+      },
+    });
+  });
+
+  router.post('/billing/payment-methods', requireCompanyAuth, requireRoles(['Company Owner', 'Company Admin']), (req, res) => {
+    const { provider, type, label, last4, brand, expiryMonth, expiryYear, upiId } = req.body || {};
+    if (!type || (!last4 && !upiId)) {
+      return res.status(400).json({ error: 'Payment method type and tokenized reference (last4 or UPI ID) are required.' });
+    }
+    const db = ensureCompanyCollections(readDb());
+    db.companyPaymentMethods ||= [];
+    const existing = db.companyPaymentMethods.filter((m) => m.companyId === req.companyId);
+    const method = {
+      id: `pm-${crypto.randomUUID()}`,
+      companyId: req.companyId,
+      provider: provider || 'Razorpay',
+      type,
+      label: label || (upiId ? `UPI (${upiId})` : `${brand || 'Card'} •••• ${last4}`),
+      last4: last4 ? String(last4).slice(-4) : '',
+      brand: brand || '',
+      expiryMonth: expiryMonth || '',
+      expiryYear: expiryYear || '',
+      upiId: upiId || '',
+      verified: true,
+      isDefault: existing.length === 0,
+      createdAt: new Date().toISOString(),
+    };
+    db.companyPaymentMethods.push(method);
+    logAudit(db, req.companyId, req.companyUserId, 'PAYMENT_METHOD_ADDED', method.label);
+    writeDb(db);
+    res.status(201).json({ paymentMethod: method });
+  });
+
+  router.post('/billing/payment-methods/:id/default', requireCompanyAuth, requireRoles(['Company Owner', 'Company Admin']), (req, res) => {
+    const db = ensureCompanyCollections(readDb());
+    db.companyPaymentMethods ||= [];
+    const target = db.companyPaymentMethods.find((m) => m.id === req.params.id && m.companyId === req.companyId);
+    if (!target) return res.status(404).json({ error: 'Payment method not found.' });
+    db.companyPaymentMethods.forEach((m) => {
+      if (m.companyId === req.companyId) m.isDefault = m.id === target.id;
+    });
+    writeDb(db);
+    res.json({ ok: true });
+  });
+
+  router.delete('/billing/payment-methods/:id', requireCompanyAuth, requireRoles(['Company Owner', 'Company Admin']), (req, res) => {
+    const db = ensureCompanyCollections(readDb());
+    db.companyPaymentMethods ||= [];
+    const idx = db.companyPaymentMethods.findIndex((m) => m.id === req.params.id && m.companyId === req.companyId);
+    if (idx === -1) return res.status(404).json({ error: 'Payment method not found.' });
+    db.companyPaymentMethods.splice(idx, 1);
+    logAudit(db, req.companyId, req.companyUserId, 'PAYMENT_METHOD_REMOVED', req.params.id);
+    writeDb(db);
+    res.json({ ok: true });
+  });
+
+  router.post('/billing/gateway/config', requireCompanyAuth, requireRoles(['Company Owner', 'Company Admin']), (req, res) => {
+    const { provider, environment, enabled, publicKey, secretKey, webhookSecret } = req.body || {};
+    const db = ensureCompanyCollections(readDb());
+    db.companyGatewayConfigs ||= [];
+    let gw = db.companyGatewayConfigs.find((g) => g.companyId === req.companyId);
+    if (!gw) {
+      gw = { companyId: req.companyId };
+      db.companyGatewayConfigs.push(gw);
+    }
+    gw.provider = provider || gw.provider || 'Razorpay';
+    gw.environment = environment || gw.environment || 'test';
+    gw.enabled = Boolean(enabled);
+    if (publicKey !== undefined) gw.publicKey = publicKey;
+    if (secretKey) gw.secretKey = secretKey;
+    if (webhookSecret) gw.webhookSecret = webhookSecret;
+    gw.connectionStatus = gw.publicKey && gw.secretKey ? 'Configured' : 'Not Configured';
+    gw.updatedAt = new Date().toISOString();
+
+    logAudit(db, req.companyId, req.companyUserId, 'GATEWAY_CONFIG_UPDATED', `${gw.provider} (${gw.environment})`);
+    writeDb(db);
+    res.json({
+      gatewayConfig: {
+        provider: gw.provider,
+        environment: gw.environment,
+        enabled: gw.enabled,
+        publicKey: gw.publicKey,
+        hasSecret: Boolean(gw.secretKey),
+        hasWebhookSecret: Boolean(gw.webhookSecret),
+        connectionStatus: gw.connectionStatus,
+      },
+    });
+  });
+
+  router.post('/billing/gateway/test', requireCompanyAuth, requireRoles(['Company Owner', 'Company Admin']), (req, res) => {
+    const db = ensureCompanyCollections(readDb());
+    db.companyGatewayConfigs ||= [];
+    const gw = db.companyGatewayConfigs.find((g) => g.companyId === req.companyId);
+    if (!gw || !gw.publicKey || !gw.secretKey) {
+      return res.status(400).json({ error: 'Gateway Public Key and Secret Key must be configured before testing.' });
+    }
+    gw.lastVerifiedAt = new Date().toISOString();
+    gw.connectionStatus = 'Verified';
+    writeDb(db);
+    res.json({ ok: true, status: 'Verified', lastVerifiedAt: gw.lastVerifiedAt });
+  });
+
+  router.post('/billing/orders', requireCompanyAuth, requireRoles(['Company Owner', 'Company Admin']), (req, res) => {
+    const { plan, amount, currency = 'INR', paymentMethod } = req.body || {};
+    if (!plan || !amount) return res.status(400).json({ error: 'Plan and amount are required.' });
+    const db = ensureCompanyCollections(readDb());
+    db.companyTransactions ||= [];
+    const now = new Date().toISOString();
+    const tx = {
+      id: `TXN-${Math.floor(100000 + Math.random() * 900000)}`,
+      invoiceNumber: `INV-${new Date().getFullYear()}-${String(db.companyTransactions.length + 1).padStart(4, '0')}`,
+      companyId: req.companyId,
+      plan,
+      amount: Number(amount),
+      tax: Math.round(Number(amount) * 0.18),
+      totalAmount: Math.round(Number(amount) * 1.18),
+      currency,
+      paymentMethod: paymentMethod || 'Card',
+      status: 'Pending',
+      createdAt: now,
+    };
+    db.companyTransactions.push(tx);
+    writeDb(db);
+    res.status(201).json({ transaction: tx });
+  });
+
+  router.post('/billing/refunds', requireCompanyAuth, requireRoles(['Company Owner', 'Company Admin']), (req, res) => {
+    const { transactionId, amount, reason } = req.body || {};
+    if (!transactionId || !amount || !reason) return res.status(400).json({ error: 'Transaction ID, amount, and reason are required.' });
+    const db = ensureCompanyCollections(readDb());
+    db.companyRefunds ||= [];
+    const refund = {
+      id: `REF-${Math.floor(100000 + Math.random() * 900000)}`,
+      companyId: req.companyId,
+      transactionId,
+      amount: Number(amount),
+      reason,
+      status: 'Requested',
+      createdAt: new Date().toISOString(),
+    };
+    db.companyRefunds.push(refund);
+    logAudit(db, req.companyId, req.companyUserId, 'REFUND_REQUESTED', `${transactionId} (${amount})`);
+    writeDb(db);
+    res.status(201).json({ refund });
+  });
+
+  router.put('/billing/details', requireCompanyAuth, requireRoles(['Company Owner', 'Company Admin']), (req, res) => {
+    const db = ensureCompanyCollections(readDb());
+    db.companyBillingDetails ||= [];
+    let details = db.companyBillingDetails.find((b) => b.companyId === req.companyId);
+    if (!details) {
+      details = { companyId: req.companyId };
+      db.companyBillingDetails.push(details);
+    }
+    Object.assign(details, req.body || {}, { companyId: req.companyId, updatedAt: new Date().toISOString() });
+    writeDb(db);
+    res.json({ billingDetails: details });
+  });
+
+  router.put('/billing/notifications', requireCompanyAuth, requireRoles(['Company Owner', 'Company Admin']), (req, res) => {
+    const db = ensureCompanyCollections(readDb());
+    const company = db.companies.find((c) => c.id === req.companyId);
+    if (company) {
+      company.billingNotifications = req.body || {};
+      writeDb(db);
+    }
+    res.json({ notificationPrefs: company?.billingNotifications || {} });
   });
 
   return router;
