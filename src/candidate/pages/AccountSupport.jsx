@@ -66,33 +66,46 @@ export default function AccountSupport() {
       )}
 
       {tab === 'account' && (
-        <div className="cp-grid-2">
-          <div>
-            <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 12 }}>Account Information</h3>
-            <p style={{ fontSize: 14, marginBottom: 6 }}><strong>Email:</strong> {candidate?.email}</p>
-            <p style={{ fontSize: 14, marginBottom: 6 }}><strong>Plan:</strong> {candidate?.subscription?.plan || 'Free'}</p>
-            <button
-              type="button"
-              className="cp-btn cp-btn-danger"
-              style={{ marginTop: 16 }}
-              onClick={() => {
-                logout();
-                navigate('/candidate/login', { replace: true });
-              }}
-            >
-              Sign Out
-            </button>
+        <div className="cp-grid-2" style={{ gap: 20, alignItems: 'start' }}>
+          <div style={{ padding: 22, background: '#F8FAFC', border: '1px solid #E8E8ED', borderRadius: 18, display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <div>
+              <h3 style={{ fontSize: 16, fontWeight: 700, color: '#172033', margin: '0 0 4px' }}>Account Information</h3>
+              <p style={{ fontSize: 13, color: '#667085', margin: 0 }}>Manage your signed-in account details and session.</p>
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 0', borderTop: '1px solid #EAEAEA', borderBottom: '1px solid #EAEAEA', fontSize: 14 }}>
+              <span style={{ color: '#667085', fontWeight: 500 }}>Email</span>
+              <span style={{ color: '#172033', fontWeight: 600 }}>{candidate?.email}</span>
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 14 }}>
+              <span style={{ color: '#667085', fontWeight: 500 }}>Plan</span>
+              <span style={{ fontSize: 12, fontWeight: 700, padding: '3px 10px', borderRadius: 999, background: '#F6EDFF', color: '#7000C8' }}>
+                {candidate?.subscription?.plan || 'Free'}
+              </span>
+            </div>
+            <div style={{ paddingTop: 6 }}>
+              <button
+                type="button"
+                className="cp-btn cp-btn-danger"
+                onClick={() => {
+                  logout();
+                  navigate('/candidate/login', { replace: true });
+                }}
+              >
+                Sign Out
+              </button>
+            </div>
           </div>
 
-          <form onSubmit={handlePasswordChange}>
-            <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 12 }}>Change Password</h3>
+          <form onSubmit={handlePasswordChange} style={{ padding: 22, background: '#FFFFFF', border: '1px solid #E8E8ED', borderRadius: 18 }}>
+            <h3 style={{ fontSize: 16, fontWeight: 700, color: '#172033', margin: '0 0 4px' }}>Change Password</h3>
+            <p style={{ fontSize: 13, color: '#667085', margin: '0 0 16px' }}>Use a strong password to keep your account secure.</p>
             <div className="cp-form-group">
               <label className="cp-label">Current Password</label>
-              <input type="password" className="cp-input" value={pwForm.currentPassword} onChange={(e) => setPwForm({ ...pwForm, currentPassword: e.target.value })} />
+              <input type="password" className="cp-input" placeholder="Enter current password" value={pwForm.currentPassword} onChange={(e) => setPwForm({ ...pwForm, currentPassword: e.target.value })} />
             </div>
             <div className="cp-form-group">
               <label className="cp-label">New Password</label>
-              <input type="password" className="cp-input" value={pwForm.newPassword} onChange={(e) => setPwForm({ ...pwForm, newPassword: e.target.value })} />
+              <input type="password" className="cp-input" placeholder="Enter new password" value={pwForm.newPassword} onChange={(e) => setPwForm({ ...pwForm, newPassword: e.target.value })} />
             </div>
             <button type="submit" className="cp-btn cp-btn-primary">Update Password</button>
           </form>
