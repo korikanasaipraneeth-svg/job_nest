@@ -3,23 +3,23 @@
    ========================================================================== */
 
 .jn-auth-page {
-  --jn-bg-start: #eef2ff;
-  --jn-bg-mid: #e0e7ff;
-  --jn-bg-end: #c7d2fe;
-  --jn-card-bg: #ffffff;
-  --jn-card-border: rgba(99, 102, 241, 0.14);
-  --jn-card-shadow: 0 24px 60px -12px rgba(30, 27, 75, 0.16), 0 4px 16px rgba(30, 27, 75, 0.06);
-  --jn-text-primary: #0f172a;
-  --jn-text-secondary: #475569;
-  --jn-text-muted: #64748b;
-  --jn-input-bg: #f8fafc;
-  --jn-input-border: #e2e8f0;
-  --jn-input-focus: #4f46e5;
-  --jn-pill-bg: #f1f5f9;
-  --jn-pill-text: #475569;
-  --jn-primary: #4338ca;
-  --jn-primary-hover: #3730a3;
-  --jn-accent: #6366f1;
+  --jn-bg-start: #F8F9FC;
+  --jn-bg-mid: #F0ECFF;
+  --jn-bg-end: #E6E7EF;
+  --jn-card-bg: #FFFFFF;
+  --jn-card-border: #E6E7EF;
+  --jn-card-shadow: 0 24px 60px -12px rgba(17, 24, 39, 0.14), 0 4px 16px rgba(84, 40, 220, 0.06);
+  --jn-text-primary: #171827;
+  --jn-text-secondary: #697386;
+  --jn-text-muted: #9299A8;
+  --jn-input-bg: #F8F9FC;
+  --jn-input-border: #E6E7EF;
+  --jn-input-focus: #5428DC;
+  --jn-pill-bg: #F0ECFF;
+  --jn-pill-text: #5428DC;
+  --jn-primary: #5428DC;
+  --jn-primary-hover: #4318C8;
+  --jn-accent: #7047F5;
 
   min-height: 100vh;
   width: 100%;
@@ -28,7 +28,7 @@
   justify-content: center;
   position: relative;
   overflow-x: hidden;
-  background: radial-gradient(circle at 15% 20%, #f5f7ff 0%, #e0e7ff 42%, #312e81 100%);
+  background: radial-gradient(circle at 15% 20%, #F7F5FF 0%, #F0ECFF 45%, #174EA6 100%);
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   padding: 24px;
   box-sizing: border-box;

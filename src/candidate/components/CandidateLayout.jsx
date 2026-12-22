@@ -77,7 +77,7 @@ export default function CandidateLayout() {
           </div>
 
           {/* CENTER: LINKEDIN-STYLE ICON-TOP NAV */}
-          <nav aria-label="Candidate Top Navigation" style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+          <nav aria-label="Candidate Top Navigation" className="cp-desktop-nav">
             {PRIMARY_NAV.map((item) => {
               const Icon = item.icon;
               return (

@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Search, Bookmark, CheckCircle2, MapPin, Briefcase } from 'lucide-react';
+import { Search, Bookmark, CheckCircle2, MapPin, Briefcase, Wallet, Code2 } from 'lucide-react';
 import { useCandidateAuth } from '../context/CandidateAuthContext';
+import ReferenceCard from '../../components/ui/ReferenceCard';
+import whyJobnestImg from '../../assets/why-jobnest.jpg';
 
 export default function FindJobs() {
   const { apiFetch } = useCandidateAuth();
@@ -118,31 +120,47 @@ export default function FindJobs() {
         </div>
 
         {selectedJob && (
-          <div className="cp-card" style={{ position: 'sticky', top: 88, alignSelf: 'start' }}>
-            <h2 style={{ fontSize: 20, fontWeight: 700 }}>{selectedJob.title}</h2>
-            <p style={{ fontSize: 14, color: 'var(--cp-text-muted)', marginBottom: 14 }}>
-              {selectedJob.company} • {selectedJob.location} • {selectedJob.workMode}
-            </p>
-            <div style={{ display: 'flex', gap: 10, marginBottom: 18 }}>
-              <button
-                type="button"
-                className="cp-btn cp-btn-primary"
-                disabled={selectedJob.isApplied}
-                onClick={() => handleApply(selectedJob.id)}
-              >
-                {selectedJob.isApplied ? 'Applied' : 'Apply Now'}
-              </button>
-              <button type="button" className="cp-btn cp-btn-secondary" onClick={() => handleToggleSave(selectedJob.id)}>
-                {selectedJob.isSaved ? 'Saved' : 'Save Job'}
-              </button>
-            </div>
-            <p style={{ fontSize: 14, lineHeight: 1.6, marginBottom: 14 }}>{selectedJob.description}</p>
-            <h4 style={{ fontSize: 14, fontWeight: 700, marginBottom: 8 }}>Required Skills</h4>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-              {selectedJob.skills.map((s) => (
-                <span key={s} className="cp-badge cp-badge-neutral">{s}</span>
-              ))}
-            </div>
+          <div style={{ position: 'sticky', top: 88, alignSelf: 'start' }}>
+            <ReferenceCard
+              bannerImage={whyJobnestImg}
+              bannerAlt={selectedJob.company}
+              avatarText={selectedJob.company?.slice(0, 2).toUpperCase() || 'JN'}
+              badge={selectedJob.workMode ? `ACTIVE HIRING • ${selectedJob.workMode}` : 'ACTIVE HIRING'}
+              badgeTone="purple"
+              title={selectedJob.title}
+              meta={[
+                { icon: Briefcase, text: selectedJob.experience || 'Full-time' },
+                { icon: MapPin, text: selectedJob.location },
+              ]}
+              rows={[
+                { icon: Wallet, label: 'Avg. Salary', value: selectedJob.salary || 'Competitive' },
+                {
+                  icon: Code2,
+                  label: 'Key Skills',
+                  value: (selectedJob.skills || []).join(', ') || 'See job description',
+                  mutedWeight: true,
+                },
+              ]}
+              highlightLabel="Hiring company"
+              highlightBadge={selectedJob.company?.slice(0, 2).toUpperCase() || 'JN'}
+              highlightText={selectedJob.company}
+              primaryAction={{
+                label: selectedJob.isApplied ? 'Applied' : 'Apply Now',
+                icon: CheckCircle2,
+                solid: !selectedJob.isApplied,
+                onClick: () => !selectedJob.isApplied && handleApply(selectedJob.id),
+              }}
+              secondaryAction={{
+                label: selectedJob.isSaved ? 'Saved' : 'Save Job',
+                onClick: () => handleToggleSave(selectedJob.id),
+              }}
+            >
+              {selectedJob.description && (
+                <p style={{ fontSize: 13.5, lineHeight: 1.6, color: 'var(--jn-text-secondary)', marginBottom: 16 }}>
+                  {selectedJob.description}
+                </p>
+              )}
+            </ReferenceCard>
           </div>
         )}
       </div>

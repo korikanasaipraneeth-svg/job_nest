@@ -65,13 +65,14 @@ export function globalApiRateLimit(
 const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
 const SQLI_PATTERNS = [
-  /(\%27|\')\s*(OR|AND)\s+[\w\d'"]+\s*=\s*[\w\d'"]+/i,
+  /(%27|')\s*(OR|AND)\s+[\w\d'"]+\s*=\s*[\w\d'"]+/i,
   /\bUNION\b\s+(ALL\s+)?\bSELECT\b/i,
   /\b(DROP|TRUNCATE|ALTER)\b\s+\b(TABLE|DATABASE|SCHEMA|INDEX)\b/i,
   /\b(INSERT\s+INTO|DELETE\s+FROM)\b/i,
   /;\s*(DROP|DELETE|UPDATE|INSERT|ALTER|EXEC|EXECUTE)\b/i,
   /(--|\/\*|\*\/)\s*(SELECT|UNION|DROP|DELETE|INSERT|UPDATE|OR|AND)\b/i,
   /\b(SLEEP|BENCHMARK|WAITFOR\s+DELAY|XP_CMDSHELL)\b/i,
+  // eslint-disable-next-line no-control-regex
   /\x00/,
 ];
 
