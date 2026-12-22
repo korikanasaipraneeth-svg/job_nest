@@ -19,36 +19,63 @@ export function normalizeSkill(skill = '') {
   return SKILL_SYNONYMS[s] || s;
 }
 
-export function computeProfileSimilarity(userA, userB) {
+export function computeProfileSimilarity(userA, userB, mutualCount = 0) {
   const skillsA = new Set((userA.skills || []).map(normalizeSkill).filter(Boolean));
   const skillsB = new Set((userB.skills || []).map(normalizeSkill).filter(Boolean));
   const sharedSkills = [...skillsA].filter((s) => skillsB.has(s));
+  const unionSkills = new Set([...skillsA, ...skillsB]).size || 1;
+  const skillScore = sharedSkills.length / unionSkills; // 25%
 
-  const unionSize = new Set([...skillsA, ...skillsB]).size || 1;
-  const skillScore = sharedSkills.length / unionSize;
+  const mutualScore = Math.min(1, mutualCount / 10); // 20%
 
-  const sameLocation =
-    userA.location &&
-    userB.location &&
-    userA.location.toLowerCase().includes(userB.location.toLowerCase().split(',')[0]);
+  const roleA = String(userA.headline || userA.title || '').toLowerCase();
+  const roleB = String(userB.headline || userB.title || '').toLowerCase();
+  const roleWordsA = new Set(roleA.split(/\W+/).filter((w) => w.length > 2));
+  const roleWordsB = new Set(roleB.split(/\W+/).filter((w) => w.length > 2));
+  const sharedRoleWords = [...roleWordsA].filter((w) => roleWordsB.has(w));
+  const roleScore = roleWordsA.size && roleWordsB.size ? sharedRoleWords.length / Math.max(roleWordsA.size, roleWordsB.size) : 0; // 15%
 
-  const sameCollege =
-    userA.education?.[0]?.institution &&
-    userB.education?.[0]?.institution &&
-    userA.education[0].institution.toLowerCase() === userB.education[0].institution.toLowerCase();
+  const indA = String(userA.industry || '').toLowerCase();
+  const indB = String(userB.industry || '').toLowerCase();
+  const industryScore = indA && indB && indA === indB ? 1 : 0; // 15%
+
+  const locA = String(userA.location || '').toLowerCase().split(',')[0].trim();
+  const locB = String(userB.location || '').toLowerCase().split(',')[0].trim();
+  const sameLocation = Boolean(locA && locB && (locA.includes(locB) || locB.includes(locA)));
+  const locationScore = sameLocation ? 1 : 0; // 10%
+
+  const eduA = String(userA.education?.[0]?.institution || '').toLowerCase();
+  const eduB = String(userB.education?.[0]?.institution || '').toLowerCase();
+  const sameCollege = Boolean(eduA && eduB && eduA === eduB);
+  const educationScore = sameCollege ? 1 : 0; // 5%
+
+  const intA = new Set((userA.interests || []).map((i) => String(i).toLowerCase()));
+  const intB = new Set((userB.interests || []).map((i) => String(i).toLowerCase()));
+  const sharedInterests = [...intA].filter((i) => intB.has(i));
+  const interestScore = intA.size && intB.size ? sharedInterests.length / Math.max(intA.size, intB.size) : 0; // 10%
 
   const score = Math.min(
     0.99,
-    skillScore * 0.65 + (sameLocation ? 0.15 : 0) + (sameCollege ? 0.2 : 0)
+    skillScore * 0.25 +
+      mutualScore * 0.20 +
+      roleScore * 0.15 +
+      industryScore * 0.15 +
+      locationScore * 0.10 +
+      educationScore * 0.05 +
+      interestScore * 0.10
   );
 
-  let explanation = 'Recommended based on your professional network.';
-  if (sharedSkills.length > 0) {
-    explanation = `Recommended because you both have ${sharedSkills.slice(0, 3).join(', ')} skills.`;
+  let explanation = 'Recommended based on your professional profile';
+  if (mutualCount > 0) {
+    explanation = `${mutualCount} mutual connection${mutualCount > 1 ? 's' : ''}`;
+  } else if (sharedSkills.length > 0) {
+    explanation = `Shares ${sharedSkills.length} professional skill${sharedSkills.length > 1 ? 's' : ''} (${sharedSkills.slice(0, 2).join(', ')})`;
+  } else if (industryScore > 0) {
+    explanation = `Works in a similar industry (${userB.industry})`;
   } else if (sameCollege) {
-    explanation = `Recommended because you both attended ${userB.education[0].institution}.`;
+    explanation = `Attended ${userB.education[0].institution}`;
   } else if (sameLocation) {
-    explanation = `Recommended based on your location (${userB.location}).`;
+    explanation = `Based near ${userB.location}`;
   }
 
   return { score: Number(score.toFixed(2)), sharedSkills, explanation };
@@ -59,7 +86,38 @@ function ensureNetworkCollections(db) {
   db.networkFollows ||= [];
   db.networkFeedback ||= [];
   db.networkActivities ||= [];
+  db.networkBlocks ||= [];
+  db.notifications ||= [];
+  db.networkEvents ||= [
+    { id: 'evt-1', title: 'Frontend Architecture Summit 2026', date: '2026-12-28', mode: 'Online', attendees: 420, organizer: 'JobNest Tech', rsvpedBy: [] },
+    { id: 'evt-2', title: 'AI & System Design Career Fair', date: '2027-01-05', mode: 'Bengaluru / Hybrid', attendees: 890, organizer: 'TCS Digital & Partners', rsvpedBy: [] },
+  ];
+  db.networkNewsletters ||= [
+    { id: 'nl-1', title: 'Engineering Leadership Weekly', author: 'JobNest Editorial', frequency: 'Weekly', subscribers: 12400, subscribedBy: [] },
+    { id: 'nl-2', title: 'India Tech Hiring Pulse', author: 'Talent Insights', frequency: 'Bi-weekly', subscribers: 8900, subscribedBy: [] },
+    { id: 'nl-3', title: 'System Design Deep Dives', author: 'Architecture Guild', frequency: 'Monthly', subscribers: 15200, subscribedBy: [] },
+    { id: 'nl-4', title: 'Startup & Product Roles', author: 'Founders Network', frequency: 'Weekly', subscribers: 6300, subscribedBy: [] },
+  ];
   return db;
+}
+
+function createUniqueNotification(db, { userId, type, actorId, actorName, title, message, link }) {
+  const exists = db.notifications.some(
+    (n) => n.userId === userId && n.type === type && n.actorId === actorId && !n.read
+  );
+  if (exists) return;
+  db.notifications.unshift({
+    id: `notif-${crypto.randomUUID()}`,
+    userId,
+    type,
+    actorId,
+    actorName,
+    title,
+    message,
+    link: link || '/candidate/companies',
+    read: false,
+    createdAt: new Date().toISOString(),
+  });
 }
 
 export function createNetworkMlRouter({ readDb, writeDb, requireCandidateAuth, io }) {
@@ -94,21 +152,35 @@ export function createNetworkMlRouter({ readDb, writeDb, requireCandidateAuth, i
         .map((f) => f.targetId)
     );
 
+    const blockedIds = new Set(
+      db.networkBlocks
+        .filter((b) => b.blockerId === req.candidateId || b.blockedId === req.candidateId)
+        .map((b) => (b.blockerId === req.candidateId ? b.blockedId : b.blockerId))
+    );
+
     const followingIds = new Set(
       db.networkFollows.filter((f) => f.followerId === req.candidateId).map((f) => f.targetId)
     );
     const followersCount = db.networkFollows.filter((f) => f.targetId === req.candidateId).length;
 
-    // ML-ranked People You May Know
+    // Weighted 7-factor People You May Know (exclude self, connected, pending, blocked, dismissed)
     const peopleYouMayKnow = (db.candidates || [])
-      .filter((c) => c.id !== req.candidateId && !dismissedIds.has(c.id))
+      .filter(
+        (c) =>
+          c.id !== req.candidateId &&
+          !connectedIds.has(c.id) &&
+          !pendingIds.has(c.id) &&
+          !blockedIds.has(c.id) &&
+          !dismissedIds.has(c.id)
+      )
       .map((c) => {
-        const sim = computeProfileSimilarity(me, c);
-        const status = connectedIds.has(c.id)
-          ? 'CONNECTED'
-          : pendingIds.has(c.id)
-          ? 'PENDING'
-          : 'NOT_CONNECTED';
+        const theirConns = new Set(
+          db.networkConnections
+            .filter((x) => (x.fromId === c.id || x.toId === c.id) && x.status === 'ACCEPTED')
+            .map((x) => (x.fromId === c.id ? x.toId : x.fromId))
+        );
+        const mutualCount = [...connectedIds].filter((id) => theirConns.has(id)).length;
+        const sim = computeProfileSimilarity(me, c, mutualCount);
         return {
           id: c.id,
           fullName: c.fullName || c.name || 'Professional',
@@ -118,10 +190,10 @@ export function createNetworkMlRouter({ readDb, writeDb, requireCandidateAuth, i
           skills: c.skills || [],
           avatarUrl: c.avatarUrl || '',
           workStatus: c.experience?.some((e) => e.current) ? 'WORKING' : 'INTERNSHIP',
-          mutualConnections: Math.floor(sim.score * 24),
+          mutualConnections: mutualCount,
           similarityScore: sim.score,
           explanation: sim.explanation,
-          connectionStatus: status,
+          connectionStatus: 'NOT_CONNECTED',
           isFollowing: followingIds.has(c.id),
         };
       })
@@ -173,16 +245,29 @@ export function createNetworkMlRouter({ readDb, writeDb, requireCandidateAuth, i
   router.post('/connect', requireCandidateAuth, (req, res) => {
     const { targetId, targetName = 'Professional' } = req.body;
     if (!targetId || targetId === req.candidateId) {
-      return res.status(400).json({ error: 'Valid target user ID is required.' });
+      return res.status(400).json({ error: 'Valid target user ID is required (cannot connect with yourself).' });
     }
     const db = ensureNetworkCollections(readDb());
+    const isBlocked = db.networkBlocks.some(
+      (b) =>
+        (b.blockerId === req.candidateId && b.blockedId === targetId) ||
+        (b.blockerId === targetId && b.blockedId === req.candidateId)
+    );
+    if (isBlocked) {
+      return res.status(403).json({ error: 'Cannot send connection request to a blocked user.' });
+    }
+
     const existing = db.networkConnections.find(
       (c) =>
-        (c.fromId === req.candidateId && c.toId === targetId) ||
-        (c.fromId === targetId && c.toId === req.candidateId)
+        ((c.fromId === req.candidateId && c.toId === targetId) ||
+          (c.fromId === targetId && c.toId === req.candidateId)) &&
+        (c.status === 'PENDING' || c.status === 'ACCEPTED')
     );
     if (existing) {
-      return res.status(409).json({ error: 'Connection or pending request already exists.', connection: existing });
+      return res.status(409).json({
+        error: existing.status === 'ACCEPTED' ? 'You are already connected.' : 'A pending connection request already exists.',
+        connection: existing,
+      });
     }
 
     const me = (db.candidates || []).find((c) => c.id === req.candidateId);
@@ -199,9 +284,19 @@ export function createNetworkMlRouter({ readDb, writeDb, requireCandidateAuth, i
     db.networkActivities.push({
       id: `act-${crypto.randomUUID()}`,
       type: 'CONNECTION_REQUEST_SENT',
+      actorId: req.candidateId,
       actorName: me?.fullName || 'Candidate',
       message: `Sent a connection request to ${targetName}.`,
       timestamp: conn.createdAt,
+    });
+    createUniqueNotification(db, {
+      userId: targetId,
+      type: 'CONNECTION_REQUEST',
+      actorId: req.candidateId,
+      actorName: me?.fullName || 'Candidate',
+      title: 'New Connection Request',
+      message: `${me?.fullName || 'A professional'} sent you a connection request.`,
+      link: '/candidate/companies?tab=invitations',
     });
     writeDb(db);
     io?.emit('network_invitation', conn);
@@ -216,9 +311,25 @@ export function createNetworkMlRouter({ readDb, writeDb, requireCandidateAuth, i
     }
     const db = ensureNetworkCollections(readDb());
     const conn = db.networkConnections.find(
-      (c) => c.id === req.params.id && c.toId === req.candidateId
+      (c) => c.id === req.params.id && c.toId === req.candidateId && c.status === 'PENDING'
     );
-    if (!conn) return res.status(404).json({ error: 'Invitation not found.' });
+    if (!conn) return res.status(404).json({ error: 'Pending invitation not found.' });
+
+    // Prevent duplicate accepted connection if simultaneous requests occurred
+    if (decision === 'ACCEPTED') {
+      const alreadyConnected = db.networkConnections.some(
+        (c) =>
+          c.id !== conn.id &&
+          c.status === 'ACCEPTED' &&
+          ((c.fromId === conn.fromId && c.toId === conn.toId) ||
+            (c.fromId === conn.toId && c.toId === conn.fromId))
+      );
+      if (alreadyConnected) {
+        conn.status = 'WITHDRAWN';
+        writeDb(db);
+        return res.status(409).json({ error: 'Connection already exists.' });
+      }
+    }
 
     conn.status = decision;
     conn.respondedAt = new Date().toISOString();
@@ -226,19 +337,138 @@ export function createNetworkMlRouter({ readDb, writeDb, requireCandidateAuth, i
       db.networkActivities.push({
         id: `act-${crypto.randomUUID()}`,
         type: 'CONNECTION_ACCEPTED',
+        actorId: req.candidateId,
         actorName: conn.toName,
         message: `${conn.toName} and ${conn.fromName} are now connected.`,
         timestamp: conn.respondedAt,
+      });
+      createUniqueNotification(db, {
+        userId: conn.fromId,
+        type: 'CONNECTION_ACCEPTED',
+        actorId: req.candidateId,
+        actorName: conn.toName,
+        title: 'Connection Request Accepted',
+        message: `${conn.toName} accepted your connection request.`,
+        link: '/candidate/companies?sidebar=connections',
+      });
+    } else {
+      createUniqueNotification(db, {
+        userId: conn.fromId,
+        type: 'CONNECTION_REJECTED',
+        actorId: req.candidateId,
+        actorName: conn.toName,
+        title: 'Connection Request Declined',
+        message: `${conn.toName} declined your connection request.`,
+        link: '/candidate/companies?tab=invitations',
       });
     }
     writeDb(db);
     res.json({ connection: conn });
   });
 
+  // 3b. Withdraw Sent Pending Request
+  router.delete('/invitations/:id', requireCandidateAuth, (req, res) => {
+    const db = ensureNetworkCollections(readDb());
+    const idx = db.networkConnections.findIndex(
+      (c) => c.id === req.params.id && c.fromId === req.candidateId && c.status === 'PENDING'
+    );
+    if (idx < 0) return res.status(404).json({ error: 'Pending sent invitation not found.' });
+    db.networkConnections.splice(idx, 1);
+    writeDb(db);
+    res.json({ withdrawn: true });
+  });
+
+  // 3c. List Connections
+  router.get('/connections', requireCandidateAuth, (req, res) => {
+    const db = ensureNetworkCollections(readDb());
+    const q = String(req.query.q || '').trim().toLowerCase();
+    const myConns = db.networkConnections.filter(
+      (c) => (c.fromId === req.candidateId || c.toId === req.candidateId) && c.status === 'ACCEPTED'
+    );
+    const connections = myConns
+      .map((c) => {
+        const peerId = c.fromId === req.candidateId ? c.toId : c.fromId;
+        const peerName = c.fromId === req.candidateId ? c.toName : c.fromName;
+        const peer = (db.candidates || []).find((u) => u.id === peerId) || {};
+        return {
+          connectionId: c.id,
+          id: peerId,
+          fullName: peer.fullName || peerName || 'Professional',
+          headline: peer.headline || peer.title || 'JobNest Member',
+          location: peer.location || 'India',
+          avatarUrl: peer.avatarUrl || '',
+          connectedAt: c.respondedAt || c.createdAt,
+        };
+      })
+      .filter((p) => !q || p.fullName.toLowerCase().includes(q) || p.headline.toLowerCase().includes(q));
+    res.json({ connections });
+  });
+
+  // 3d. Remove Existing Connection
+  router.delete('/connections/:targetId', requireCandidateAuth, (req, res) => {
+    const db = ensureNetworkCollections(readDb());
+    const idx = db.networkConnections.findIndex(
+      (c) =>
+        c.status === 'ACCEPTED' &&
+        ((c.fromId === req.candidateId && c.toId === req.params.targetId) ||
+          (c.fromId === req.params.targetId && c.toId === req.candidateId))
+    );
+    if (idx < 0) return res.status(404).json({ error: 'Connection not found.' });
+    db.networkConnections.splice(idx, 1);
+    writeDb(db);
+    res.json({ removed: true });
+  });
+
+  // 3e. Block / Unblock User
+  router.post('/block', requireCandidateAuth, (req, res) => {
+    const { targetId } = req.body;
+    if (!targetId || targetId === req.candidateId) {
+      return res.status(400).json({ error: 'Valid targetId is required.' });
+    }
+    const db = ensureNetworkCollections(readDb());
+    const exists = db.networkBlocks.some((b) => b.blockerId === req.candidateId && b.blockedId === targetId);
+    if (!exists) {
+      db.networkBlocks.push({
+        id: `blk-${crypto.randomUUID()}`,
+        blockerId: req.candidateId,
+        blockedId: targetId,
+        createdAt: new Date().toISOString(),
+      });
+    }
+    // Remove any active connections, pending requests, or follows between them
+    db.networkConnections = db.networkConnections.filter(
+      (c) =>
+        !(
+          (c.fromId === req.candidateId && c.toId === targetId) ||
+          (c.fromId === targetId && c.toId === req.candidateId)
+        )
+    );
+    db.networkFollows = db.networkFollows.filter(
+      (f) =>
+        !(
+          (f.followerId === req.candidateId && f.targetId === targetId) ||
+          (f.followerId === targetId && f.targetId === req.candidateId)
+        )
+    );
+    writeDb(db);
+    res.json({ blocked: true });
+  });
+
+  router.delete('/block/:targetId', requireCandidateAuth, (req, res) => {
+    const db = ensureNetworkCollections(readDb());
+    db.networkBlocks = db.networkBlocks.filter(
+      (b) => !(b.blockerId === req.candidateId && b.blockedId === req.params.targetId)
+    );
+    writeDb(db);
+    res.json({ unblocked: true });
+  });
+
   // 4. Follow / Unfollow Person or Company
   router.post('/follow', requireCandidateAuth, (req, res) => {
     const { targetId, targetName = '', targetType = 'COMPANY' } = req.body;
-    if (!targetId) return res.status(400).json({ error: 'targetId is required.' });
+    if (!targetId || targetId === req.candidateId) {
+      return res.status(400).json({ error: 'Valid targetId is required (cannot follow yourself).' });
+    }
 
     const db = ensureNetworkCollections(readDb());
     const idx = db.networkFollows.findIndex(
@@ -254,6 +484,7 @@ export function createNetworkMlRouter({ readDb, writeDb, requireCandidateAuth, i
         id: `fol-${crypto.randomUUID()}`,
         followerId: req.candidateId,
         targetId,
+        targetName,
         targetType,
         createdAt: new Date().toISOString(),
       });
@@ -262,14 +493,145 @@ export function createNetworkMlRouter({ readDb, writeDb, requireCandidateAuth, i
       db.networkActivities.push({
         id: `act-${crypto.randomUUID()}`,
         type: 'FOLLOWED',
+        actorId: req.candidateId,
         actorName: me?.fullName || 'Candidate',
         message: `Started following ${targetName || targetType}.`,
         timestamp: new Date().toISOString(),
       });
+      if (targetType === 'USER') {
+        createUniqueNotification(db, {
+          userId: targetId,
+          type: 'NEW_FOLLOWER',
+          actorId: req.candidateId,
+          actorName: me?.fullName || 'Candidate',
+          title: 'New Follower',
+          message: `${me?.fullName || 'Someone'} started following you.`,
+          link: '/candidate/companies?sidebar=following',
+        });
+      }
     }
 
     writeDb(db);
     res.json({ following });
+  });
+
+  // 4b. List Following & Followers
+  router.get('/follows', requireCandidateAuth, (req, res) => {
+    const db = ensureNetworkCollections(readDb());
+    const q = String(req.query.q || '').trim().toLowerCase();
+    const following = db.networkFollows
+      .filter((f) => f.followerId === req.candidateId)
+      .map((f) => {
+        const user = (db.candidates || []).find((c) => c.id === f.targetId);
+        const comp = (db.companies || []).find((c) => c.id === f.targetId);
+        return {
+          id: f.targetId,
+          name: user?.fullName || comp?.name || f.targetName || 'Profile',
+          subtitle: user?.headline || comp?.industry || f.targetType,
+          targetType: f.targetType,
+          createdAt: f.createdAt,
+        };
+      })
+      .filter((item) => !q || item.name.toLowerCase().includes(q));
+
+    const followers = db.networkFollows
+      .filter((f) => f.targetId === req.candidateId)
+      .map((f) => {
+        const user = (db.candidates || []).find((c) => c.id === f.followerId);
+        return {
+          id: f.followerId,
+          name: user?.fullName || 'Professional',
+          subtitle: user?.headline || 'JobNest Member',
+          createdAt: f.createdAt,
+        };
+      })
+      .filter((item) => !q || item.name.toLowerCase().includes(q));
+
+    res.json({ following, followers });
+  });
+
+  // 4c. Events & Newsletters & Verifications & Notifications
+  router.get('/events', requireCandidateAuth, (req, res) => {
+    const db = ensureNetworkCollections(readDb());
+    const events = db.networkEvents.map((e) => ({
+      ...e,
+      rsvped: (e.rsvpedBy || []).includes(req.candidateId),
+    }));
+    res.json({ events });
+  });
+
+  router.post('/events/:id/rsvp', requireCandidateAuth, (req, res) => {
+    const db = ensureNetworkCollections(readDb());
+    const evt = db.networkEvents.find((e) => e.id === req.params.id);
+    if (!evt) return res.status(404).json({ error: 'Event not found.' });
+    evt.rsvpedBy ||= [];
+    const idx = evt.rsvpedBy.indexOf(req.candidateId);
+    let rsvped = false;
+    if (idx >= 0) {
+      evt.rsvpedBy.splice(idx, 1);
+      evt.attendees = Math.max(0, evt.attendees - 1);
+    } else {
+      evt.rsvpedBy.push(req.candidateId);
+      evt.attendees += 1;
+      rsvped = true;
+    }
+    writeDb(db);
+    res.json({ rsvped, attendees: evt.attendees });
+  });
+
+  router.get('/newsletters', requireCandidateAuth, (req, res) => {
+    const db = ensureNetworkCollections(readDb());
+    const newsletters = db.networkNewsletters.map((n) => ({
+      ...n,
+      subscribed: (n.subscribedBy || []).includes(req.candidateId),
+    }));
+    res.json({ newsletters });
+  });
+
+  router.post('/newsletters/:id/subscribe', requireCandidateAuth, (req, res) => {
+    const db = ensureNetworkCollections(readDb());
+    const nl = db.networkNewsletters.find((n) => n.id === req.params.id);
+    if (!nl) return res.status(404).json({ error: 'Newsletter not found.' });
+    nl.subscribedBy ||= [];
+    const idx = nl.subscribedBy.indexOf(req.candidateId);
+    let subscribed = false;
+    if (idx >= 0) {
+      nl.subscribedBy.splice(idx, 1);
+      nl.subscribers = Math.max(0, nl.subscribers - 1);
+    } else {
+      nl.subscribedBy.push(req.candidateId);
+      nl.subscribers += 1;
+      subscribed = true;
+    }
+    writeDb(db);
+    res.json({ subscribed, subscribers: nl.subscribers });
+  });
+
+  router.get('/verifications', requireCandidateAuth, (req, res) => {
+    const db = ensureNetworkCollections(readDb());
+    const me = (db.candidates || []).find((c) => c.id === req.candidateId) || {};
+    res.json({
+      verifications: [
+        { id: 'ver-email', label: 'Email Verification', status: me.emailVerified !== false ? 'VERIFIED' : 'PENDING', detail: me.email || 'Primary account email' },
+        { id: 'ver-work', label: 'Workplace Verification', status: me.experience?.length ? 'VERIFIED' : 'NOT_STARTED', detail: me.experience?.[0]?.company || 'Add work experience to verify' },
+        { id: 'ver-edu', label: 'Education Verification', status: me.education?.length ? 'VERIFIED' : 'NOT_STARTED', detail: me.education?.[0]?.institution || 'Add education to verify' },
+      ],
+    });
+  });
+
+  router.get('/notifications', requireCandidateAuth, (req, res) => {
+    const db = ensureNetworkCollections(readDb());
+    const notifications = (db.notifications || []).filter((n) => n.userId === req.candidateId);
+    res.json({ notifications });
+  });
+
+  router.patch('/notifications/:id/read', requireCandidateAuth, (req, res) => {
+    const db = ensureNetworkCollections(readDb());
+    const notif = (db.notifications || []).find((n) => n.id === req.params.id && n.userId === req.candidateId);
+    if (!notif) return res.status(404).json({ error: 'Notification not found.' });
+    notif.read = true;
+    writeDb(db);
+    res.json({ notification: notif });
   });
 
   // 5. Record ML Feedback (Dismiss / View / Click)

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Users,
   UserCheck,
@@ -7,14 +8,14 @@ import {
   Newspaper,
   ShieldCheck,
   Layers,
-  UserPlus,
-  Clock,
-  Check,
-  X,
   Search,
-  MapPin,
-  Briefcase,
   ArrowRight,
+  MessageSquare,
+  UserMinus,
+  Ban,
+  Bell,
+  CheckCircle2,
+  Clock,
 } from 'lucide-react';
 import { useCandidateAuth } from '../context/CandidateAuthContext';
 import PeopleYouMayKnowSection from '../components/ProfileDiscovery/PeopleYouMayKnowSection';
@@ -51,10 +52,40 @@ function StatusTag({ type }) {
 
 export default function CompaniesRecruiters() {
   const { apiFetch } = useCandidateAuth();
-  const [sidebarTab, setSidebarTab] = useState('all'); // all | connections | following | companies
-  const [mainTab, setMainTab] = useState('grow'); // grow | catchup
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  const sidebarTab = searchParams.get('sidebar') || 'all';
+  const mainTab = searchParams.get('tab') || 'grow';
+
+  const setSidebarTab = (next) => {
+    const params = new URLSearchParams(searchParams);
+    params.set('sidebar', next);
+    if (next !== 'all' && params.get('tab') === 'invitations') {
+      params.set('tab', 'grow');
+    }
+    setSearchParams(params);
+  };
+
+  const setMainTab = (next) => {
+    const params = new URLSearchParams(searchParams);
+    params.set('tab', next);
+    if (next === 'grow' || next === 'catchup') {
+      params.set('sidebar', 'all');
+    }
+    setSearchParams(params);
+  };
+
   const [search, setSearch] = useState('');
   const [network, setNetwork] = useState(null);
+  const [connectionsList, setConnectionsList] = useState([]);
+  const [followsData, setFollowsData] = useState({ following: [], followers: [] });
+  const [eventsList, setEventsList] = useState([]);
+  const [newslettersList, setNewslettersList] = useState([]);
+  const [verificationsList, setVerificationsList] = useState([]);
+  const [notificationsList, setNotificationsList] = useState([]);
+  const [followSubTab, setFollowSubTab] = useState('following');
+  const [catchUpFilter, setCatchUpFilter] = useState('ALL');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -70,9 +101,40 @@ export default function CompaniesRecruiters() {
     }
   }, [apiFetch]);
 
+  const loadSidebarData = useCallback(async () => {
+    try {
+      if (sidebarTab === 'connections') {
+        const res = await apiFetch(`/api/candidate/network/connections?q=${encodeURIComponent(search)}`);
+        setConnectionsList(res.connections || []);
+      } else if (sidebarTab === 'following') {
+        const res = await apiFetch(`/api/candidate/network/follows?q=${encodeURIComponent(search)}`);
+        setFollowsData({ following: res.following || [], followers: res.followers || [] });
+      } else if (sidebarTab === 'events') {
+        const res = await apiFetch('/api/candidate/network/events');
+        setEventsList(res.events || []);
+      } else if (sidebarTab === 'newsletters') {
+        const res = await apiFetch('/api/candidate/network/newsletters');
+        setNewslettersList(res.newsletters || []);
+      } else if (sidebarTab === 'verifications') {
+        const res = await apiFetch('/api/candidate/network/verifications');
+        setVerificationsList(res.verifications || []);
+      }
+      if (mainTab === 'invitations') {
+        const res = await apiFetch('/api/candidate/network/notifications');
+        setNotificationsList(res.notifications || []);
+      }
+    } catch (err) {
+      setError(err?.message || 'Unable to load section data.');
+    }
+  }, [apiFetch, sidebarTab, mainTab, search]);
+
   useEffect(() => {
     loadNetwork();
   }, [loadNetwork]);
+
+  useEffect(() => {
+    loadSidebarData();
+  }, [loadSidebarData]);
 
   const handleConnect = async (person) => {
     try {
@@ -126,6 +188,85 @@ export default function CompaniesRecruiters() {
     }
   };
 
+  const handleWithdraw = async (invId) => {
+    try {
+      setError('');
+      await apiFetch(`/api/candidate/network/invitations/${invId}`, { method: 'DELETE' });
+      await loadNetwork();
+    } catch (err) {
+      setError(err?.message || 'Could not withdraw invitation.');
+    }
+  };
+
+  const handleRemoveConnection = async (targetId) => {
+    try {
+      setError('');
+      await apiFetch(`/api/candidate/network/connections/${targetId}`, { method: 'DELETE' });
+      await Promise.all([loadNetwork(), loadSidebarData()]);
+    } catch (err) {
+      setError(err?.message || 'Could not remove connection.');
+    }
+  };
+
+  const handleBlock = async (targetId) => {
+    try {
+      setError('');
+      await apiFetch('/api/candidate/network/block', {
+        method: 'POST',
+        body: JSON.stringify({ targetId }),
+      });
+      await Promise.all([loadNetwork(), loadSidebarData()]);
+    } catch (err) {
+      setError(err?.message || 'Could not block user.');
+    }
+  };
+
+  const handleStartMessage = async (person) => {
+    try {
+      setError('');
+      await apiFetch('/api/messages/conversations', {
+        method: 'POST',
+        body: JSON.stringify({
+          targetId: person.id,
+          targetName: person.fullName,
+          targetRole: person.headline || 'Professional',
+        }),
+      });
+      navigate('/candidate/messaging');
+    } catch (err) {
+      setError(err?.message || 'Messaging is only available for accepted connections.');
+    }
+  };
+
+  const handleRsvpEvent = async (eventId) => {
+    try {
+      setError('');
+      await apiFetch(`/api/candidate/network/events/${eventId}/rsvp`, { method: 'POST' });
+      await loadSidebarData();
+    } catch (err) {
+      setError(err?.message || 'Could not update event RSVP.');
+    }
+  };
+
+  const handleSubscribeNewsletter = async (nlId) => {
+    try {
+      setError('');
+      await apiFetch(`/api/candidate/network/newsletters/${nlId}/subscribe`, { method: 'POST' });
+      await loadSidebarData();
+    } catch (err) {
+      setError(err?.message || 'Could not update newsletter subscription.');
+    }
+  };
+
+  const handleMarkNotificationRead = async (notifId) => {
+    try {
+      await apiFetch(`/api/candidate/network/notifications/${notifId}/read`, { method: 'PATCH' });
+      await loadSidebarData();
+    } catch {
+      // ignore
+    }
+  };
+
   const counts = network?.counts || {};
   const q = search.trim().toLowerCase();
   const people = (network?.peopleYouMayKnow || []).filter(
@@ -143,6 +284,7 @@ export default function CompaniesRecruiters() {
     (r) => !q || r.fullName.toLowerCase().includes(q) || r.company.toLowerCase().includes(q)
   );
   const receivedInvites = network?.invitations?.received || [];
+  const sentInvites = network?.invitations?.sent || [];
 
   const sidebarItems = [
     { id: 'all', label: 'Manage my network', icon: Users, count: null },
@@ -252,18 +394,184 @@ export default function CompaniesRecruiters() {
 
         {loading ? (
           <div className="cp-card" style={{ padding: 24, color: '#64748B' }}>Loading professional network...</div>
-        ) : mainTab === 'catchup' ? (
-          <div className="cp-card" style={{ padding: 18, display: 'grid', gap: 10 }}>
-            <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0 }}>Recent Network Activity</h3>
-            {(network?.catchUpActivities || []).length === 0 ? (
-              <p style={{ fontSize: 13.5, color: '#64748B', margin: 0 }}>No recent activity yet. Connect with professionals or follow companies to see updates here.</p>
+        ) : sidebarTab === 'connections' ? (
+          <div className="cp-card" style={{ padding: 18, display: 'grid', gap: 12 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0 }}>Connections ({connectionsList.length})</h3>
+            </div>
+            {connectionsList.length === 0 ? (
+              <p style={{ fontSize: 13.5, color: '#64748B', margin: 0 }}>No connections yet. Send connection requests from the Grow tab.</p>
             ) : (
-              network.catchUpActivities.map((act) => (
-                <div key={act.id} style={{ padding: 12, border: '1px solid var(--cp-border)', borderRadius: 10, fontSize: 13.5 }}>
-                  <strong>{act.actorName}</strong> — {act.message}
-                  <div style={{ fontSize: 11.5, color: '#94A3B8', marginTop: 2 }}>{new Date(act.timestamp).toLocaleString()}</div>
+              connectionsList.map((conn) => (
+                <div key={conn.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: 12, border: '1px solid var(--cp-border)', borderRadius: 10, gap: 12, flexWrap: 'wrap' }}>
+                  <div>
+                    <div style={{ fontWeight: 700, fontSize: 14 }}>{conn.fullName}</div>
+                    <div style={{ fontSize: 12.5, color: '#64748B' }}>{conn.headline} • {conn.location}</div>
+                  </div>
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <button type="button" className="cp-btn cp-btn-primary cp-btn-sm" onClick={() => handleStartMessage(conn)}>
+                      <MessageSquare size={14} /> Message
+                    </button>
+                    <button type="button" className="cp-btn cp-btn-secondary cp-btn-sm" onClick={() => handleRemoveConnection(conn.id)}>
+                      <UserMinus size={14} /> Remove
+                    </button>
+                    <button type="button" className="cp-btn cp-btn-secondary cp-btn-sm" onClick={() => handleBlock(conn.id)} title="Block user">
+                      <Ban size={14} />
+                    </button>
+                  </div>
                 </div>
               ))
+            )}
+          </div>
+        ) : sidebarTab === 'following' ? (
+          <div className="cp-card" style={{ padding: 18, display: 'grid', gap: 12 }}>
+            <div style={{ display: 'flex', gap: 12, borderBottom: '1px solid var(--cp-border)', paddingBottom: 10 }}>
+              <button
+                type="button"
+                className={`cp-btn cp-btn-sm ${followSubTab === 'following' ? 'cp-btn-primary' : 'cp-btn-secondary'}`}
+                onClick={() => setFollowSubTab('following')}
+              >
+                Following ({followsData.following.length})
+              </button>
+              <button
+                type="button"
+                className={`cp-btn cp-btn-sm ${followSubTab === 'followers' ? 'cp-btn-primary' : 'cp-btn-secondary'}`}
+                onClick={() => setFollowSubTab('followers')}
+              >
+                Followers ({followsData.followers.length})
+              </button>
+            </div>
+            {(followSubTab === 'following' ? followsData.following : followsData.followers).length === 0 ? (
+              <p style={{ fontSize: 13.5, color: '#64748B', margin: 0 }}>
+                {followSubTab === 'following' ? 'You are not following anyone yet.' : 'No followers yet.'}
+              </p>
+            ) : (
+              (followSubTab === 'following' ? followsData.following : followsData.followers).map((item) => (
+                <div key={item.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: 12, border: '1px solid var(--cp-border)', borderRadius: 10 }}>
+                  <div>
+                    <div style={{ fontWeight: 700, fontSize: 14 }}>{item.name}</div>
+                    <div style={{ fontSize: 12.5, color: '#64748B' }}>{item.subtitle}</div>
+                  </div>
+                  {followSubTab === 'following' && (
+                    <button type="button" className="cp-btn cp-btn-secondary cp-btn-sm" onClick={() => handleFollow(item.id, item.name, item.targetType)}>
+                      Unfollow
+                    </button>
+                  )}
+                </div>
+              ))
+            )}
+          </div>
+        ) : sidebarTab === 'events' ? (
+          <div className="cp-card" style={{ padding: 18, display: 'grid', gap: 12 }}>
+            <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0 }}>Networking Events</h3>
+            {eventsList.map((evt) => (
+              <div key={evt.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: 14, border: '1px solid var(--cp-border)', borderRadius: 10, gap: 12, flexWrap: 'wrap' }}>
+                <div>
+                  <div style={{ fontWeight: 700, fontSize: 14.5 }}>{evt.title}</div>
+                  <div style={{ fontSize: 12.5, color: '#64748B' }}>{evt.date} • {evt.mode} • {evt.attendees} attendees</div>
+                </div>
+                <button type="button" className={`cp-btn cp-btn-sm ${evt.rsvped ? 'cp-btn-secondary' : 'cp-btn-primary'}`} onClick={() => handleRsvpEvent(evt.id)}>
+                  {evt.rsvped ? 'Going (Cancel)' : 'RSVP'}
+                </button>
+              </div>
+            ))}
+          </div>
+        ) : sidebarTab === 'newsletters' ? (
+          <div className="cp-card" style={{ padding: 18, display: 'grid', gap: 12 }}>
+            <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0 }}>Industry Newsletters</h3>
+            {newslettersList.map((nl) => (
+              <div key={nl.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: 14, border: '1px solid var(--cp-border)', borderRadius: 10, gap: 12, flexWrap: 'wrap' }}>
+                <div>
+                  <div style={{ fontWeight: 700, fontSize: 14.5 }}>{nl.title}</div>
+                  <div style={{ fontSize: 12.5, color: '#64748B' }}>By {nl.author} • {nl.frequency} • {nl.subscribers.toLocaleString()} subscribers</div>
+                </div>
+                <button type="button" className={`cp-btn cp-btn-sm ${nl.subscribed ? 'cp-btn-secondary' : 'cp-btn-primary'}`} onClick={() => handleSubscribeNewsletter(nl.id)}>
+                  {nl.subscribed ? 'Subscribed' : 'Subscribe'}
+                </button>
+              </div>
+            ))}
+          </div>
+        ) : sidebarTab === 'verifications' ? (
+          <div className="cp-card" style={{ padding: 18, display: 'grid', gap: 12 }}>
+            <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0 }}>Network Verifications</h3>
+            {verificationsList.map((v) => (
+              <div key={v.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: 14, border: '1px solid var(--cp-border)', borderRadius: 10 }}>
+                <div>
+                  <div style={{ fontWeight: 700, fontSize: 14 }}>{v.label}</div>
+                  <div style={{ fontSize: 12.5, color: '#64748B' }}>{v.detail}</div>
+                </div>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12, fontWeight: 700, color: v.status === 'VERIFIED' ? '#16A34A' : '#64748B' }}>
+                  {v.status === 'VERIFIED' ? <CheckCircle2 size={15} /> : <Clock size={15} />} {v.status}
+                </span>
+              </div>
+            ))}
+          </div>
+        ) : mainTab === 'invitations' ? (
+          <div className="cp-card" style={{ padding: 18, display: 'grid', gap: 16 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0 }}>Manage Invitations & Notifications</h3>
+              <button type="button" className="cp-btn cp-btn-secondary cp-btn-sm" onClick={() => setMainTab('grow')}>Back to Grow</button>
+            </div>
+            <div>
+              <h4 style={{ fontSize: 14, fontWeight: 700, marginBottom: 8 }}>Received Invitations ({receivedInvites.length})</h4>
+              {receivedInvites.length === 0 ? <p style={{ fontSize: 13, color: '#64748B' }}>No pending received invitations.</p> : receivedInvites.map((inv) => (
+                <div key={inv.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 0', borderTop: '1px solid var(--cp-border)' }}>
+                  <div>
+                    <div style={{ fontWeight: 700, fontSize: 14 }}>{inv.fromName}</div>
+                    <div style={{ fontSize: 12, color: '#64748B' }}>Wants to connect with you</div>
+                  </div>
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <button type="button" className="cp-btn cp-btn-secondary cp-btn-sm" onClick={() => handleRespond(inv.id, 'REJECTED')}>Ignore</button>
+                    <button type="button" className="cp-btn cp-btn-primary cp-btn-sm" onClick={() => handleRespond(inv.id, 'ACCEPTED')}>Accept</button>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div>
+              <h4 style={{ fontSize: 14, fontWeight: 700, marginBottom: 8 }}>Sent Invitations ({sentInvites.length})</h4>
+              {sentInvites.length === 0 ? <p style={{ fontSize: 13, color: '#64748B' }}>No pending sent invitations.</p> : sentInvites.map((inv) => (
+                <div key={inv.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 0', borderTop: '1px solid var(--cp-border)' }}>
+                  <div>
+                    <div style={{ fontWeight: 700, fontSize: 14 }}>{inv.toName}</div>
+                    <div style={{ fontSize: 12, color: '#64748B' }}>Pending acceptance</div>
+                  </div>
+                  <button type="button" className="cp-btn cp-btn-secondary cp-btn-sm" onClick={() => handleWithdraw(inv.id)}>Withdraw</button>
+                </div>
+              ))}
+            </div>
+            <div>
+              <h4 style={{ fontSize: 14, fontWeight: 700, marginBottom: 8, display: 'flex', alignItems: 'center', gap: 6 }}><Bell size={15} /> Network Notifications</h4>
+              {notificationsList.length === 0 ? <p style={{ fontSize: 13, color: '#64748B' }}>No notifications yet.</p> : notificationsList.map((n) => (
+                <div key={n.id} onClick={() => handleMarkNotificationRead(n.id)} style={{ padding: 10, border: '1px solid var(--cp-border)', borderRadius: 8, marginBottom: 6, background: n.read ? 'transparent' : '#F8FAFC', cursor: 'pointer' }}>
+                  <div style={{ fontWeight: n.read ? 500 : 700, fontSize: 13.5 }}>{n.title}</div>
+                  <div style={{ fontSize: 12.5, color: '#64748B' }}>{n.message}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : mainTab === 'catchup' ? (
+          <div className="cp-card" style={{ padding: 18, display: 'grid', gap: 12 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+              <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0 }}>Recent Network Activity</h3>
+              <div style={{ display: 'flex', gap: 6 }}>
+                {['ALL', 'CONNECTION_ACCEPTED', 'FOLLOWED'].map((f) => (
+                  <button key={f} type="button" className={`cp-btn cp-btn-sm ${catchUpFilter === f ? 'cp-btn-primary' : 'cp-btn-secondary'}`} onClick={() => setCatchUpFilter(f)}>
+                    {f === 'ALL' ? 'All' : f === 'CONNECTION_ACCEPTED' ? 'Connections' : 'Follows'}
+                  </button>
+                ))}
+              </div>
+            </div>
+            {(network?.catchUpActivities || []).filter((a) => catchUpFilter === 'ALL' || a.type === catchUpFilter).length === 0 ? (
+              <p style={{ fontSize: 13.5, color: '#64748B', margin: 0 }}>No recent activity yet. Connect with professionals or follow companies to see updates here.</p>
+            ) : (
+              network.catchUpActivities
+                .filter((a) => catchUpFilter === 'ALL' || a.type === catchUpFilter)
+                .map((act) => (
+                  <div key={act.id} style={{ padding: 12, border: '1px solid var(--cp-border)', borderRadius: 10, fontSize: 13.5 }}>
+                    <strong>{act.actorName}</strong> — {act.message}
+                    <div style={{ fontSize: 11.5, color: '#94A3B8', marginTop: 2 }}>{new Date(act.timestamp).toLocaleString()}</div>
+                  </div>
+                ))
             )}
           </div>
         ) : (
@@ -274,7 +582,13 @@ export default function CompaniesRecruiters() {
                 <span style={{ fontWeight: 700, fontSize: 14.5 }}>
                   {receivedInvites.length > 0 ? `Invitations (${receivedInvites.length})` : 'No pending invitations'}
                 </span>
-                <span style={{ fontSize: 12.5, color: '#64748B', fontWeight: 600 }}>Manage</span>
+                <button
+                  type="button"
+                  onClick={() => setMainTab('invitations')}
+                  style={{ background: 'none', border: 'none', fontSize: 12.5, color: '#4338CA', fontWeight: 600, cursor: 'pointer' }}
+                >
+                  Manage {sentInvites.length > 0 ? `(${sentInvites.length} sent)` : ''}
+                </button>
               </div>
               {receivedInvites.map((inv) => (
                 <div key={inv.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 0', borderTop: '1px solid var(--cp-border)' }}>
