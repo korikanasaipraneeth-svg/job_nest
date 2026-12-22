@@ -279,7 +279,7 @@
 }
 
 .cp-sidebar {
-  width: 260px;
+  width: 272px;
   background: var(--cp-card);
   border-right: 1px solid var(--cp-border);
   display: flex;
@@ -289,6 +289,7 @@
   height: 100vh;
   transition: width 0.25s ease, transform 0.25s ease;
   z-index: 40;
+  flex-shrink: 0;
 }
 
 .cp-sidebar.collapsed {
@@ -307,6 +308,7 @@
 .cp-nav-list {
   flex: 1;
   overflow-y: auto;
+  overflow-x: hidden;
   padding: 12px 10px;
   display: flex;
   flex-direction: column;
@@ -325,6 +327,16 @@
   text-decoration: none;
   transition: background-color 0.15s, color 0.15s;
   white-space: nowrap;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.cp-nav-item > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+  min-width: 0;
 }
 
 .cp-nav-item:hover {

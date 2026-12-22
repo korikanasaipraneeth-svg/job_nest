@@ -50,6 +50,7 @@ import CompanyRegister from './company/pages/CompanyRegister.jsx';
 import CompanyForgotPassword from './company/pages/CompanyForgotPassword.jsx';
 import CompanyResetPassword from './company/pages/CompanyResetPassword.jsx';
 import CompanyVerifyEmail from './company/pages/CompanyVerifyEmail.jsx';
+import CompanyAcceptInvite from './company/pages/CompanyAcceptInvite.jsx';
 import CompanyVerification from './company/pages/CompanyVerification.jsx';
 import CompanySetup from './company/pages/CompanySetup.jsx';
 import CompanyDashboard from './company/pages/CompanyDashboard.jsx';
@@ -149,6 +150,7 @@ createRoot(document.getElementById('root')).render(
             <Route path="/company/forgot-password" element={<CompanyForgotPassword />} />
             <Route path="/company/reset-password" element={<CompanyResetPassword />} />
             <Route path="/company/verify-email" element={<CompanyVerifyEmail />} />
+            <Route path="/company/accept-invite" element={<CompanyAcceptInvite />} />
 
             <Route element={<ProtectedCompanyRoute />}>
               <Route path="/company/verification" element={<CompanyVerification />} />

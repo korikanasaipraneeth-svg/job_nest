@@ -84,7 +84,7 @@ export default function CompanyLayout() {
                 to={item.to}
                 className={({ isActive }) => `cp-nav-item ${isActive ? 'active' : ''}`}
                 onClick={() => setMobileOpen(false)}
-                title={collapsed ? item.label : undefined}
+                title={item.label}
               >
                 <Icon size={18} style={{ flexShrink: 0 }} />
                 {!collapsed && <span>{item.label}</span>}
@@ -138,13 +138,6 @@ export default function CompanyLayout() {
                 <ShieldAlert size={14} /> {company?.verificationStatus || 'Verification Pending'}
               </button>
             )}
-            <button
-              type="button"
-              className="cp-btn cp-btn-primary cp-btn-sm"
-              onClick={() => navigate('/company/jobs')}
-            >
-              + Post Job
-            </button>
           </div>
         </header>
 

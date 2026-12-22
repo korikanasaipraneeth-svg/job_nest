@@ -1,4 +1,5 @@
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { io } from 'socket.io-client';
 
 const CompanyAuthContext = createContext(null);
 const TOKEN_KEY = 'jobnest_company_token';
@@ -12,6 +13,8 @@ export function CompanyAuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [company, setCompany] = useState(null);
   const [loading, setLoading] = useState(Boolean(getStoredToken()));
+  const [socket, setSocket] = useState(null);
+  const [realtimeConnected, setRealtimeConnected] = useState(false);
 
   const saveToken = (newToken, rememberMe = true) => {
     localStorage.removeItem(TOKEN_KEY);
@@ -73,6 +76,32 @@ export function CompanyAuthProvider({ children }) {
     refreshCompany();
   }, [refreshCompany]);
 
+  useEffect(() => {
+    const activeToken = token || getStoredToken();
+    if (!activeToken || !company?.id) {
+      setSocket(null);
+      setRealtimeConnected(false);
+      return undefined;
+    }
+
+    const s = io(window.location.origin, {
+      auth: { token: activeToken },
+      reconnection: true,
+      reconnectionAttempts: 10,
+      reconnectionDelay: 2000,
+    });
+
+    s.on('connect', () => setRealtimeConnected(true));
+    s.on('disconnect', () => setRealtimeConnected(false));
+    setSocket(s);
+
+    return () => {
+      s.disconnect();
+      setSocket(null);
+      setRealtimeConnected(false);
+    };
+  }, [token, company?.id]);
+
   const login = async (email, password, rememberMe = true) => {
     const data = await apiFetch('/api/company/login', {
       method: 'POST',
@@ -110,6 +139,8 @@ export function CompanyAuthProvider({ children }) {
         refreshCompany,
         completeVerificationLogin,
         apiFetch,
+        socket,
+        realtimeConnected,
       }}
     >
       {children}

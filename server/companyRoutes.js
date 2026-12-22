@@ -1,5 +1,6 @@
 import express from 'express';
 import crypto from 'crypto';
+import { sendTeamInvitationEmail, isSmtpConfigured } from './utils/mailer.js';
 
 const COMPANY_ROLES = [
   'Company Owner',
@@ -22,6 +23,15 @@ export function createCompanyRouter({
   io,
 }) {
   const router = express.Router();
+
+  const emitCompanyEvent = (companyId, event, payload = {}) => {
+    if (!io || !companyId) return;
+    io.to(`company:${companyId}`).emit(event, {
+      companyId,
+      ...payload,
+      timestamp: new Date().toISOString(),
+    });
+  };
 
   const pushCandidateNotification = (db, candidateId, title, message, type = 'application') => {
     if (!candidateId) return;
@@ -397,34 +407,262 @@ export function createCompanyRouter({
   });
 
   // 8. TEAM & ACCESS MANAGEMENT
+  const hashInviteToken = (token) => crypto.createHash('sha256').update(String(token)).digest('hex');
+  const sanitizeTeamMember = (m) => {
+    const { tokenHash: _th, ...safe } = m;
+    return safe;
+  };
+  const normalizeExpiredInvites = (db, companyId) => {
+    let changed = false;
+    const now = Date.now();
+    for (const m of db.companyTeam) {
+      if (m.companyId === companyId && m.status === 'Pending' && m.expiresAt && new Date(m.expiresAt).getTime() < now) {
+        m.status = 'Expired';
+        changed = true;
+      }
+    }
+    if (changed) writeDb(db);
+  };
+
   router.get('/team', requireCompanyAuth, (req, res) => {
     const db = ensureCompanyCollections(readDb());
+    normalizeExpiredInvites(db, req.companyId);
     res.json({
-      team: db.companyTeam.filter((t) => t.companyId === req.companyId),
+      team: db.companyTeam.filter((t) => t.companyId === req.companyId).map(sanitizeTeamMember),
       roles: COMPANY_ROLES,
+      smtpConfigured: isSmtpConfigured(),
     });
   });
 
-  router.post('/team/invite', requireCompanyAuth, requireRoles(['Company Owner', 'Company Admin', 'HR Manager']), (req, res) => {
+  router.post('/team/invite', requireCompanyAuth, requireRoles(['Company Owner', 'Company Admin', 'HR Manager']), async (req, res) => {
     const { fullName, email, role, department } = req.body;
-    if (!fullName || !email || !role) return res.status(400).json({ error: 'Name, email, and role are required.' });
-    if (!COMPANY_ROLES.includes(role)) return res.status(400).json({ error: 'Invalid role.' });
+    const cleanName = String(fullName || '').trim();
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    if (!cleanName || !cleanEmail || !role) {
+      return res.status(400).json({ error: 'Name, email, and role are required.' });
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      return res.status(400).json({ error: 'Please enter a valid email address.' });
+    }
+    if (!COMPANY_ROLES.includes(role)) {
+      return res.status(400).json({ error: 'Invalid role selected.' });
+    }
 
     const db = ensureCompanyCollections(readDb());
+    normalizeExpiredInvites(db, req.companyId);
+
+    const existingUser = db.companyUsers.find((u) => u.email.toLowerCase() === cleanEmail && u.companyId === req.companyId);
+    if (existingUser) {
+      return res.status(409).json({ error: 'An account with this email already exists in your company.' });
+    }
+
+    const existingInvite = db.companyTeam.find(
+      (t) => t.companyId === req.companyId && t.email.toLowerCase() === cleanEmail && (t.status === 'Pending' || t.status === 'Active' || t.status === 'Invited')
+    );
+    if (existingInvite) {
+      return res.status(409).json({ error: 'An active member or pending invitation already exists for this email.' });
+    }
+
+    const company = db.companies.find((c) => c.id === req.companyId);
+    const inviter = db.companyUsers.find((u) => u.id === req.companyUserId);
+    const rawToken = crypto.randomBytes(32).toString('hex');
+    const tokenHash = hashInviteToken(rawToken);
+    const expiresAt = new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString();
+    const appOrigin = process.env.APP_URL || req.headers.origin || `${req.protocol}://${req.get('host')}`;
+    const inviteUrl = `${appOrigin}/company/accept-invite?token=${rawToken}`;
+
+    const emailResult = await sendTeamInvitationEmail({
+      toEmail: cleanEmail,
+      toName: cleanName,
+      companyName: company?.name || 'Your Company',
+      inviterName: inviter?.fullName || 'Company Admin',
+      role,
+      inviteUrl,
+      expiresAt,
+    });
+
     const member = {
       id: `tm-${crypto.randomUUID()}`,
       companyId: req.companyId,
-      fullName: fullName.trim(),
-      email: email.trim().toLowerCase(),
+      fullName: cleanName,
+      email: cleanEmail,
       role,
       department: department || 'Talent Acquisition',
-      status: 'Invited',
-      joinedAt: new Date().toISOString(),
+      status: emailResult.ok ? 'Pending' : 'Failed',
+      tokenHash: emailResult.ok ? tokenHash : null,
+      expiresAt: emailResult.ok ? expiresAt : null,
+      lastError: emailResult.ok ? null : emailResult.error,
+      emailMessageId: emailResult.messageId || null,
+      invitedBy: req.companyUserId,
+      invitedAt: new Date().toISOString(),
+      joinedAt: null,
     };
+
     db.companyTeam.push(member);
-    logAudit(db, req.companyId, req.companyUserId, 'TEAM_INVITED', `Invited ${member.email} as ${role}`);
+    logAudit(
+      db,
+      req.companyId,
+      req.companyUserId,
+      emailResult.ok ? 'TEAM_INVITED' : 'TEAM_INVITE_FAILED',
+      emailResult.ok ? `Invited ${member.email} as ${role}` : `Failed to invite ${member.email}: ${emailResult.error}`
+    );
     writeDb(db);
-    res.status(201).json({ member });
+    emitCompanyEvent(req.companyId, 'company:team_updated', { action: 'invite', memberId: member.id });
+    emitCompanyEvent(req.companyId, 'company:dashboard_updated', { source: 'team' });
+
+    if (!emailResult.ok) {
+      return res.status(emailResult.configured ? 502 : 503).json({
+        error: emailResult.error,
+        smtpConfigured: emailResult.configured,
+        member: sanitizeTeamMember(member),
+      });
+    }
+
+    res.status(201).json({
+      member: sanitizeTeamMember(member),
+      message: 'Invitation email sent successfully.',
+    });
+  });
+
+  router.post('/team/:id/resend', requireCompanyAuth, requireRoles(['Company Owner', 'Company Admin', 'HR Manager']), async (req, res) => {
+    const db = ensureCompanyCollections(readDb());
+    const member = db.companyTeam.find((t) => t.id === req.params.id && t.companyId === req.companyId);
+    if (!member) return res.status(404).json({ error: 'Team member not found.' });
+    if (member.status === 'Active' || member.status === 'Accepted') {
+      return res.status(400).json({ error: 'This team member has already accepted the invitation.' });
+    }
+    if (member.status === 'Revoked') {
+      return res.status(400).json({ error: 'Revoked invitations cannot be resent. Create a new invitation.' });
+    }
+
+    const company = db.companies.find((c) => c.id === req.companyId);
+    const inviter = db.companyUsers.find((u) => u.id === req.companyUserId);
+    const rawToken = crypto.randomBytes(32).toString('hex');
+    const tokenHash = hashInviteToken(rawToken);
+    const expiresAt = new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString();
+    const appOrigin = process.env.APP_URL || req.headers.origin || `${req.protocol}://${req.get('host')}`;
+    const inviteUrl = `${appOrigin}/company/accept-invite?token=${rawToken}`;
+
+    const emailResult = await sendTeamInvitationEmail({
+      toEmail: member.email,
+      toName: member.fullName,
+      companyName: company?.name || 'Your Company',
+      inviterName: inviter?.fullName || 'Company Admin',
+      role: member.role,
+      inviteUrl,
+      expiresAt,
+    });
+
+    member.status = emailResult.ok ? 'Pending' : 'Failed';
+    member.tokenHash = emailResult.ok ? tokenHash : null;
+    member.expiresAt = emailResult.ok ? expiresAt : null;
+    member.lastError = emailResult.ok ? null : emailResult.error;
+    member.emailMessageId = emailResult.messageId || member.emailMessageId;
+    member.invitedAt = new Date().toISOString();
+
+    logAudit(db, req.companyId, req.companyUserId, emailResult.ok ? 'TEAM_INVITE_RESENT' : 'TEAM_INVITE_FAILED', `Resent invite to ${member.email}`);
+    writeDb(db);
+    emitCompanyEvent(req.companyId, 'company:team_updated', { action: 'resend', memberId: member.id });
+
+    if (!emailResult.ok) {
+      return res.status(emailResult.configured ? 502 : 503).json({
+        error: emailResult.error,
+        smtpConfigured: emailResult.configured,
+        member: sanitizeTeamMember(member),
+      });
+    }
+
+    res.json({ member: sanitizeTeamMember(member), message: 'Invitation email resent successfully.' });
+  });
+
+  router.post('/team/:id/revoke', requireCompanyAuth, requireRoles(['Company Owner', 'Company Admin', 'HR Manager']), (req, res) => {
+    const db = ensureCompanyCollections(readDb());
+    const member = db.companyTeam.find((t) => t.id === req.params.id && t.companyId === req.companyId);
+    if (!member) return res.status(404).json({ error: 'Team member not found.' });
+    if (member.status === 'Active' || member.status === 'Accepted') {
+      return res.status(400).json({ error: 'Cannot revoke an already accepted membership. Deactivate the account instead.' });
+    }
+    member.status = 'Revoked';
+    member.tokenHash = null;
+    member.expiresAt = null;
+    logAudit(db, req.companyId, req.companyUserId, 'TEAM_INVITE_REVOKED', `Revoked invitation for ${member.email}`);
+    writeDb(db);
+    emitCompanyEvent(req.companyId, 'company:team_updated', { action: 'revoke', memberId: member.id });
+    res.json({ member: sanitizeTeamMember(member) });
+  });
+
+  router.get('/team/invite-info', (req, res) => {
+    const token = String(req.query.token || '').trim();
+    if (!token) return res.status(400).json({ error: 'Invitation token is required.' });
+    const tokenHash = hashInviteToken(token);
+    const db = ensureCompanyCollections(readDb());
+    const member = db.companyTeam.find((t) => t.tokenHash === tokenHash);
+    if (!member) return res.status(404).json({ error: 'Invalid or already used invitation link.' });
+    if (member.status === 'Revoked') return res.status(410).json({ error: 'This invitation has been revoked.' });
+    if (member.status === 'Active' || member.status === 'Accepted') {
+      return res.status(409).json({ error: 'This invitation has already been accepted.' });
+    }
+    if (member.expiresAt && new Date(member.expiresAt).getTime() < Date.now()) {
+      member.status = 'Expired';
+      writeDb(db);
+      return res.status(410).json({ error: 'This invitation link has expired.' });
+    }
+    const company = db.companies.find((c) => c.id === member.companyId);
+    res.json({
+      fullName: member.fullName,
+      email: member.email,
+      role: member.role,
+      companyName: company?.name || 'Company',
+      expiresAt: member.expiresAt,
+    });
+  });
+
+  router.post('/team/accept-invite', rateLimit(15, 60000), (req, res) => {
+    const { token, password, fullName } = req.body;
+    if (!token || !password) return res.status(400).json({ error: 'Token and password are required.' });
+    if (String(password).length < 8) return res.status(400).json({ error: 'Password must be at least 8 characters.' });
+
+    const tokenHash = hashInviteToken(token);
+    const db = ensureCompanyCollections(readDb());
+    const member = db.companyTeam.find((t) => t.tokenHash === tokenHash);
+    if (!member) return res.status(404).json({ error: 'Invalid or already used invitation link.' });
+    if (member.status === 'Revoked') return res.status(410).json({ error: 'This invitation has been revoked.' });
+    if (member.expiresAt && new Date(member.expiresAt).getTime() < Date.now()) {
+      member.status = 'Expired';
+      writeDb(db);
+      return res.status(410).json({ error: 'This invitation link has expired.' });
+    }
+
+    const existingUser = db.companyUsers.find((u) => u.email.toLowerCase() === member.email.toLowerCase());
+    if (existingUser) {
+      return res.status(409).json({ error: 'An account with this email already exists.' });
+    }
+
+    const finalName = String(fullName || member.fullName).trim();
+    const newUser = {
+      id: `cu-${crypto.randomUUID()}`,
+      companyId: member.companyId,
+      fullName: finalName,
+      email: member.email,
+      passwordHash: hashPassword(String(password)),
+      role: member.role,
+      emailVerified: true,
+      createdAt: new Date().toISOString(),
+    };
+    db.companyUsers.push(newUser);
+
+    member.fullName = finalName;
+    member.status = 'Active';
+    member.tokenHash = null;
+    member.expiresAt = null;
+    member.joinedAt = new Date().toISOString();
+
+    logAudit(db, member.companyId, newUser.id, 'TEAM_INVITE_ACCEPTED', `${member.email} accepted invitation as ${member.role}`);
+    writeDb(db);
+    emitCompanyEvent(member.companyId, 'company:team_updated', { action: 'accept', memberId: member.id });
+    emitCompanyEvent(member.companyId, 'company:dashboard_updated', { source: 'team' });
+
+    res.json({ message: 'Invitation accepted. You can now log in to the Employer Portal.' });
   });
 
   router.post('/team/:id/toggle-status', requireCompanyAuth, requireRoles(['Company Owner', 'Company Admin']), (req, res) => {
@@ -436,7 +674,8 @@ export function createCompanyRouter({
     }
     member.status = member.status === 'Active' ? 'Deactivated' : 'Active';
     writeDb(db);
-    res.json({ member });
+    emitCompanyEvent(req.companyId, 'company:team_updated', { action: 'toggle', memberId: member.id });
+    res.json({ member: sanitizeTeamMember(member) });
   });
 
   // 9. JOB REQUISITIONS

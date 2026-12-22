@@ -228,6 +228,28 @@ CREATE INDEX IF NOT EXISTS idx_jobs_company_id ON jobs(company_id);
 CREATE INDEX IF NOT EXISTS idx_applications_candidate_id ON applications(candidate_id);
 CREATE INDEX IF NOT EXISTS idx_applications_job_id ON applications(job_id);
 CREATE INDEX IF NOT EXISTS idx_audit_logs_scope ON audit_logs(scope);
+CREATE INDEX IF NOT EXISTS idx_interviews_company_id ON interviews(company_id);
+CREATE INDEX IF NOT EXISTS idx_offers_company_id ON offers(company_id);
+
+CREATE TABLE IF NOT EXISTS company_team (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  company_id UUID REFERENCES companies(id) ON DELETE CASCADE,
+  full_name TEXT NOT NULL,
+  email TEXT NOT NULL,
+  role TEXT NOT NULL,
+  department TEXT DEFAULT 'Talent Acquisition',
+  status TEXT NOT NULL DEFAULT 'Pending',
+  token_hash TEXT,
+  expires_at TIMESTAMPTZ,
+  last_error TEXT,
+  email_message_id TEXT,
+  invited_by UUID,
+  invited_at TIMESTAMPTZ DEFAULT NOW(),
+  joined_at TIMESTAMPTZ
+);
+
+CREATE INDEX IF NOT EXISTS idx_company_team_company_id ON company_team(company_id);
+CREATE INDEX IF NOT EXISTS idx_company_team_token_hash ON company_team(token_hash);
 
 
 -- 7. PROFESSIONAL SOCIAL FEED (POSTS, ATTACHMENTS, INTERACTIONS, FOLLOWS, REPORTS)
