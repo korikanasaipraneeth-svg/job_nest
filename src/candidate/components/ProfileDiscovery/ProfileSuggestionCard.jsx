@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, Clock, ShieldCheck, UserPlus, X } from 'lucide-react';
+import { Briefcase, Check, Clock, ShieldCheck, UserPlus, X } from 'lucide-react';
 
 export default function ProfileSuggestionCard({
   person,
@@ -93,6 +93,10 @@ export default function ProfileSuggestionCard({
           <p className="pd-headline" title={headlineText}>
             {headlineText}
           </p>
+          <div className="pd-member-badge">
+            <Briefcase size={13} className="pd-member-icon" aria-hidden="true" />
+            <span>{person.roleLabel || 'JobNest Member'}</span>
+          </div>
         </div>
 
         <div className="pd-mutual">

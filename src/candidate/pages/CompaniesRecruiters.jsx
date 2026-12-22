@@ -14,10 +14,12 @@ import {
   Search,
   MapPin,
   Briefcase,
+  ArrowRight,
 } from 'lucide-react';
 import { useCandidateAuth } from '../context/CandidateAuthContext';
 import PeopleYouMayKnowSection from '../components/ProfileDiscovery/PeopleYouMayKnowSection';
 import ProfileSuggestionCard from '../components/ProfileDiscovery/ProfileSuggestionCard';
+import CompanyCard from '../../components/ui/CompanyCard';
 
 const BADGE_STYLES = {
   INTERNSHIP: { bg: '#E8F7EE', color: '#16834A', border: '#B8E7C9', label: 'INTERNSHIP' },
@@ -305,44 +307,44 @@ export default function CompaniesRecruiters() {
             )}
 
             {/* Suggested Companies */}
-            <div className="cp-card" style={{ padding: 18 }}>
-              <h3 style={{ fontSize: 16, fontWeight: 700, margin: '0 0 12px' }}>Suggested Companies</h3>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 14 }}>
-                {companies.map((comp) => (
-                  <div key={comp.id} style={{ padding: 14, border: '1px solid var(--cp-border)', borderRadius: 14, background: '#fff', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 10 }}>
-                    <div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                          <div style={{ width: 32, height: 32, borderRadius: 8, background: '#EEF2FF', color: '#4338CA', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800 }}>
-                            {(comp.name || 'C').slice(0, 2).toUpperCase()}
-                          </div>
-                          <div>
-                            <div style={{ fontWeight: 700, fontSize: 14.5 }}>{comp.name}</div>
-                            <div style={{ fontSize: 12, color: '#64748B' }}>{comp.industry}</div>
-                          </div>
-                        </div>
-                        {comp.openJobsCount > 0 && <StatusTag type="HIRING" />}
-                      </div>
-                      <p style={{ fontSize: 12.5, color: '#475569', margin: '6px 0' }}>{comp.description}</p>
-                      <div style={{ fontSize: 12, color: '#64748B', display: 'flex', justifyContent: 'space-between' }}>
-                        <span>{comp.employees || '1,000+'} employees</span>
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                          <Briefcase size={12} /> {comp.openJobsCount} Open Jobs
-                        </span>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => handleFollow(comp.id, comp.name, 'COMPANY')}
-                      className={`cp-btn cp-btn-sm ${comp.isFollowing ? 'cp-btn-secondary' : 'cp-btn-primary'}`}
-                      style={{ borderRadius: 999 }}
-                    >
-                      {comp.isFollowing ? `Following (${comp.followersCount})` : 'Follow'}
-                    </button>
+            <section className="jn-sc-section">
+              <div className="jn-sc-header">
+                <div className="jn-sc-header-left">
+                  <div className="jn-sc-icon-box" aria-hidden="true">
+                    <Building2 size={22} />
                   </div>
-                ))}
+                  <div className="jn-sc-divider" aria-hidden="true" />
+                  <div>
+                    <h3 className="jn-sc-title">Suggested Companies</h3>
+                    <p className="jn-sc-subtitle">Discover top companies hiring right now</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="jn-sc-view-all"
+                  onClick={() => setSidebarTab('companies')}
+                >
+                  <span>View All</span>
+                  <ArrowRight size={15} />
+                </button>
               </div>
-            </div>
+
+              {companies.length === 0 ? (
+                <div className="cp-card" style={{ padding: 24, textAlign: 'center', color: 'var(--cp-text-muted)' }}>
+                  No companies match your search.
+                </div>
+              ) : (
+                <div className="jn-sc-grid">
+                  {companies.map((comp) => (
+                    <CompanyCard
+                      key={comp.id}
+                      company={comp}
+                      onFollow={(c) => handleFollow(c.id, c.name, 'COMPANY')}
+                    />
+                  ))}
+                </div>
+              )}
+            </section>
           </>
         )}
       </div>
