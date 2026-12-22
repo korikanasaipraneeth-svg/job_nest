@@ -77,7 +77,7 @@ export default function DashboardHome() {
           <br />
           with confidence
         </h1>
-        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 12, maxWidth: 880, margin: '0 auto' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 12, maxWidth: 920, margin: '0 auto' }}>
           {quickPills.map((item) => {
             const Icon = item.icon;
             return (
@@ -86,10 +86,11 @@ export default function DashboardHome() {
                 type="button"
                 onClick={() => navigate(item.to)}
                 style={{
-                  display: 'inline-flex',
+                  display: 'flex',
                   alignItems: 'center',
+                  justifyContent: 'space-between',
                   gap: 10,
-                  padding: '10px 16px',
+                  padding: '12px 16px',
                   background: '#FFFFFF',
                   border: '1px solid var(--cp-border)',
                   borderRadius: 12,
@@ -98,6 +99,8 @@ export default function DashboardHome() {
                   color: 'var(--cp-text)',
                   cursor: 'pointer',
                   boxShadow: 'var(--cp-shadow)',
+                  textAlign: 'left',
+                  transition: 'transform 0.15s ease, box-shadow 0.15s ease',
                 }}
               >
                 <span style={{ width: 28, height: 28, borderRadius: '50%', background: item.bg, color: item.color, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -245,19 +248,18 @@ export default function DashboardHome() {
                 <div
                   key={job.id}
                   style={{
-                    minWidth: 280,
-                    flex: '0 0 280px',
+                    minWidth: 264,
+                    flex: '0 0 264px',
                     scrollSnapAlign: 'start',
                     padding: 16,
                     display: 'flex',
                     flexDirection: 'column',
                     justifyContent: 'space-between',
-                    gap: 14,
-                    background: 'rgba(255, 255, 255, 0.88)',
-                    backdropFilter: 'blur(12px)',
-                    border: '1px solid rgba(226, 232, 240, 0.9)',
-                    borderRadius: 18,
-                    boxShadow: '0 10px 28px rgba(15, 23, 42, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.9)',
+                    gap: 12,
+                    background: '#FFFFFF',
+                    border: '1px solid var(--cp-border)',
+                    borderRadius: 14,
+                    boxShadow: 'var(--cp-shadow)',
                   }}
                 >
                   <div>
