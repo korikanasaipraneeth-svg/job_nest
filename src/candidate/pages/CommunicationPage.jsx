@@ -57,31 +57,6 @@ export default function CommunicationPage() {
           </div>
         )}
       </div>
-
-      <div className="cp-grid-2">
-        <div className="cp-card">
-          <h2 style={{ fontSize: 17, fontWeight: 700, marginBottom: 12 }}>Job Alerts</h2>
-          <form onSubmit={createAlert} style={{ display: 'flex', gap: 8, marginBottom: 14 }}>
-            <input className="cp-input" placeholder="e.g., React Developer, Bengaluru" value={keywords} onChange={(e) => setKeywords(e.target.value)} />
-            <button type="submit" className="cp-btn cp-btn-primary"><Plus size={16} /> Add</button>
-          </form>
-          {data.jobAlerts.map((a) => (
-            <div key={a.id} style={{ padding: 10, border: '1px solid var(--cp-border)', borderRadius: 8, marginBottom: 8, fontSize: 13 }}>
-              <strong>{a.keywords}</strong> • {a.frequency}
-            </div>
-          ))}
-        </div>
-
-        <div className="cp-card">
-          <h2 style={{ fontSize: 17, fontWeight: 700, marginBottom: 8 }}>Referral Program</h2>
-          <p style={{ fontSize: 13, color: 'var(--cp-text-muted)', marginBottom: 12 }}>
-            Invite peers to JobNest using your personal referral code:
-          </p>
-          <div style={{ padding: 12, background: '#FEF2F2', border: '1px dashed var(--cp-primary)', borderRadius: 8, fontWeight: 700, color: 'var(--cp-primary)', textAlign: 'center' }}>
-            {candidate?.referralCode || 'JN-CANDIDATE'}
-          </div>
-        </div>
-      </div>
     </div>
   );
 }
