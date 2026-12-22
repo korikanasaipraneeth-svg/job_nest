@@ -16,6 +16,11 @@ import {
   UserCheck,
   Send,
   CornerDownRight,
+  ArrowUpRight,
+  MapPin,
+  Clock,
+  Wallet,
+  Building2,
 } from 'lucide-react';
 
 const POST_TYPE_LABELS = {
@@ -70,11 +75,15 @@ export default function FeedPostCard({
   const [editingCommentId, setEditingCommentId] = useState(null);
   const [editingCommentText, setEditingCommentText] = useState('');
   const [actionNotice, setActionNotice] = useState('');
+  const [expanded, setExpanded] = useState(false);
+  const [pendingAction, setPendingAction] = useState(null);
 
   const isOwner = currentUserId && post.authorId === currentUserId;
   const initial = (post.authorName || 'U').charAt(0).toUpperCase();
 
   const handleLike = async () => {
+    if (pendingAction === 'like') return;
+    setPendingAction('like');
     try {
       const res = await apiFetch(`/api/feed/posts/${post.id}/like`, { method: 'POST' });
       onPostUpdated?.({
@@ -83,16 +92,26 @@ export default function FeedPostCard({
         likesCount: res.likesCount,
       });
     } catch {
-      // ignore
+      setActionNotice('Could not update like. Please try again.');
+      setTimeout(() => setActionNotice(''), 2500);
+    } finally {
+      setPendingAction(null);
     }
   };
 
   const handleSave = async () => {
+    if (pendingAction === 'save') return;
+    setPendingAction('save');
     try {
       const res = await apiFetch(`/api/feed/posts/${post.id}/save`, { method: 'POST' });
       onPostUpdated?.({ ...post, isSaved: res.isSaved });
+      setActionNotice(res.isSaved ? 'Post saved to your bookmarks' : 'Removed from saved');
+      setTimeout(() => setActionNotice(''), 2000);
     } catch {
-      // ignore
+      setActionNotice('Could not save post. Please try again.');
+      setTimeout(() => setActionNotice(''), 2500);
+    } finally {
+      setPendingAction(null);
     }
   };
 
@@ -367,7 +386,31 @@ export default function FeedPostCard({
         </div>
       ) : (
         <div className="cp-feed-post-content">
-          {renderContentWithHashtags(post.content)}
+          {post.content && post.content.length > 260 && !expanded ? (
+            <>
+              {renderContentWithHashtags(`${post.content.slice(0, 260)}...`)}
+              <button
+                type="button"
+                className="cp-feed-see-more"
+                onClick={() => setExpanded(true)}
+              >
+                See more
+              </button>
+            </>
+          ) : (
+            <>
+              {renderContentWithHashtags(post.content)}
+              {post.content && post.content.length > 260 && (
+                <button
+                  type="button"
+                  className="cp-feed-see-more"
+                  onClick={() => setExpanded(false)}
+                >
+                  Show less
+                </button>
+              )}
+            </>
+          )}
         </div>
       )}
 
@@ -399,26 +442,86 @@ export default function FeedPostCard({
         </a>
       )}
 
-      {/* JOB ATTACHMENT */}
+      {/* EMBEDDED JOB CARD (LinkedIn Reference Style) */}
       {post.jobAttachment && (
-        <div className="cp-feed-job-card">
-          <div>
-            <div className="cp-feed-job-title">
-              <Briefcase size={15} color="var(--cp-primary)" />
-              <strong>{post.jobAttachment.title}</strong>
+        <div
+          className="cp-feed-job-card"
+          role="button"
+          tabIndex={0}
+          onClick={() =>
+            navigate(
+              post.jobAttachment.jobId
+                ? `/candidate/jobs?jobId=${encodeURIComponent(post.jobAttachment.jobId)}`
+                : '/candidate/jobs'
+            )
+          }
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              navigate(
+                post.jobAttachment.jobId
+                  ? `/candidate/jobs?jobId=${encodeURIComponent(post.jobAttachment.jobId)}`
+                  : '/candidate/jobs'
+              );
+            }
+          }}
+        >
+          <div className="cp-feed-job-top">
+            <div className="cp-feed-job-icon-box">
+              <Briefcase size={18} />
             </div>
-            <div className="cp-feed-job-meta">
-              {post.jobAttachment.location} • {post.jobAttachment.workMode || 'Hybrid'} •{' '}
-              {post.jobAttachment.salary}
+            <div className="cp-feed-job-info">
+              <div className="cp-feed-job-title">
+                <strong>{post.jobAttachment.title}</strong>
+              </div>
+              <div className="cp-feed-job-meta">
+                <span>
+                  <MapPin size={13} /> {post.jobAttachment.location || 'Remote'}
+                </span>
+                <span>•</span>
+                <span>{post.jobAttachment.workMode || 'Hybrid'}</span>
+                <span>•</span>
+                <span>
+                  <Clock size={13} /> {post.jobAttachment.employmentType || 'Full time'}
+                </span>
+              </div>
             </div>
           </div>
-          <button
-            type="button"
-            className="cp-btn cp-btn-primary cp-btn-sm"
-            onClick={() => navigate('/candidate/jobs')}
-          >
-            View Job
-          </button>
+
+          {(post.jobAttachment.salary || post.hashtags?.length > 0) && (
+            <div className="cp-feed-job-details">
+              {post.jobAttachment.salary && (
+                <div className="cp-feed-job-salary">
+                  <span className="cp-feed-job-salary-label">Remuneration</span>
+                  <strong>
+                    <Wallet size={14} /> {post.jobAttachment.salary}
+                  </strong>
+                </div>
+              )}
+              <div className="cp-feed-job-actions" onClick={(e) => e.stopPropagation()}>
+                <button
+                  type="button"
+                  className="cp-btn cp-btn-secondary cp-btn-sm"
+                  onClick={() => navigate('/candidate/communication')}
+                >
+                  <MessageSquare size={14} /> Message
+                </button>
+                <button
+                  type="button"
+                  className="cp-btn cp-btn-primary cp-btn-sm cp-feed-view-job-btn"
+                  onClick={() =>
+                    navigate(
+                      post.jobAttachment.jobId
+                        ? `/candidate/jobs?jobId=${encodeURIComponent(post.jobAttachment.jobId)}`
+                        : '/candidate/jobs'
+                    )
+                  }
+                >
+                  View Job <ArrowUpRight size={14} />
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       )}
 

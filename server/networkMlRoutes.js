@@ -19,6 +19,68 @@ export function normalizeSkill(skill = '') {
   return SKILL_SYNONYMS[s] || s;
 }
 
+/**
+ * Computes cosine similarity between two text strings using term-frequency vectors.
+ */
+export function computeCosineTextSimilarity(textA = '', textB = '') {
+  const tokenize = (t) =>
+    String(t)
+      .toLowerCase()
+      .split(/\W+/)
+      .filter((w) => w.length > 2);
+  const tokensA = tokenize(textA);
+  const tokensB = tokenize(textB);
+  if (!tokensA.length || !tokensB.length) return 0;
+
+  const freqA = new Map();
+  const freqB = new Map();
+  for (const t of tokensA) freqA.set(t, (freqA.get(t) || 0) + 1);
+  for (const t of tokensB) freqB.set(t, (freqB.get(t) || 0) + 1);
+
+  let dot = 0;
+  let normA = 0;
+  let normB = 0;
+  for (const [term, countA] of freqA.entries()) {
+    normA += countA * countA;
+    if (freqB.has(term)) dot += countA * freqB.get(term);
+  }
+  for (const countB of freqB.values()) {
+    normB += countB * countB;
+  }
+  if (!normA || !normB) return 0;
+  return dot / (Math.sqrt(normA) * Math.sqrt(normB));
+}
+
+/**
+ * Computes an explainable ML match score (0-99%) between a candidate and a job posting.
+ */
+export function computeJobMatchScore(candidate = {}, job = {}) {
+  const candSkills = new Set((candidate.skills || []).map(normalizeSkill).filter(Boolean));
+  const jobSkills = new Set((job.skills || job.requirements || []).map(normalizeSkill).filter(Boolean));
+  const matchedSkills = [...candSkills].filter((s) => jobSkills.has(s));
+  const skillScore = jobSkills.size ? matchedSkills.length / jobSkills.size : 0.4;
+
+  const textSim = computeCosineTextSimilarity(
+    `${candidate.headline || ''} ${candidate.bio || ''} ${(candidate.skills || []).join(' ')}`,
+    `${job.title || ''} ${job.description || ''} ${(job.skills || []).join(' ')}`
+  );
+
+  const candLoc = String(candidate.location || '').toLowerCase().split(',')[0].trim();
+  const jobLoc = String(job.location || '').toLowerCase().split(',')[0].trim();
+  const isRemote = String(job.workMode || '').toLowerCase().includes('remote');
+  const locScore = isRemote || (candLoc && jobLoc && (candLoc.includes(jobLoc) || jobLoc.includes(candLoc))) ? 1 : 0.2;
+
+  const raw = skillScore * 0.5 + textSim * 0.35 + locScore * 0.15;
+  const percent = Math.min(99, Math.max(35, Math.round(raw * 100)));
+  return {
+    matchPercent: percent,
+    matchedSkills,
+    reason: matchedSkills.length
+      ? `Matches ${matchedSkills.length} key skill${matchedSkills.length > 1 ? 's' : ''}: ${matchedSkills.slice(0, 3).join(', ')}`
+      : 'Aligned with your profile & career trajectory',
+  };
+}
+
 export function computeProfileSimilarity(userA, userB, mutualCount = 0) {
   const skillsA = new Set((userA.skills || []).map(normalizeSkill).filter(Boolean));
   const skillsB = new Set((userB.skills || []).map(normalizeSkill).filter(Boolean));
@@ -648,6 +710,25 @@ export function createNetworkMlRouter({ readDb, writeDb, requireCandidateAuth, i
     });
     writeDb(db);
     res.status(201).json({ ok: true });
+  });
+
+  // 6. ML-Ranked Job Matches for Candidate
+  router.get('/job-matches', requireCandidateAuth, (req, res) => {
+    const db = ensureNetworkCollections(readDb());
+    const candidate = (db.candidates || []).find((c) => c.id === req.candidateId) || {};
+    const jobs = (db.jobs || []).filter((j) => j.status !== 'closed');
+    const ranked = jobs
+      .map((job) => {
+        const ml = computeJobMatchScore(candidate, job);
+        return {
+          ...job,
+          matchPercent: ml.matchPercent,
+          matchedSkills: ml.matchedSkills,
+          matchReason: ml.reason,
+        };
+      })
+      .sort((a, b) => b.matchPercent - a.matchPercent);
+    res.json({ jobs: ranked });
   });
 
   return router;
