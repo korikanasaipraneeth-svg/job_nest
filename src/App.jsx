@@ -43,6 +43,7 @@ import whyJobnestImg from './assets/why-jobnest.jpg';
 import { PageTransition } from './components/PageTransition';
 import { TypewriterText } from './components/TypewriterText';
 import { useJobNestAnimations } from './hooks/useJobNestAnimations';
+import PopupAdModal from './components/PopupAdModal';
 import './App.css';
 
 const POPULAR_SEARCHES = [
@@ -1369,6 +1370,7 @@ export default function App() {
           {toastMessage}
         </div>
       )}
+      <PopupAdModal />
     </div>
   );
 }

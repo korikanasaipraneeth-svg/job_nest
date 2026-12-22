@@ -1,5 +1,12 @@
 import express from 'express';
 import crypto from 'crypto';
+import {
+  buildDemoAdvertisements,
+  ensureAdvertisementCollections,
+  isValidDestinationUrl,
+  saveUploadedAdImage,
+  syncAdvertisementStatuses,
+} from './advertisementRoutes.js';
 import os from 'os';
 
 const ADMIN_ROLES = [
@@ -398,45 +405,194 @@ export function createSuperAdminRouter({
     res.status(201).json({ quiz });
   });
 
-  // 12. ADVERTISEMENTS
+  // 12. ADVERTISEMENTS (Complete Flash Advertisement Management System)
   router.get('/advertisements', requireSuperAdminAuth, (req, res) => {
     const db = ensureSuperAdminCollections(readDb());
-    res.json({ advertisements: db.advertisements });
+    const changed = syncAdvertisementStatuses(db);
+    if (changed) writeDb(db);
+
+    let list = [...db.advertisements];
+    const { status, type, placement, search } = req.query;
+    if (status && status !== 'All') {
+      list = list.filter((a) => a.status === status);
+    }
+    if (type && type !== 'All') {
+      list = list.filter((a) => a.advertisementType === type);
+    }
+    if (placement && placement !== 'All') {
+      list = list.filter((a) => Array.isArray(a.placements) && a.placements.includes(placement));
+    }
+    if (search) {
+      const q = String(search).toLowerCase();
+      list = list.filter(
+        (a) =>
+          (a.advertisementName || '').toLowerCase().includes(q) ||
+          (a.title || '').toLowerCase().includes(q) ||
+          (a.companyName || '').toLowerCase().includes(q)
+      );
+    }
+    res.json({ advertisements: list, settings: db.advertisementSettings });
+  });
+
+  router.get('/advertisements/analytics', requireSuperAdminAuth, (req, res) => {
+    const db = ensureSuperAdminCollections(readDb());
+    syncAdvertisementStatuses(db);
+    const ads = db.advertisements;
+    const totalAds = ads.length;
+    const activeAds = ads.filter((a) => a.status === 'Active').length;
+    const scheduledAds = ads.filter((a) => a.status === 'Scheduled').length;
+    const expiredAds = ads.filter((a) => a.status === 'Expired').length;
+    const draftAds = ads.filter((a) => a.status === 'Draft').length;
+    const totalImpressions = ads.reduce((sum, a) => sum + (a.impressions || 0), 0);
+    const totalClicks = ads.reduce((sum, a) => sum + (a.clicks || 0), 0);
+    const totalUniqueClicks = ads.reduce((sum, a) => sum + (a.uniqueClicks || 0), 0);
+    const ctr = totalImpressions > 0 ? Number(((totalClicks / totalImpressions) * 100).toFixed(2)) : 0;
+
+    const performance = ads.map((a) => ({
+      id: a.id,
+      advertisementName: a.advertisementName || a.title,
+      companyName: a.companyName || a.advertiser || '—',
+      advertisementType: a.advertisementType || 'Flash Offer',
+      status: a.status,
+      impressions: a.impressions || 0,
+      clicks: a.clicks || 0,
+      uniqueClicks: a.uniqueClicks || 0,
+      ctr: a.impressions > 0 ? Number((((a.clicks || 0) / a.impressions) * 100).toFixed(2)) : 0,
+      isDemo: Boolean(a.isDemo),
+    }));
+
+    res.json({
+      summary: {
+        totalAds,
+        activeAds,
+        scheduledAds,
+        expiredAds,
+        draftAds,
+        totalImpressions,
+        totalClicks,
+        totalUniqueClicks,
+        ctr,
+      },
+      performance,
+    });
+  });
+
+  router.get('/advertisements/settings', requireSuperAdminAuth, (req, res) => {
+    const db = ensureSuperAdminCollections(readDb());
+    ensureAdvertisementCollections(db);
+    res.json({ settings: db.advertisementSettings });
+  });
+
+  router.patch('/advertisements/settings', requireSuperAdminAuth, (req, res) => {
+    const db = ensureSuperAdminCollections(readDb());
+    ensureAdvertisementCollections(db);
+    const allowed = ['enabled', 'timezone', 'popupDelayMs', 'defaultFrequency', 'allowDemoData'];
+    for (const key of allowed) {
+      if (req.body[key] !== undefined) {
+        db.advertisementSettings[key] = req.body[key];
+      }
+    }
+    writeDb(db);
+    res.json({ settings: db.advertisementSettings });
+  });
+
+  router.post('/advertisements/upload', requireSuperAdminAuth, (req, res) => {
+    try {
+      const { dataUrl, prefix } = req.body;
+      const url = saveUploadedAdImage(dataUrl, prefix || 'ad');
+      res.json({ url });
+    } catch (err) {
+      res.status(400).json({ error: err.message || 'Image upload failed.' });
+    }
+  });
+
+  router.delete('/advertisements/demo', requireSuperAdminAuth, (req, res) => {
+    const db = ensureSuperAdminCollections(readDb());
+    ensureAdvertisementCollections(db);
+    const before = db.advertisements.length;
+    db.advertisements = db.advertisements.filter((a) => !a.isDemo);
+    writeDb(db);
+    res.json({ removed: before - db.advertisements.length });
+  });
+
+  router.post('/advertisements/seed-demo', requireSuperAdminAuth, (req, res) => {
+    const db = ensureSuperAdminCollections(readDb());
+    ensureAdvertisementCollections(db);
+    const existingIds = new Set(db.advertisements.map((a) => a.id));
+    const demos = buildDemoAdvertisements().filter((d) => !existingIds.has(d.id));
+    db.advertisements = [...demos, ...db.advertisements];
+    writeDb(db);
+    res.json({ added: demos.length });
   });
 
   router.post('/advertisements', requireSuperAdminAuth, (req, res) => {
-    const {
-      title,
-      subtitle,
-      advertiser,
-      highlightText,
-      detailLeft,
-      detailRight,
-      ctaText,
-      ctaUrl,
-      deadlineText,
-      placement,
-    } = req.body;
-    if (!title || !advertiser) {
-      return res.status(400).json({ error: 'Title and advertiser are required.' });
+    const body = req.body || {};
+    const title = String(body.title || '').trim();
+    const companyName = String(body.companyName || body.advertiser || '').trim();
+    const destinationUrl = String(body.destinationUrl || body.ctaUrl || '').trim();
+
+    if (!title || !companyName) {
+      return res.status(400).json({ error: 'Advertisement Title and Company Name are required.' });
     }
+    if (!isValidDestinationUrl(destinationUrl)) {
+      return res.status(400).json({ error: 'A valid internal (/...) or http(s):// Destination URL is required.' });
+    }
+    if (body.externalUrl && !isValidDestinationUrl(body.externalUrl)) {
+      return res.status(400).json({ error: 'External Website URL must be a valid http(s):// URL.' });
+    }
+
+    const startDt = body.startDatetime ? new Date(body.startDatetime) : new Date();
+    const durationDays = Math.max(1, Number(body.durationDays) || 7);
+    const expiryDt = body.expiryDatetime
+      ? new Date(body.expiryDatetime)
+      : new Date(startDt.getTime() + durationDays * 86400000);
+
+    if (expiryDt <= startDt) {
+      return res.status(400).json({ error: 'Expiry date/time must be after start date/time.' });
+    }
+
+    let status = body.status || 'Active';
+    if (status === 'Active' && startDt.getTime() > Date.now()) {
+      status = 'Scheduled';
+    }
+
     const db = ensureSuperAdminCollections(readDb());
+    ensureAdvertisementCollections(db);
+    const nowIso = new Date().toISOString();
+
     const ad = {
       id: `ad-${crypto.randomUUID()}`,
+      advertisementName: String(body.advertisementName || title).trim(),
       title,
-      subtitle: subtitle || '',
-      advertiser,
-      highlightText: highlightText || '',
-      detailLeft: detailLeft || '',
-      detailRight: detailRight || '',
-      ctaText: ctaText || 'Learn More',
-      ctaUrl: ctaUrl || '/candidate/jobs',
-      deadlineText: deadlineText || '',
-      placement: placement || 'Popup',
-      status: 'Active',
+      companyName,
+      companyLogo: body.companyLogo || '',
+      bannerImage: body.bannerImage || '',
+      description: String(body.description || '').trim(),
+      highlights: Array.isArray(body.highlights) ? body.highlights : [],
+      ctaText: String(body.ctaText || 'Explore Opportunities').trim(),
+      destinationUrl,
+      externalUrl: String(body.externalUrl || '').trim(),
+      advertisementType: body.advertisementType || 'Flash Offer',
+      placements: Array.isArray(body.placements) && body.placements.length > 0
+        ? body.placements
+        : ['Landing Page Flash Popup'],
+      startDatetime: startDt.toISOString(),
+      expiryDatetime: expiryDt.toISOString(),
+      durationDays,
+      displayFrequency: body.displayFrequency || 'once_per_session',
+      maxDisplayCount: Math.max(1, Number(body.maxDisplayCount) || 1),
+      priority: Number(body.priority) || 50,
+      status,
+      isDemo: Boolean(body.isDemo),
       impressions: 0,
       clicks: 0,
+      uniqueClicks: 0,
+      clickVisitors: [],
+      createdBy: req.superAdmin?.email || 'Super Admin',
+      createdAt: nowIso,
+      updatedAt: nowIso,
     };
+
     db.advertisements.unshift(ad);
     writeDb(db);
     res.status(201).json({ ad });
@@ -444,21 +600,53 @@ export function createSuperAdminRouter({
 
   router.patch('/advertisements/:id', requireSuperAdminAuth, (req, res) => {
     const db = ensureSuperAdminCollections(readDb());
+    ensureAdvertisementCollections(db);
     const idx = db.advertisements.findIndex((a) => a.id === req.params.id);
     if (idx === -1) return res.status(404).json({ error: 'Advertisement not found.' });
+
+    if (req.body.destinationUrl !== undefined && !isValidDestinationUrl(req.body.destinationUrl)) {
+      return res.status(400).json({ error: 'Invalid Destination URL.' });
+    }
+    if (req.body.externalUrl && !isValidDestinationUrl(req.body.externalUrl)) {
+      return res.status(400).json({ error: 'Invalid External Website URL.' });
+    }
+
     const allowedAdFields = [
-      'title', 'subtitle', 'advertiser', 'highlightText', 'detailLeft',
-      'detailRight', 'ctaText', 'ctaUrl', 'deadlineText', 'placement', 'status',
+      'advertisementName', 'title', 'companyName', 'companyLogo', 'bannerImage',
+      'description', 'highlights', 'ctaText', 'destinationUrl', 'externalUrl',
+      'advertisementType', 'placements', 'startDatetime', 'expiryDatetime',
+      'durationDays', 'displayFrequency', 'maxDisplayCount', 'priority', 'status',
     ];
     for (const key of allowedAdFields) {
-      if (req.body[key] !== undefined) db.advertisements[idx][key] = req.body[key];
+      if (req.body[key] !== undefined) {
+        db.advertisements[idx][key] = req.body[key];
+      }
     }
+    db.advertisements[idx].updatedAt = new Date().toISOString();
+    syncAdvertisementStatuses(db);
     writeDb(db);
     res.json({ ad: db.advertisements[idx] });
   });
 
+  router.post('/advertisements/:id/extend', requireSuperAdminAuth, (req, res) => {
+    const db = ensureSuperAdminCollections(readDb());
+    ensureAdvertisementCollections(db);
+    const ad = db.advertisements.find((a) => a.id === req.params.id);
+    if (!ad) return res.status(404).json({ error: 'Advertisement not found.' });
+
+    const days = Math.max(1, Number(req.body?.days) || 7);
+    const baseMs = Math.max(Date.now(), new Date(ad.expiryDatetime || Date.now()).getTime());
+    ad.expiryDatetime = new Date(baseMs + days * 86400000).toISOString();
+    ad.durationDays = (ad.durationDays || 0) + days;
+    if (ad.status === 'Expired') ad.status = 'Active';
+    ad.updatedAt = new Date().toISOString();
+    writeDb(db);
+    res.json({ ad });
+  });
+
   router.delete('/advertisements/:id', requireSuperAdminAuth, (req, res) => {
     const db = ensureSuperAdminCollections(readDb());
+    ensureAdvertisementCollections(db);
     db.advertisements = db.advertisements.filter((a) => a.id !== req.params.id);
     writeDb(db);
     res.json({ deleted: true });

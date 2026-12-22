@@ -15,6 +15,11 @@ import { createResumeRouter } from './resumeRoutes.js';
 import { createNetworkMlRouter } from './networkMlRoutes.js';
 import { createMessagingRouter } from './messagingRoutes.js';
 import { createFeedRouter } from './feedRoutes.js';
+import {
+  ensureAdvertisementCollections,
+  getEligibleAdvertisements,
+  syncAdvertisementStatuses,
+} from './advertisementRoutes.js';
 import { initPostgresSchema, checkPostgresHealth, closePostgresPool } from './db/postgres.js';
 import { requestIdMiddleware, payloadMonitorMiddleware, requestTimeoutMiddleware } from './middleware/infra.js';
 import { globalApiRateLimit, sqlInjectionGuardMiddleware } from './middleware/security.js';
@@ -364,36 +369,58 @@ app.get('/api/health', async (_req, res) => {
   res.json({ status: 'ok', service: 'jobnest-portal-api', postgres: pg });
 });
 
-// PUBLIC POPUP ADVERTISEMENTS (managed by Super Admin)
+// Serve uploaded advertisement images
+app.use('/uploads/ads', express.static(path.join(__dirname, 'uploads', 'ads')));
+
+// PUBLIC POPUP & PLACEMENT ADVERTISEMENTS (managed by Super Admin)
+app.get('/api/advertisements/eligible', (req, res) => {
+  const placement = String(req.query.placement || 'Landing Page Flash Popup');
+  const db = readDb();
+  const changed = syncAdvertisementStatuses(db);
+  if (changed) writeDb(db);
+  const eligible = getEligibleAdvertisements(db, placement);
+  res.json({
+    ad: eligible[0] || null,
+    ads: eligible,
+    settings: db.advertisementSettings || { enabled: true, popupDelayMs: 700 },
+  });
+});
+
 app.get('/api/advertisements/popup', (_req, res) => {
   const db = readDb();
-  const ads = Array.isArray(db.advertisements) ? db.advertisements : [];
-  const activePopup =
-    ads.find((a) => a.status === 'Active' && (a.placement === 'Popup' || a.placement === 'All')) ||
-    null;
-  res.json({ ad: activePopup });
+  const changed = syncAdvertisementStatuses(db);
+  if (changed) writeDb(db);
+  const eligible = getEligibleAdvertisements(db, 'Landing Page Flash Popup');
+  res.json({
+    ad: eligible[0] || null,
+    settings: db.advertisementSettings || { enabled: true, popupDelayMs: 700 },
+  });
 });
 
 app.post('/api/advertisements/:id/impression', (req, res) => {
   const db = readDb();
-  if (Array.isArray(db.advertisements)) {
-    const ad = db.advertisements.find((a) => a.id === req.params.id);
-    if (ad) {
-      ad.impressions = (ad.impressions || 0) + 1;
-      writeDb(db);
-    }
+  ensureAdvertisementCollections(db);
+  const ad = db.advertisements.find((a) => a.id === req.params.id);
+  if (ad) {
+    ad.impressions = (ad.impressions || 0) + 1;
+    writeDb(db);
   }
   res.json({ ok: true });
 });
 
 app.post('/api/advertisements/:id/click', (req, res) => {
   const db = readDb();
-  if (Array.isArray(db.advertisements)) {
-    const ad = db.advertisements.find((a) => a.id === req.params.id);
-    if (ad) {
-      ad.clicks = (ad.clicks || 0) + 1;
-      writeDb(db);
+  ensureAdvertisementCollections(db);
+  const ad = db.advertisements.find((a) => a.id === req.params.id);
+  if (ad) {
+    ad.clicks = (ad.clicks || 0) + 1;
+    const visitorId = String(req.body?.visitorId || req.ip || 'anon').slice(0, 64);
+    if (!Array.isArray(ad.clickVisitors)) ad.clickVisitors = [];
+    if (!ad.clickVisitors.includes(visitorId)) {
+      if (ad.clickVisitors.length < 5000) ad.clickVisitors.push(visitorId);
+      ad.uniqueClicks = (ad.uniqueClicks || 0) + 1;
     }
+    writeDb(db);
   }
   res.json({ ok: true });
 });
