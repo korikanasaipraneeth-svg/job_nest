@@ -25,10 +25,21 @@ export default function CompanyProfile() {
     industry: company?.industry || '',
     size: company?.size || '',
     location: company?.location || '',
+    foundedYear: company?.foundedYear || '',
+    companyType: company?.companyType || '',
+    tagline: company?.tagline || '',
     description: company?.description || '',
+    mission: company?.mission || '',
+    benefits: company?.benefits || ['Health Insurance', 'Flexible Hours', 'Learning & Development'],
+    linkedinUrl: company?.linkedinUrl || '',
+    careersUrl: company?.careersUrl || '',
+    hrEmail: company?.hrEmail || '',
+    hrPhone: company?.hrPhone || '',
+    hiringLead: company?.hiringLead || '',
     logoUrl: company?.logoUrl || '',
     bannerUrl: company?.bannerUrl || '',
   });
+  const [newBenefit, setNewBenefit] = useState('');
 
   const [posts, setPosts] = useState(() =>
     JSON.parse(localStorage.getItem('jobnest_company_posts') || '[]')
@@ -470,7 +481,10 @@ export default function CompanyProfile() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               {[
                 ['sec-general', 'General Information'],
-                ['sec-about', 'Company Description'],
+                ['sec-about', 'Description & Mission'],
+                ['sec-benefits', 'Culture & Benefits'],
+                ['sec-links', 'Social & Careers Links'],
+                ['sec-contact', 'Hiring Contact'],
               ].map(([id, label]) => (
                 <button
                   key={id}
@@ -557,23 +571,185 @@ export default function CompanyProfile() {
                     <option value="1000+ employees">1000+ employees</option>
                   </select>
                 </div>
+                <div className="cp-form-group">
+                  <label className="cp-label">Founded Year</label>
+                  <input
+                    className="cp-input"
+                    value={form.foundedYear}
+                    onChange={(e) => setForm({ ...form, foundedYear: e.target.value })}
+                    placeholder="e.g. 2012"
+                  />
+                </div>
+                <div className="cp-form-group">
+                  <label className="cp-label">Company Type</label>
+                  <select
+                    className="cp-input"
+                    value={form.companyType}
+                    onChange={(e) => setForm({ ...form, companyType: e.target.value })}
+                  >
+                    <option value="">Select company type</option>
+                    <option value="Public Company">Public Company</option>
+                    <option value="Private Limited">Private Limited</option>
+                    <option value="Startup">Startup</option>
+                    <option value="MNC / Enterprise">MNC / Enterprise</option>
+                    <option value="Non-Profit">Non-Profit</option>
+                  </select>
+                </div>
               </div>
             </div>
 
             <div id="sec-about" className="cp-card">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-                <h2 style={{ fontSize: 17, fontWeight: 700 }}>Company Description</h2>
+                <h2 style={{ fontSize: 17, fontWeight: 700 }}>Company Description &amp; Mission</h2>
                 <span style={{ fontSize: 12, color: 'var(--cp-text-muted)' }}>Visible to candidates</span>
               </div>
-              <div className="cp-form-group" style={{ marginBottom: 16 }}>
+              <div className="cp-form-group">
+                <label className="cp-label">Company Tagline</label>
+                <input
+                  className="cp-input"
+                  value={form.tagline}
+                  onChange={(e) => setForm({ ...form, tagline: e.target.value })}
+                  placeholder="e.g. Building the next generation of cloud & AI solutions"
+                />
+              </div>
+              <div className="cp-form-group">
                 <label className="cp-label">About the Company</label>
                 <textarea
                   className="cp-textarea"
-                  rows={5}
+                  rows={4}
                   value={form.description}
                   onChange={(e) => setForm({ ...form, description: e.target.value })}
                   placeholder="Describe your company mission, products, culture, and what makes it a great place to work..."
                 />
+              </div>
+              <div className="cp-form-group" style={{ marginBottom: 0 }}>
+                <label className="cp-label">Mission &amp; Vision</label>
+                <textarea
+                  className="cp-textarea"
+                  rows={3}
+                  value={form.mission}
+                  onChange={(e) => setForm({ ...form, mission: e.target.value })}
+                  placeholder="Share your long-term vision and core values..."
+                />
+              </div>
+            </div>
+
+            <div id="sec-benefits" className="cp-card">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+                <h2 style={{ fontSize: 17, fontWeight: 700 }}>Culture, Perks &amp; Benefits</h2>
+                <span style={{ fontSize: 12, color: 'var(--cp-text-muted)' }}>Attract top talent</span>
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
+                {(form.benefits || []).map((b, idx) => (
+                  <span
+                    key={`${b}-${idx}`}
+                    className="cp-badge cp-badge-primary"
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 12px', fontSize: 12.5 }}
+                  >
+                    {b}
+                    <button
+                      type="button"
+                      onClick={() => setForm({ ...form, benefits: form.benefits.filter((_, i) => i !== idx) })}
+                      style={{ border: 'none', background: 'transparent', color: 'inherit', cursor: 'pointer', fontWeight: 700, padding: 0 }}
+                    >
+                      ×
+                    </button>
+                  </span>
+                ))}
+              </div>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <input
+                  className="cp-input"
+                  value={newBenefit}
+                  onChange={(e) => setNewBenefit(e.target.value)}
+                  placeholder="Add a perk (e.g. Remote Work, Stock Options, Annual Bonus)"
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      const val = newBenefit.trim();
+                      if (val && !form.benefits.includes(val)) {
+                        setForm({ ...form, benefits: [...form.benefits, val] });
+                        setNewBenefit('');
+                      }
+                    }
+                  }}
+                />
+                <button
+                  type="button"
+                  className="cp-btn cp-btn-secondary"
+                  onClick={() => {
+                    const val = newBenefit.trim();
+                    if (val && !form.benefits.includes(val)) {
+                      setForm({ ...form, benefits: [...form.benefits, val] });
+                      setNewBenefit('');
+                    }
+                  }}
+                >
+                  Add
+                </button>
+              </div>
+            </div>
+
+            <div id="sec-links" className="cp-card">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+                <h2 style={{ fontSize: 17, fontWeight: 700 }}>Social &amp; Recruitment Links</h2>
+                <span style={{ fontSize: 12, color: 'var(--cp-text-muted)' }}>External presence</span>
+              </div>
+              <div className="cp-grid-2">
+                <div className="cp-form-group" style={{ marginBottom: 0 }}>
+                  <label className="cp-label">LinkedIn Page URL</label>
+                  <input
+                    className="cp-input"
+                    value={form.linkedinUrl}
+                    onChange={(e) => setForm({ ...form, linkedinUrl: e.target.value })}
+                    placeholder="https://linkedin.com/company/..."
+                  />
+                </div>
+                <div className="cp-form-group" style={{ marginBottom: 0 }}>
+                  <label className="cp-label">Careers Page URL</label>
+                  <input
+                    className="cp-input"
+                    value={form.careersUrl}
+                    onChange={(e) => setForm({ ...form, careersUrl: e.target.value })}
+                    placeholder="https://example.com/careers"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div id="sec-contact" className="cp-card">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+                <h2 style={{ fontSize: 17, fontWeight: 700 }}>Contact &amp; Hiring Team</h2>
+                <span style={{ fontSize: 12, color: 'var(--cp-text-muted)' }}>Recruitment point of contact</span>
+              </div>
+              <div className="cp-grid-2" style={{ marginBottom: 16 }}>
+                <div className="cp-form-group">
+                  <label className="cp-label">Primary Hiring Lead</label>
+                  <input
+                    className="cp-input"
+                    value={form.hiringLead}
+                    onChange={(e) => setForm({ ...form, hiringLead: e.target.value })}
+                    placeholder="e.g. Priya Sharma (Head of Talent)"
+                  />
+                </div>
+                <div className="cp-form-group">
+                  <label className="cp-label">HR / Recruitment Email</label>
+                  <input
+                    className="cp-input"
+                    value={form.hrEmail}
+                    onChange={(e) => setForm({ ...form, hrEmail: e.target.value })}
+                    placeholder="careers@company.com"
+                  />
+                </div>
+                <div className="cp-form-group" style={{ marginBottom: 0 }}>
+                  <label className="cp-label">Contact Phone</label>
+                  <input
+                    className="cp-input"
+                    value={form.hrPhone}
+                    onChange={(e) => setForm({ ...form, hrPhone: e.target.value })}
+                    placeholder="+91 98765 43210"
+                  />
+                </div>
               </div>
               <button type="submit" className="cp-btn cp-btn-primary" disabled={saving}>
                 <Save size={16} /> {saving ? 'Saving...' : 'Save Profile'}
