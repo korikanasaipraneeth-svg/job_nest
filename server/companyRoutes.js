@@ -1277,30 +1277,169 @@ export function createCompanyRouter({
   // 10. JOB MANAGEMENT
   router.get('/jobs', requireCompanyAuth, (req, res) => {
     const db = ensureCompanyCollections(readDb());
-    res.json({ jobs: db.jobs.filter((j) => j.companyId === req.companyId).reverse() });
+    const companyJobs = db.jobs.filter((j) => j.companyId === req.companyId);
+    const apps = db.applications || [];
+    const interviews = db.interviews || [];
+    const offers = db.offers || [];
+
+    const now = Date.now();
+    const sevenDaysMs = 7 * 24 * 60 * 60 * 1000;
+
+    const enriched = companyJobs.map((j) => {
+      const jobApps = apps.filter((a) => a.jobId === j.id);
+      const jobInterviews = interviews.filter((i) => i.jobId === j.id);
+      const jobOffers = offers.filter((o) => o.jobId === j.id);
+      const deadlineMs = j.applicationDeadline ? new Date(j.applicationDeadline).getTime() : null;
+      const isExpiringSoon = Boolean(
+        deadlineMs && deadlineMs > now && deadlineMs - now <= sevenDaysMs && j.status === 'Active'
+      );
+
+      return {
+        ...j,
+        totalApplications: jobApps.length,
+        newApplications: jobApps.filter((a) => !a.status || a.status === 'Applied' || a.status === 'New').length,
+        shortlistedCount: jobApps.filter((a) => a.status === 'Shortlisted').length,
+        interviewCount: jobInterviews.length,
+        offerCount: jobOffers.length,
+        hiredCount: jobApps.filter((a) => a.status === 'Hired').length,
+        isExpiringSoon,
+      };
+    });
+
+    const stats = {
+      totalJobs: enriched.length,
+      activeJobs: enriched.filter((j) => j.status === 'Active').length,
+      draftJobs: enriched.filter((j) => j.status === 'Draft').length,
+      closedJobs: enriched.filter((j) => ['Closed', 'Archived', 'Expired'].includes(j.status)).length,
+      totalApplications: enriched.reduce((acc, j) => acc + j.totalApplications, 0),
+      expiringSoon: enriched.filter((j) => j.isExpiringSoon).length,
+    };
+
+    const { search, status, department, category, employmentType, workMode, experienceLevel, sortBy = 'newest' } = req.query;
+    let filtered = [...enriched];
+
+    if (search) {
+      const q = String(search).toLowerCase();
+      filtered = filtered.filter(
+        (j) =>
+          (j.title || '').toLowerCase().includes(q) ||
+          (j.jobCode || j.id || '').toLowerCase().includes(q) ||
+          (j.department || '').toLowerCase().includes(q) ||
+          (j.location || '').toLowerCase().includes(q)
+      );
+    }
+    if (status && status !== 'All') filtered = filtered.filter((j) => j.status === status);
+    if (department && department !== 'All') filtered = filtered.filter((j) => j.department === department);
+    if (category && category !== 'All') filtered = filtered.filter((j) => j.category === category);
+    if (employmentType && employmentType !== 'All') filtered = filtered.filter((j) => j.employmentType === employmentType);
+    if (workMode && workMode !== 'All') filtered = filtered.filter((j) => j.workMode === workMode);
+    if (experienceLevel && experienceLevel !== 'All') filtered = filtered.filter((j) => j.experienceLevel === experienceLevel);
+
+    if (sortBy === 'oldest') {
+      filtered.sort((a, b) => new Date(a.createdAt || a.postedAt || 0) - new Date(b.createdAt || b.postedAt || 0));
+    } else if (sortBy === 'mostApplications') {
+      filtered.sort((a, b) => b.totalApplications - a.totalApplications);
+    } else if (sortBy === 'leastApplications') {
+      filtered.sort((a, b) => a.totalApplications - b.totalApplications);
+    } else if (sortBy === 'expiringSoon') {
+      filtered.sort((a, b) => new Date(a.applicationDeadline || '2099-12-31') - new Date(b.applicationDeadline || '2099-12-31'));
+    } else if (sortBy === 'alphabetical') {
+      filtered.sort((a, b) => (a.title || '').localeCompare(b.title || ''));
+    } else {
+      filtered.reverse();
+    }
+
+    res.json({ jobs: filtered, stats });
   });
 
   router.post('/jobs', requireCompanyAuth, requireRoles(['Company Owner', 'Company Admin', 'HR Manager', 'Talent Acquisition Manager', 'Recruiter']), (req, res) => {
-    const { title, location, workMode, employmentType, experience, salary, skills, description, status } = req.body;
+    const body = req.body || {};
+    const { title, description } = body;
     if (!title || !description) return res.status(400).json({ error: 'Job title and description are required.' });
+
+    const minSal = Number(body.minSalary) || 0;
+    const maxSal = Number(body.maxSalary) || 0;
+    if (minSal > 0 && maxSal > 0 && minSal > maxSal) {
+      return res.status(400).json({ error: 'Minimum salary cannot exceed maximum salary.' });
+    }
+
     const db = ensureCompanyCollections(readDb());
     const company = db.companies.find((c) => c.id === req.companyId);
+    const companyJobs = db.jobs.filter((j) => j.companyId === req.companyId);
+    const jobCode = `JOB-${new Date().getFullYear()}-${String(companyJobs.length + 1).padStart(4, '0')}`;
+    const now = new Date().toISOString();
+
+    const locationStr = body.location || [body.city, body.state, body.country].filter(Boolean).join(', ') || company?.location || 'India';
+    const salaryStr = body.salary || (minSal && maxSal ? `${body.currency || 'USD'} ${minSal.toLocaleString()} - ${maxSal.toLocaleString()}` : 'Competitive');
+    const expStr = body.experience || `${body.minExperience ?? 1}-${body.maxExperience ?? 3} years`;
 
     const job = {
       id: `job-${crypto.randomUUID()}`,
+      jobCode,
       companyId: req.companyId,
       company: company?.name || 'Company',
-      title: title.trim(),
-      location: location || company?.location || 'India',
-      workMode: workMode || 'Hybrid',
-      employmentType: employmentType || 'Full-time',
-      experience: experience || '1-3 years',
-      salary: salary || 'Competitive',
-      skills: Array.isArray(skills) ? skills : String(skills || '').split(',').map((s) => s.trim()).filter(Boolean),
-      description,
-      status: status || 'Active',
-      postedAt: new Date().toISOString().slice(0, 10),
+      title: String(title).trim(),
+      department: body.department || 'General',
+      category: body.category || 'Software & IT',
+      employmentType: body.employmentType || 'Full-time',
+      vacancies: Math.max(1, Number(body.vacancies) || 1),
+      recruiterAssigned: body.recruiterAssigned || req.companyUser?.name || req.companyUser?.email || '',
+      country: body.country || '',
+      state: body.state || '',
+      city: body.city || '',
+      location: locationStr,
+      workMode: body.workMode || 'Hybrid',
+      officeLocation: body.officeLocation || '',
+      travelRequirements: body.travelRequirements || 'None',
+      experienceLevel: body.experienceLevel || 'Mid-Level',
+      minExperience: Number(body.minExperience) || 0,
+      maxExperience: Number(body.maxExperience) || 0,
+      experience: expStr,
+      educationQualification: body.educationQualification || '',
+      requiredDegree: body.requiredDegree || '',
+      requiredCertifications: body.requiredCertifications || '',
+      industryExperience: body.industryExperience || '',
+      salaryType: body.salaryType || 'Annual',
+      minSalary: minSal,
+      maxSalary: maxSal,
+      currency: body.currency || 'USD',
+      salaryNegotiable: Boolean(body.salaryNegotiable),
+      additionalCompensation: body.additionalCompensation || '',
+      bonusIncentives: body.bonusIncentives || '',
+      salary: salaryStr,
+      skills: Array.isArray(body.skills) ? body.skills : String(body.skills || '').split(',').map((s) => s.trim()).filter(Boolean),
+      preferredSkills: Array.isArray(body.preferredSkills) ? body.preferredSkills : [],
+      softSkills: Array.isArray(body.softSkills) ? body.softSkills : [],
+      toolsTech: Array.isArray(body.toolsTech) ? body.toolsTech : [],
+      mandatoryQualifications: body.mandatoryQualifications || '',
+      additionalRequirements: body.additionalRequirements || '',
+      overview: body.overview || '',
+      description: sanitizeRichText(description),
+      responsibilities: sanitizeRichText(body.responsibilities || ''),
+      requiredQualifications: sanitizeRichText(body.requiredQualifications || ''),
+      preferredQualifications: sanitizeRichText(body.preferredQualifications || ''),
+      benefits: sanitizeRichText(body.benefits || ''),
+      additionalInfo: sanitizeRichText(body.additionalInfo || ''),
+      applicationDeadline: body.applicationDeadline || '',
+      publicationDate: body.publicationDate || now.slice(0, 10),
+      visibility: body.visibility || 'Public',
+      submissionMethod: body.submissionMethod || 'JobNest Portal',
+      screeningQuestions: Array.isArray(body.screeningQuestions) ? body.screeningQuestions : [],
+      requireResume: body.requireResume !== false,
+      autoExpire: Boolean(body.autoExpire),
+      status: body.status || 'Active',
+      postedAt: now.slice(0, 10),
+      createdAt: now,
+      updatedAt: now,
       views: 0,
+      activityLog: [
+        {
+          id: `jact-${crypto.randomUUID()}`,
+          event: `Job ${body.status === 'Draft' ? 'saved as Draft' : 'published'}`,
+          actor: req.companyUser?.name || req.companyUser?.email || 'User',
+          timestamp: now,
+        },
+      ],
     };
     db.jobs.push(job);
     logAudit(db, req.companyId, req.companyUserId, 'JOB_CREATED', job.title);
@@ -1308,13 +1447,109 @@ export function createCompanyRouter({
     res.status(201).json({ job });
   });
 
+  router.put('/jobs/:id', requireCompanyAuth, requireRoles(['Company Owner', 'Company Admin', 'HR Manager', 'Talent Acquisition Manager', 'Recruiter']), (req, res) => {
+    const db = ensureCompanyCollections(readDb());
+    const job = db.jobs.find((j) => j.id === req.params.id && j.companyId === req.companyId);
+    if (!job) return res.status(404).json({ error: 'Job not found.' });
+
+    const body = req.body || {};
+    const now = new Date().toISOString();
+    Object.assign(job, {
+      ...body,
+      id: job.id,
+      companyId: job.companyId,
+      title: body.title ? String(body.title).trim() : job.title,
+      description: body.description ? sanitizeRichText(body.description) : job.description,
+      updatedAt: now,
+    });
+    job.activityLog ||= [];
+    job.activityLog.push({
+      id: `jact-${crypto.randomUUID()}`,
+      event: 'Job updated',
+      actor: req.companyUser?.name || req.companyUser?.email || 'User',
+      timestamp: now,
+    });
+    logAudit(db, req.companyId, req.companyUserId, 'JOB_UPDATED', job.title);
+    writeDb(db);
+    res.json({ job });
+  });
+
+  router.post('/jobs/:id/duplicate', requireCompanyAuth, requireRoles(['Company Owner', 'Company Admin', 'HR Manager', 'Talent Acquisition Manager', 'Recruiter']), (req, res) => {
+    const db = ensureCompanyCollections(readDb());
+    const source = db.jobs.find((j) => j.id === req.params.id && j.companyId === req.companyId);
+    if (!source) return res.status(404).json({ error: 'Job not found.' });
+
+    const companyJobs = db.jobs.filter((j) => j.companyId === req.companyId);
+    const jobCode = `JOB-${new Date().getFullYear()}-${String(companyJobs.length + 1).padStart(4, '0')}`;
+    const now = new Date().toISOString();
+
+    const copy = {
+      ...JSON.parse(JSON.stringify(source)),
+      id: `job-${crypto.randomUUID()}`,
+      jobCode,
+      title: `${source.title} (Copy)`,
+      status: 'Draft',
+      views: 0,
+      createdAt: now,
+      updatedAt: now,
+      activityLog: [
+        {
+          id: `jact-${crypto.randomUUID()}`,
+          event: `Duplicated from ${source.jobCode || source.id}`,
+          actor: req.companyUser?.name || req.companyUser?.email || 'User',
+          timestamp: now,
+        },
+      ],
+    };
+    db.jobs.push(copy);
+    writeDb(db);
+    res.status(201).json({ job: copy });
+  });
+
   router.post('/jobs/:id/status', requireCompanyAuth, requireRoles(['Company Owner', 'Company Admin', 'HR Manager', 'Talent Acquisition Manager', 'Recruiter']), (req, res) => {
     const db = ensureCompanyCollections(readDb());
     const job = db.jobs.find((j) => j.id === req.params.id && j.companyId === req.companyId);
     if (!job) return res.status(404).json({ error: 'Job not found.' });
-    job.status = req.body.status || 'Closed';
+    const nextStatus = req.body.status || 'Closed';
+    const now = new Date().toISOString();
+    job.status = nextStatus;
+    job.updatedAt = now;
+    job.activityLog ||= [];
+    job.activityLog.push({
+      id: `jact-${crypto.randomUUID()}`,
+      event: `Status changed to ${nextStatus}`,
+      actor: req.companyUser?.name || req.companyUser?.email || 'User',
+      timestamp: now,
+    });
+    logAudit(db, req.companyId, req.companyUserId, 'JOB_STATUS_CHANGED', `${job.title} -> ${nextStatus}`);
     writeDb(db);
     res.json({ job });
+  });
+
+  router.post('/jobs/bulk-status', requireCompanyAuth, requireRoles(['Company Owner', 'Company Admin', 'HR Manager']), (req, res) => {
+    const { ids, status } = req.body || {};
+    if (!Array.isArray(ids) || !status) return res.status(400).json({ error: 'Job IDs and status are required.' });
+    const db = ensureCompanyCollections(readDb());
+    const now = new Date().toISOString();
+    let updated = 0;
+    db.jobs.forEach((j) => {
+      if (j.companyId === req.companyId && ids.includes(j.id)) {
+        j.status = status;
+        j.updatedAt = now;
+        updated += 1;
+      }
+    });
+    writeDb(db);
+    res.json({ updated });
+  });
+
+  router.delete('/jobs/:id', requireCompanyAuth, requireRoles(['Company Owner', 'Company Admin', 'HR Manager']), (req, res) => {
+    const db = ensureCompanyCollections(readDb());
+    const idx = db.jobs.findIndex((j) => j.id === req.params.id && j.companyId === req.companyId);
+    if (idx === -1) return res.status(404).json({ error: 'Job not found.' });
+    db.jobs.splice(idx, 1);
+    writeDb(db);
+    res.json({ ok: true });
   });
 
   // 11. ANALYTICS
