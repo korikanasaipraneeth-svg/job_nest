@@ -86,7 +86,7 @@ export default function AuthLayout({
         {/* Left Hero Showcase */}
         <section className="jn-auth-hero" aria-label="JobNest overview">
           <Link to="/" className="jn-brand-link">
-            <span className="jn-brand-badge">J</span>
+            <img src="/logo-mark.svg" alt="" className="jn-brand-badge" style={{ width: 32, height: 32, objectFit: 'contain', background: 'transparent' }} />
             <span className="jn-brand-text">JobNest</span>
           </Link>
 
@@ -105,7 +105,7 @@ export default function AuthLayout({
         <main className="jn-auth-card">
           <div className="jn-card-header">
             <Link to="/" className="jn-card-brand">
-              <span className="jn-brand-badge">J</span>
+              <img src="/logo-mark.svg" alt="" className="jn-brand-badge" style={{ width: 28, height: 28, objectFit: 'contain', background: 'transparent' }} />
               <span className="jn-brand-text">JobNest</span>
             </Link>
             <h1 className="jn-card-title">{title}</h1>
