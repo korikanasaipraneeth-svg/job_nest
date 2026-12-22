@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
   Home,
@@ -44,6 +44,15 @@ export default function CandidateLayout() {
   const [searchTerm, setSearchTerm] = useState('');
   const [moreOpen, setMoreOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [examLockdown, setExamLockdown] = useState(false);
+
+  useEffect(() => {
+    const onLockdown = (e) => {
+      setExamLockdown(Boolean(e?.detail?.active));
+    };
+    window.addEventListener('jobnest:exam-lockdown', onLockdown);
+    return () => window.removeEventListener('jobnest:exam-lockdown', onLockdown);
+  }, []);
 
   const handleSearch = (e) => {
     e.preventDefault();
@@ -58,6 +67,7 @@ export default function CandidateLayout() {
 
   return (
     <div className="cp-root" style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
+      {!examLockdown && (
       <header style={{ background: '#FFFFFF', borderBottom: '1px solid var(--cp-border)', position: 'sticky', top: 0, zIndex: 40 }}>
         <div style={{ maxWidth: 1280, margin: '0 auto', padding: '0 20px', height: 60, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
           {/* LEFT: LOGO + SEARCH */}
@@ -185,11 +195,12 @@ export default function CandidateLayout() {
           </div>
         )}
       </header>
+      )}
 
       <main className="cp-content" style={{ flex: 1 }}>
         <Outlet />
       </main>
-      <PopupAdModal />
+      {!examLockdown && <PopupAdModal />}
     </div>
   );
 }

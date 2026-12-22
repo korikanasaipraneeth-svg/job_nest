@@ -1,6 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
-import { Camera, Mic, ShieldCheck, AlertTriangle, Clock, CheckCircle2 } from 'lucide-react';
-import { analyzeVideoFrame, captureEvidenceFrame } from '../utils/aiProctor';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Camera, Mic, ShieldCheck, AlertTriangle, Clock, CheckCircle2, XCircle } from 'lucide-react';
+import {
+  analyzeVideoFrame,
+  captureEvidenceFrame,
+  initVideoProctor,
+  disposeVideoProctor,
+  AudioProctor,
+} from '../utils/aiProctor';
 
 export default function ProctoredExamRunner({ apiFetch, assessment, onExit }) {
   const [session, setSession] = useState(null);
@@ -23,9 +29,53 @@ export default function ProctoredExamRunner({ apiFetch, assessment, onExit }) {
   const [retakeSubmitting, setRetakeSubmitting] = useState(false);
   const [retakeStatus, setRetakeStatus] = useState(null);
   const [networkOnline, setNetworkOnline] = useState(navigator.onLine);
+  const [securityGate, setSecurityGate] = useState({ status: 'checking', reason: '', mlReady: false, mlModel: 'none' });
+  const [showEscModal, setShowEscModal] = useState(false);
+  const [terminating, setTerminating] = useState(false);
+  const [inVideoWarning, setInVideoWarning] = useState(null);
+  const [eventHistory, setEventHistory] = useState([]);
   const videoRef = useRef(null);
   const streamRef = useRef(null);
+  const audioProctorRef = useRef(null);
   const workCanvasRef = useRef(typeof document !== 'undefined' ? document.createElement('canvas') : null);
+  const escModalRef = useRef(false);
+  const warningTimerRef = useRef(null);
+
+  const releaseAllResources = useCallback(() => {
+    if (audioProctorRef.current) {
+      audioProctorRef.current.stop();
+      audioProctorRef.current = null;
+    }
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((t) => t.stop());
+      streamRef.current = null;
+    }
+    if (videoRef.current) {
+      videoRef.current.srcObject = null;
+    }
+    disposeVideoProctor();
+    if (document.fullscreenElement) {
+      document.exitFullscreen?.().catch(() => {});
+    }
+    window.dispatchEvent(new CustomEvent('jobnest:exam-lockdown', { detail: { active: false } }));
+  }, []);
+
+  const showVideoWarning = useCallback((type, text, severity = 'warning') => {
+    const entry = {
+      id: `${type}-${Date.now()}`,
+      type,
+      text,
+      severity,
+      timestamp: new Date().toLocaleTimeString(),
+    };
+    setInVideoWarning(entry);
+    setLastAlert(text);
+    setEventHistory((prev) => [entry, ...prev].slice(0, 30));
+    if (warningTimerRef.current) clearTimeout(warningTimerRef.current);
+    warningTimerRef.current = setTimeout(() => {
+      setInVideoWarning((curr) => (curr?.id === entry.id ? null : curr));
+    }, 5000);
+  }, []);
 
   // 1. Initialize backend exam session
   useEffect(() => {
@@ -65,42 +115,112 @@ export default function ProctoredExamRunner({ apiFetch, assessment, onExit }) {
       });
   }, [apiFetch, assessment, retryKey]);
 
-  // 2. Initialize Camera, Microphone & Fullscreen
+  // 2. Initialize Camera, Microphone, MediaPipe ML Pipeline & Secure Lockdown
   useEffect(() => {
     let mounted = true;
-    document.documentElement.requestFullscreen?.().catch(() => {});
-    if (navigator.mediaDevices?.getUserMedia) {
-      navigator.mediaDevices
-        .getUserMedia({ video: true, audio: true })
-        .then((stream) => {
-          if (!mounted) {
-            stream.getTracks().forEach((t) => t.stop());
-            return;
-          }
-          streamRef.current = stream;
-          setCameraActive(stream.getVideoTracks().length > 0);
-          setMicActive(stream.getAudioTracks().length > 0);
-          if (videoRef.current) {
-            videoRef.current.srcObject = stream;
-          }
-        })
-        .catch(() => {
-          if (mounted) {
-            setCameraActive(false);
-            setMicActive(false);
-          }
-        });
-    }
-    return () => {
-      mounted = false;
-      if (streamRef.current) {
-        streamRef.current.getTracks().forEach((t) => t.stop());
+    setSecurityGate({ status: 'checking', reason: '', mlReady: false, mlModel: 'none' });
+
+    const initSecureEnvironment = async () => {
+      if (!navigator.mediaDevices?.getUserMedia) {
+        if (mounted) {
+          setSecurityGate({
+            status: 'failed',
+            reason: 'Camera and microphone access is not supported in this browser.',
+            mlReady: false,
+            mlModel: 'none',
+          });
+        }
+        return;
       }
-      if (document.fullscreenElement) {
-        document.exitFullscreen?.().catch(() => {});
+
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: true });
+        if (!mounted) {
+          stream.getTracks().forEach((t) => t.stop());
+          return;
+        }
+        streamRef.current = stream;
+        const videoTrack = stream.getVideoTracks()[0];
+        const audioTrack = stream.getAudioTracks()[0];
+
+        if (!videoTrack || videoTrack.readyState !== 'live') {
+          stream.getTracks().forEach((t) => t.stop());
+          setCameraActive(false);
+          setSecurityGate({
+            status: 'failed',
+            reason: 'Camera is unavailable or not streaming. Please connect a working webcam.',
+            mlReady: false,
+            mlModel: 'none',
+          });
+          return;
+        }
+
+        if (!audioTrack || audioTrack.readyState !== 'live') {
+          stream.getTracks().forEach((t) => t.stop());
+          setMicActive(false);
+          setSecurityGate({
+            status: 'failed',
+            reason: 'Microphone is unavailable or not streaming. Please connect a working microphone.',
+            mlReady: false,
+            mlModel: 'none',
+          });
+          return;
+        }
+
+        videoTrack.onended = () => {
+          setCameraActive(false);
+          showVideoWarning('CAMERA_DISCONNECTED', 'Camera disconnected. Please reconnect immediately.', 'critical');
+        };
+        audioTrack.onended = () => {
+          setMicActive(false);
+          showVideoWarning('MICROPHONE_DISCONNECTED', 'Microphone disconnected. Please reconnect immediately.', 'critical');
+        };
+
+        setCameraActive(true);
+        setMicActive(true);
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+          videoRef.current.play?.().catch(() => {});
+        }
+
+        const mlStatus = await initVideoProctor();
+        if (!mounted) return;
+        if (!mlStatus.ready) {
+          setSecurityGate({
+            status: 'failed',
+            reason: `AI proctoring pipeline failed to initialize (${mlStatus.error || 'ML model unavailable'}).`,
+            mlReady: false,
+            mlModel: 'none',
+          });
+          return;
+        }
+
+        setSecurityGate({ status: 'ready', reason: '', mlReady: true, mlModel: mlStatus.model });
+        document.documentElement.requestFullscreen?.().catch(() => {});
+        window.dispatchEvent(new CustomEvent('jobnest:exam-lockdown', { detail: { active: true } }));
+      } catch (err) {
+        if (!mounted) return;
+        setCameraActive(false);
+        setMicActive(false);
+        const isDenied = err?.name === 'NotAllowedError' || err?.name === 'PermissionDeniedError';
+        setSecurityGate({
+          status: 'failed',
+          reason: isDenied
+            ? 'Camera or microphone permission was denied. Please allow both permissions in your browser settings and retry.'
+            : err?.message || 'Unable to access camera and microphone.',
+          mlReady: false,
+          mlModel: 'none',
+        });
       }
     };
-  }, []);
+
+    initSecureEnvironment();
+
+    return () => {
+      mounted = false;
+      releaseAllResources();
+    };
+  }, [retryKey, releaseAllResources, showVideoWarning]);
 
   // Attach stream to <video> once session & <video> element are mounted
   useEffect(() => {
@@ -110,13 +230,26 @@ export default function ProctoredExamRunner({ apiFetch, assessment, onExit }) {
     }
   }, [session, cameraActive]);
 
-  // Restrict copy/paste/devtools shortcuts while preserving keyboard accessibility (Tab, Enter, Space, Arrows)
+  // Restrict application-level keyboard shortcuts & handle ESC termination workflow
   useEffect(() => {
-    if (!session || result || terminatedReason) return;
+    if (!session || result || terminatedReason || securityGate.status !== 'ready') return;
     const onKeyDown = (e) => {
-      const blockedCtrl = (e.ctrlKey || e.metaKey) && ['c', 'v', 'x', 'a', 'u', 'p', 's'].includes(e.key.toLowerCase());
-      const blockedDevTools = e.key === 'F12' || ((e.ctrlKey || e.metaKey) && e.shiftKey && ['i', 'j', 'c'].includes(e.key.toLowerCase()));
-      if (blockedCtrl || blockedDevTools) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        escModalRef.current = true;
+        setShowEscModal(true);
+        return;
+      }
+      const keyLower = e.key.toLowerCase();
+      const blockedCtrl =
+        (e.ctrlKey || e.metaKey) &&
+        ['c', 'v', 'x', 'a', 'u', 'p', 's', 'f', 'k', 'l', 'r'].includes(keyLower);
+      const blockedDevTools =
+        e.key === 'F12' ||
+        ((e.ctrlKey || e.metaKey) && e.shiftKey && ['i', 'j', 'c'].includes(keyLower));
+      const blockedAltNav = e.altKey && ['arrowleft', 'arrowright'].includes(keyLower);
+      if (blockedCtrl || blockedDevTools || blockedAltNav) {
         e.preventDefault();
         e.stopPropagation();
       }
@@ -130,11 +263,11 @@ export default function ProctoredExamRunner({ apiFetch, assessment, onExit }) {
       window.removeEventListener('keydown', onKeyDown, true);
       window.removeEventListener('contextmenu', onContextMenu, true);
     };
-  }, [session, result, terminatedReason]);
+  }, [session, result, terminatedReason, securityGate.status]);
 
-  // 3. Server-synced countdown timer
+  // 3. Server-synced countdown timer (only runs when security gate is ready)
   useEffect(() => {
-    if (!session || result) return;
+    if (!session || result || terminatedReason || securityGate.status !== 'ready') return;
     const timer = setInterval(() => {
       setSecondsLeft((prev) => {
         if (prev <= 1) {
@@ -145,23 +278,22 @@ export default function ProctoredExamRunner({ apiFetch, assessment, onExit }) {
       });
     }, 1000);
     return () => clearInterval(timer);
-  }, [session, result]);
+  }, [session, result, terminatedReason, securityGate.status]);
 
-  // 4. Real-time Tab Switch & Fullscreen Exit monitoring
+  // 4. Real-time Tab Switch, Fullscreen Exit & AudioProctor monitoring
   useEffect(() => {
-    if (!session || result || terminatedReason) return;
-    const reportViolation = (type, details) => {
-      setLastAlert(details);
+    if (!session || result || terminatedReason || securityGate.status !== 'ready') return;
+    const reportViolation = (type, details, confidence = 1.0, durationSeconds = 0) => {
+      showVideoWarning(type, details, 'warning');
       apiFetch(`/api/exams/sessions/${session.id}/proctor-event`, {
         method: 'POST',
-        body: JSON.stringify({ type, severity: 'warning', details }),
+        body: JSON.stringify({ type, severity: 'warning', details, confidence, durationSeconds }),
       })
         .then((res) => {
           if (typeof res?.violationCount === 'number') setViolationCount(res.violationCount);
           if (res?.terminated) {
             setTerminatedReason(res.terminationReason || 'Examination terminated due to proctoring policy violation.');
-            if (streamRef.current) streamRef.current.getTracks().forEach((t) => t.stop());
-            if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+            releaseAllResources();
           }
         })
         .catch(() => {});
@@ -173,62 +305,47 @@ export default function ProctoredExamRunner({ apiFetch, assessment, onExit }) {
       }
     };
     const onFullscreenChange = () => {
-      if (!document.fullscreenElement) {
+      if (!document.fullscreenElement && !escModalRef.current) {
         reportViolation('FULLSCREEN_EXIT', 'Please return to examination fullscreen mode.');
       }
     };
     document.addEventListener('visibilitychange', onVisibilityChange);
     document.addEventListener('fullscreenchange', onFullscreenChange);
 
-    // Real-time Web Audio API voice-band monitoring
-    let audioCtx;
-    let audioTimer;
-    let sustainedFrames = 0;
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    if (AudioCtx && streamRef.current && streamRef.current.getAudioTracks().length > 0) {
-      try {
-        audioCtx = new AudioCtx();
-        const src = audioCtx.createMediaStreamSource(streamRef.current);
-        const analyser = audioCtx.createAnalyser();
-        analyser.fftSize = 256;
-        src.connect(analyser);
-        const data = new Uint8Array(analyser.frequencyBinCount);
-        audioTimer = setInterval(() => {
-          analyser.getByteFrequencyData(data);
-          // Focus on human voice bins (~300Hz-3400Hz)
-          const voiceBins = data.slice(2, 24);
-          const avg = voiceBins.reduce((a, b) => a + b, 0) / voiceBins.length;
-          if (avg > 45) {
-            sustainedFrames += 1;
-            if (sustainedFrames >= 3) {
-              sustainedFrames = 0;
-              reportViolation('AUDIO_VOICE_DETECTED', 'Human voice or unwanted background sound detected.');
-            }
-          } else {
-            sustainedFrames = 0;
-          }
-        }, 500);
-      } catch {
-        // Ignore AudioContext init errors
-      }
+    const audioProctor = new AudioProctor({
+      onEvent: (ev) => {
+        reportViolation(ev.type, ev.details, ev.confidence, ev.durationSeconds);
+      },
+    });
+    audioProctorRef.current = audioProctor;
+    if (streamRef.current) {
+      audioProctor.start(streamRef.current);
     }
 
     return () => {
       document.removeEventListener('visibilitychange', onVisibilityChange);
       document.removeEventListener('fullscreenchange', onFullscreenChange);
-      if (audioTimer) clearInterval(audioTimer);
-      if (audioCtx) audioCtx.close?.().catch(() => {});
+      audioProctor.stop();
+      audioProctorRef.current = null;
     };
-  }, [session, result, terminatedReason, apiFetch]);
+  }, [session, result, terminatedReason, securityGate.status, apiFetch, releaseAllResources, showVideoWarning]);
 
-  // 4b. AI Proctoring (Face & Head Pose) + Evidence Capture + Network Monitoring
+  // 4b. AI Proctoring (MediaPipe Face & Head Pose) + Evidence Capture + Network Monitoring
   useEffect(() => {
-    if (!session || result || terminatedReason) return;
+    if (!session || result || terminatedReason || securityGate.status !== 'ready') return;
 
     let downwardSeconds = 0;
     let absentSeconds = 0;
+    let headTurnSeconds = 0;
+    let obstructedSeconds = 0;
+    const lastSentAt = {};
 
     const uploadEvidenceAndReport = async (type, details, confidence, durationSeconds = 0) => {
+      const now = Date.now();
+      if (lastSentAt[type] && now - lastSentAt[type] < 12000) return;
+      lastSentAt[type] = now;
+
+      showVideoWarning(type, details, 'warning');
       let evidenceId = null;
       const frame = captureEvidenceFrame(videoRef.current);
       if (frame) {
@@ -261,9 +378,9 @@ export default function ProctoredExamRunner({ apiFetch, assessment, onExit }) {
           }),
         });
         if (res?.violationCount !== undefined) setViolationCount(res.violationCount);
-        setLastAlert(details);
         if (res?.terminated) {
           setTerminatedReason(res.terminationReason || 'Examination terminated due to proctoring policy.');
+          releaseAllResources();
         }
       } catch {
         // Ignore transient network errors
@@ -272,36 +389,52 @@ export default function ProctoredExamRunner({ apiFetch, assessment, onExit }) {
 
     const aiTimer = setInterval(async () => {
       if (!videoRef.current || !workCanvasRef.current) return;
-      const analysis = await analyzeVideoFrame(videoRef.current, workCanvasRef.current);
-      if (analysis.status === 'UNAVAILABLE') return;
+      const analysis = await analyzeVideoFrame(videoRef.current, workCanvasRef.current, performance.now());
+      if (analysis.status === 'UNAVAILABLE' || analysis.status === 'ML_UNAVAILABLE') return;
+
+      if (analysis.status === 'CAMERA_OBSTRUCTION') {
+        obstructedSeconds += 2;
+        if (obstructedSeconds >= 4) {
+          obstructedSeconds = 0;
+          await uploadEvidenceAndReport('CAMERA_OBSTRUCTION', 'Camera visibility is insufficient or obstructed.', analysis.confidence, 4);
+        }
+        return;
+      }
+      obstructedSeconds = 0;
 
       if (analysis.status === 'FACE_NOT_DETECTED') {
         absentSeconds += 2;
-        if (absentSeconds >= 8) {
+        if (absentSeconds >= 6) {
           absentSeconds = 0;
-          await uploadEvidenceAndReport('FACE_NOT_DETECTED', 'Candidate face not detected in camera frame.', analysis.confidence);
+          await uploadEvidenceAndReport('FACE_NOT_DETECTED', 'Your face is not detected. Please return to the camera view.', analysis.confidence, 6);
         }
         return;
       }
       absentSeconds = 0;
 
-      if (analysis.status === 'MULTIPLE_PERSON_DETECTED') {
-        await uploadEvidenceAndReport('MULTIPLE_PERSON_DETECTED', `Multiple faces detected (${analysis.faceCount}).`, analysis.confidence);
+      if (analysis.status === 'MULTIPLE_FACES' || analysis.status === 'MULTIPLE_PERSON_DETECTED') {
+        await uploadEvidenceAndReport('MULTIPLE_FACES', `Multiple faces detected (${analysis.faceCount}).`, analysis.confidence);
         return;
       }
 
       if (analysis.headPose === 'LOOKING_DOWN') {
         downwardSeconds += 2;
-        if (downwardSeconds >= 10) {
-          await uploadEvidenceAndReport('LOOKING_DOWN', 'Sustained downward head pose detected.', analysis.confidence, downwardSeconds);
+        if (downwardSeconds >= 8) {
+          await uploadEvidenceAndReport('HEAD_MOVEMENT', 'Unusual downward head movement detected.', analysis.confidence, downwardSeconds);
           downwardSeconds = 0;
         }
       } else {
         downwardSeconds = 0;
       }
 
-      if (analysis.headPose === 'LOOKING_LEFT' || analysis.headPose === 'LOOKING_RIGHT') {
-        await uploadEvidenceAndReport(analysis.headPose, `Head turned (${analysis.headPose.replace('_', ' ').toLowerCase()}).`, analysis.confidence);
+      if (analysis.headPose === 'LOOKING_LEFT' || analysis.headPose === 'LOOKING_RIGHT' || analysis.headPose === 'LOOKING_UP') {
+        headTurnSeconds += 2;
+        if (headTurnSeconds >= 4) {
+          headTurnSeconds = 0;
+          await uploadEvidenceAndReport('HEAD_MOVEMENT', 'Unusual head movement detected. Please keep your face visible.', analysis.confidence, 4);
+        }
+      } else {
+        headTurnSeconds = 0;
       }
     }, 2000);
 
@@ -324,7 +457,31 @@ export default function ProctoredExamRunner({ apiFetch, assessment, onExit }) {
       window.removeEventListener('online', onOnline);
       window.removeEventListener('offline', onOffline);
     };
-  }, [session, result, terminatedReason, apiFetch]);
+  }, [session, result, terminatedReason, securityGate.status, apiFetch, releaseAllResources, showVideoWarning]);
+
+  const handleConfirmEscTermination = async () => {
+    if (!session || terminating) return;
+    setTerminating(true);
+    try {
+      await apiFetch(`/api/exams/sessions/${session.id}/terminate`, {
+        method: 'POST',
+        body: JSON.stringify({
+          outcome: 'CANDIDATE_REQUESTED_TERMINATION',
+          reason: 'Candidate pressed ESC and confirmed examination termination.',
+          answers,
+          markedForReview,
+        }),
+      });
+    } catch {
+      // Proceed with local cleanup even if network fails
+    } finally {
+      releaseAllResources();
+      setShowEscModal(false);
+      escModalRef.current = false;
+      setTerminating(false);
+      setTerminatedReason('CANDIDATE_REQUESTED_TERMINATION: You chose to terminate this examination.');
+    }
+  };
 
   const handleRequestRetake = async () => {
     if (!session || retakeSubmitting) return;
@@ -453,9 +610,41 @@ export default function ProctoredExamRunner({ apiFetch, assessment, onExit }) {
             <div style={{ fontSize: 12, color: 'var(--cp-text-muted)' }}>Proctoring Alerts</div>
           </div>
         </div>
-        <button type="button" className="cp-btn cp-btn-primary" onClick={onExit}>
+        <button type="button" className="cp-btn cp-btn-primary" onClick={() => { releaseAllResources(); onExit(); }}>
           Back to Assessments
         </button>
+      </div>
+    );
+  }
+
+  if (securityGate.status !== 'ready') {
+    return (
+      <div className="cp-card" style={{ padding: 28, textAlign: 'center', maxWidth: 560, margin: '24px auto' }}>
+        {securityGate.status === 'checking' ? (
+          <>
+            <ShieldCheck size={40} color="#4F6EF7" style={{ margin: '0 auto 12px' }} />
+            <h2 style={{ fontSize: 19, fontWeight: 700, marginBottom: 8 }}>Initializing Secure Examination Mode</h2>
+            <p style={{ fontSize: 13.5, color: 'var(--cp-text-muted)' }}>
+              Verifying camera, microphone, and AI proctoring pipeline...
+            </p>
+          </>
+        ) : (
+          <>
+            <XCircle size={40} color="#dc2626" style={{ margin: '0 auto 12px' }} />
+            <h2 style={{ fontSize: 19, fontWeight: 700, color: '#991B1B', marginBottom: 8 }}>Security Check Failed</h2>
+            <p style={{ fontSize: 13.5, color: 'var(--cp-text)', marginBottom: 16 }}>
+              {securityGate.reason}
+            </p>
+            <div style={{ display: 'flex', justifyContent: 'center', gap: 10 }}>
+              <button type="button" className="cp-btn cp-btn-secondary" onClick={() => { releaseAllResources(); onExit(); }}>
+                Cancel
+              </button>
+              <button type="button" className="cp-btn cp-btn-primary" onClick={() => setRetryKey((k) => k + 1)}>
+                Retry Security Checks
+              </button>
+            </div>
+          </>
+        )}
       </div>
     );
   }
@@ -639,15 +828,43 @@ export default function ProctoredExamRunner({ apiFetch, assessment, onExit }) {
         {/* Right Sidebar: Live Camera + 4-Color Question Palette */}
         <div style={{ display: 'grid', gap: 14 }}>
           <div className="cp-card" style={{ padding: 12, textAlign: 'center' }}>
-            <video
-              ref={videoRef}
-              autoPlay
-              muted
-              playsInline
-              style={{ width: '100%', height: 140, objectFit: 'cover', borderRadius: 8, background: '#0f172a' }}
-            />
+            <div style={{ position: 'relative', borderRadius: 8, overflow: 'hidden', background: '#0f172a' }}>
+              <video
+                ref={videoRef}
+                autoPlay
+                muted
+                playsInline
+                style={{ width: '100%', height: 150, objectFit: 'cover', display: 'block' }}
+              />
+              {inVideoWarning && (
+                <div
+                  role="alert"
+                  style={{
+                    position: 'absolute',
+                    inset: 'auto 8px 8px 8px',
+                    background: inVideoWarning.severity === 'critical' ? 'rgba(185, 28, 28, 0.92)' : 'rgba(180, 83, 9, 0.92)',
+                    color: '#FFFFFF',
+                    padding: '6px 8px',
+                    borderRadius: 6,
+                    fontSize: 11,
+                    fontWeight: 600,
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    textAlign: 'left',
+                    boxShadow: '0 2px 8px rgba(0,0,0,0.35)',
+                  }}
+                >
+                  <AlertTriangle size={14} style={{ flexShrink: 0 }} />
+                  <div style={{ flex: 1, lineHeight: 1.25 }}>
+                    <div>{inVideoWarning.text}</div>
+                    <div style={{ fontSize: 9.5, opacity: 0.85, marginTop: 2 }}>{inVideoWarning.timestamp}</div>
+                  </div>
+                </div>
+              )}
+            </div>
             <div style={{ fontSize: 11, color: 'var(--cp-text-muted)', marginTop: 6 }}>
-              Live Proctoring Feed
+              Live Proctoring Feed ({securityGate.mlModel === 'mediapipe' ? 'MediaPipe AI' : 'Active'})
             </div>
           </div>
 
@@ -707,6 +924,59 @@ export default function ProctoredExamRunner({ apiFetch, assessment, onExit }) {
         </div>
       </div>
       </div>
+
+      {showEscModal && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="esc-terminate-title"
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 10000,
+            background: 'rgba(15, 23, 42, 0.72)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 20,
+          }}
+        >
+          <div className="cp-card" style={{ maxWidth: 460, width: '100%', padding: 24, textAlign: 'left' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
+              <AlertTriangle size={24} color="#dc2626" />
+              <h3 id="esc-terminate-title" style={{ fontSize: 18, fontWeight: 700, margin: 0 }}>
+                Terminate Examination?
+              </h3>
+            </div>
+            <p style={{ fontSize: 13.5, color: 'var(--cp-text-muted)', lineHeight: 1.55, marginBottom: 18 }}>
+              You pressed <strong>ESC</strong>. Confirming will immediately end your examination, save your current answers, stop camera/microphone monitoring, and record this session as <code>CANDIDATE_REQUESTED_TERMINATION</code>.
+            </p>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+              <button
+                type="button"
+                className="cp-btn cp-btn-secondary"
+                disabled={terminating}
+                onClick={() => {
+                  escModalRef.current = false;
+                  setShowEscModal(false);
+                  document.documentElement.requestFullscreen?.().catch(() => {});
+                }}
+              >
+                Continue Examination
+              </button>
+              <button
+                type="button"
+                className="cp-btn cp-btn-primary"
+                disabled={terminating}
+                onClick={handleConfirmEscTermination}
+                style={{ background: '#dc2626' }}
+              >
+                {terminating ? 'Terminating...' : 'Confirm Termination'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

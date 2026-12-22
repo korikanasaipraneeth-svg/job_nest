@@ -184,11 +184,11 @@ export default function DashboardHome() {
               overflow: 'hidden',
             }}
           >
-            {candidate?.avatarUrl ? (
+            {candidate?.photoUrl || candidate?.avatarUrl ? (
               <img
-                src={candidate.avatarUrl}
+                src={candidate.photoUrl || candidate.avatarUrl}
                 alt={candidate?.fullName || 'Candidate'}
-                style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '50%' }}
               />
             ) : (
               initial

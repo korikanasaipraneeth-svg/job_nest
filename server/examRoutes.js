@@ -646,6 +646,8 @@ export function createExamRouter({ readDb, writeDb, requireCandidateAuth, verify
       passingScore,
       passed,
       violationCount: session.violationCount || 0,
+      proctoringEvents: session.proctoringEvents || [],
+      outcome: 'COMPLETED',
       submittedAt: session.submittedAt,
     };
 
@@ -653,6 +655,76 @@ export function createExamRouter({ readDb, writeDb, requireCandidateAuth, verify
     writeDb(db);
 
     res.json({ result });
+  });
+
+  // 5b. Candidate-requested / time-expired / technical-interruption termination
+  router.post('/sessions/:id/terminate', requireCandidateAuth, (req, res) => {
+    const {
+      outcome = 'CANDIDATE_REQUESTED_TERMINATION',
+      reason = 'Candidate requested examination termination.',
+      answers: clientAnswers,
+      markedForReview: clientMarked,
+    } = req.body || {};
+
+    const allowedOutcomes = [
+      'CANDIDATE_REQUESTED_TERMINATION',
+      'TIME_EXPIRED',
+      'TECHNICAL_INTERRUPTION',
+    ];
+    const safeOutcome = allowedOutcomes.includes(outcome)
+      ? outcome
+      : 'CANDIDATE_REQUESTED_TERMINATION';
+
+    const db = ensureExamCollections(readDb());
+    const session = db.examSessions.find(
+      (s) => s.id === req.params.id && s.candidateId === req.candidateId
+    );
+    if (!session) return res.status(404).json({ error: 'Examination session not found.' });
+
+    if (session.status === EXAM_STATES.SUBMITTED || session.status === EXAM_STATES.EVALUATED) {
+      return res.status(409).json({ error: 'Examination already submitted.' });
+    }
+
+    if (clientAnswers && typeof clientAnswers === 'object') {
+      session.answers = { ...(session.answers || {}), ...clientAnswers };
+    }
+    if (Array.isArray(clientMarked)) {
+      session.markedForReview = clientMarked;
+    }
+
+    const nowIso = new Date().toISOString();
+    session.status = EXAM_STATES.TERMINATED;
+    session.terminationOutcome = safeOutcome;
+    session.terminationReason = String(reason || safeOutcome).slice(0, 300);
+    session.terminatedAt = nowIso;
+
+    session.proctoringEvents ||= [];
+    session.proctoringEvents.push({
+      id: `pe-${crypto.randomUUID()}`,
+      candidateId: session.candidateId,
+      examinationId: session.assessmentId,
+      sessionId: session.id,
+      type: safeOutcome,
+      description: session.terminationReason,
+      details: session.terminationReason,
+      durationSeconds: 0,
+      confidence: 1.0,
+      severity: 'info',
+      evidenceId: null,
+      processingStatus: 'RECORDED',
+      timestamp: nowIso,
+    });
+
+    writeDb(db);
+
+    res.json({
+      terminated: true,
+      terminationOutcome: session.terminationOutcome,
+      terminationReason: session.terminationReason,
+      terminatedAt: session.terminatedAt,
+      answeredCount: Object.keys(session.answers || {}).filter((k) => Boolean(session.answers[k])).length,
+      proctoringEvents: session.proctoringEvents,
+    });
   });
 
   // 6. Live Recruiter & Admin Monitoring endpoints
