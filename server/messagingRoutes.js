@@ -131,5 +131,15 @@ export function createMessagingRouter({ readDb, writeDb, requireCandidateAuth, i
     res.status(201).json({ message });
   });
 
+  // 4. Toggle star on a conversation
+  router.patch('/conversations/:id/star', requireCandidateAuth, (req, res) => {
+    const db = ensureMessagingCollections(readDb());
+    const conv = db.conversations.find((c) => c.id === req.params.id);
+    if (!conv) return res.status(404).json({ error: 'Conversation not found.' });
+    conv.starred = !conv.starred;
+    writeDb(db);
+    res.json({ starred: conv.starred });
+  });
+
   return router;
 }

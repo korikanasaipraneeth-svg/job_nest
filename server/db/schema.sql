@@ -228,3 +228,87 @@ CREATE INDEX IF NOT EXISTS idx_jobs_company_id ON jobs(company_id);
 CREATE INDEX IF NOT EXISTS idx_applications_candidate_id ON applications(candidate_id);
 CREATE INDEX IF NOT EXISTS idx_applications_job_id ON applications(job_id);
 CREATE INDEX IF NOT EXISTS idx_audit_logs_scope ON audit_logs(scope);
+
+
+-- 7. PROFESSIONAL SOCIAL FEED (POSTS, ATTACHMENTS, INTERACTIONS, FOLLOWS, REPORTS)
+CREATE TABLE IF NOT EXISTS feed_posts (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  author_id UUID NOT NULL,
+  author_role VARCHAR(30) NOT NULL,
+  author_name VARCHAR(150) NOT NULL,
+  author_designation VARCHAR(150),
+  author_company VARCHAR(200),
+  author_avatar TEXT,
+  author_verified BOOLEAN NOT NULL DEFAULT FALSE,
+  post_type VARCHAR(40) NOT NULL DEFAULT 'text',
+  visibility VARCHAR(30) NOT NULL DEFAULT 'public',
+  content TEXT NOT NULL,
+  hashtags JSONB NOT NULL DEFAULT '[]'::jsonb,
+  media JSONB,
+  external_link TEXT,
+  job_attachment JSONB,
+  is_draft BOOLEAN NOT NULL DEFAULT FALSE,
+  likes_count INT NOT NULL DEFAULT 0,
+  comments_count INT NOT NULL DEFAULT 0,
+  shares_count INT NOT NULL DEFAULT 0,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS feed_likes (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  post_id UUID NOT NULL REFERENCES feed_posts(id) ON DELETE CASCADE,
+  user_id UUID NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (post_id, user_id)
+);
+
+CREATE TABLE IF NOT EXISTS feed_comments (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  post_id UUID NOT NULL REFERENCES feed_posts(id) ON DELETE CASCADE,
+  parent_comment_id UUID REFERENCES feed_comments(id) ON DELETE CASCADE,
+  author_id UUID NOT NULL,
+  author_role VARCHAR(30) NOT NULL,
+  author_name VARCHAR(150) NOT NULL,
+  author_designation VARCHAR(150),
+  content TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS feed_shares (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  post_id UUID NOT NULL REFERENCES feed_posts(id) ON DELETE CASCADE,
+  user_id UUID NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS feed_saved_posts (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  post_id UUID NOT NULL REFERENCES feed_posts(id) ON DELETE CASCADE,
+  user_id UUID NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (post_id, user_id)
+);
+
+CREATE TABLE IF NOT EXISTS feed_follows (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  follower_id UUID NOT NULL,
+  target_id UUID NOT NULL,
+  target_type VARCHAR(30) NOT NULL DEFAULT 'user',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (follower_id, target_id)
+);
+
+CREATE TABLE IF NOT EXISTS feed_reports (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  post_id UUID NOT NULL REFERENCES feed_posts(id) ON DELETE CASCADE,
+  reporter_id UUID NOT NULL,
+  reason TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_feed_posts_created_at ON feed_posts(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_feed_posts_author ON feed_posts(author_id, author_role);
+CREATE INDEX IF NOT EXISTS idx_feed_comments_post_id ON feed_comments(post_id);
+CREATE INDEX IF NOT EXISTS idx_feed_follows_follower ON feed_follows(follower_id);

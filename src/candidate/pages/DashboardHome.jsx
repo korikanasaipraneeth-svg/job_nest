@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Briefcase, Bookmark, CalendarCheck, ArrowRight, Sparkles, BookOpen, PenTool, GraduationCap, Video, FileCheck2, ChevronRight, ChevronLeft } from 'lucide-react';
+import { Briefcase, Bookmark, CalendarCheck, ArrowRight, Sparkles, BookOpen, PenTool, GraduationCap, Video, FileCheck2, ChevronRight, ChevronLeft, TrendingUp, Building2, Users, Calendar } from 'lucide-react';
 import { useCandidateAuth } from '../context/CandidateAuthContext';
+import SocialFeedSection from '../components/Feed/SocialFeedSection';
 
 export default function DashboardHome() {
   const { candidate, apiFetch } = useCandidateAuth();
@@ -12,6 +13,8 @@ export default function DashboardHome() {
   const [quizzes, setQuizzes] = useState([]);
   const [questions, setQuestions] = useState([]);
   const [newQuestion, setNewQuestion] = useState('');
+  const [discovery, setDiscovery] = useState(null);
+  const [activeHashtag, setActiveHashtag] = useState('');
   const quizStripRef = useRef(null);
   const rolesStripRef = useRef(null);
 
@@ -20,12 +23,14 @@ export default function DashboardHome() {
     Promise.all([
       apiFetch('/api/candidate/dashboard'),
       apiFetch('/api/candidate/quizzes').catch(() => ({ quizzes: [], questions: [] })),
+      apiFetch('/api/feed/discovery').catch(() => null),
     ])
-      .then(([dashData, quizData]) => {
+      .then(([dashData, quizData, discoveryData]) => {
         if (active) {
           setSummary(dashData);
           setQuizzes(quizData.quizzes || []);
           setQuestions(quizData.questions || []);
+          if (discoveryData) setDiscovery(discoveryData);
         }
       })
       .finally(() => {
@@ -150,10 +155,41 @@ export default function DashboardHome() {
         <button type="button" className="cp-btn cp-btn-primary cp-btn-full" onClick={() => navigate('/candidate/profile')}>
           Complete Profile
         </button>
+
+        <div style={{ marginTop: 18, paddingTop: 14, borderTop: '1px solid var(--cp-border)', textAlign: 'left', display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div>
+            <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', color: 'var(--cp-text-muted)', marginBottom: 4 }}>
+              Career Interests
+            </div>
+            <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--cp-text)' }}>
+              {candidate?.preferredRoles || candidate?.careerInterest || 'Software & Product Roles'}
+            </div>
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
+            <span style={{ color: 'var(--cp-text-muted)' }}>Saved Jobs</span>
+            <button type="button" onClick={() => navigate('/candidate/jobs')} style={{ background: 'none', border: 'none', color: 'var(--cp-primary)', fontWeight: 700, cursor: 'pointer' }}>
+              {summary?.savedJobsCount ?? 0}
+            </button>
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
+            <span style={{ color: 'var(--cp-text-muted)' }}>Applications</span>
+            <button type="button" onClick={() => navigate('/candidate/applications')} style={{ background: 'none', border: 'none', color: 'var(--cp-primary)', fontWeight: 700, cursor: 'pointer' }}>
+              {summary?.totalApplications ?? 0}
+            </button>
+          </div>
+        </div>
       </div>
 
-      {/* CENTER COLUMN: CAREER PATH & RECOMMENDED ROLES */}
+      {/* CENTER COLUMN: PROFESSIONAL SOCIAL FEED + RECOMMENDED ROLES */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 20, minWidth: 0 }}>
+        <SocialFeedSection
+          actor={candidate}
+          actorRole="candidate"
+          apiFetch={apiFetch}
+          activeHashtag={activeHashtag}
+          onSelectHashtag={(tag) => setActiveHashtag(tag)}
+          onClearHashtag={() => setActiveHashtag('')}
+        />
         <div className="cp-card">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
             <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--cp-primary)', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
@@ -354,6 +390,83 @@ export default function DashboardHome() {
             Open Resume Tools
           </button>
         </div>
+
+        {discovery?.trendingTopics?.length > 0 && (
+          <div className="cp-card">
+            <h3 style={{ fontSize: 15, fontWeight: 700, marginBottom: 10, display: 'flex', alignItems: 'center', gap: 6 }}>
+              <TrendingUp size={15} color="var(--cp-primary)" /> Trending Topics
+            </h3>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+              {discovery.trendingTopics.map((t) => (
+                <button
+                  key={t.tag}
+                  type="button"
+                  className={`cp-feed-filter-pill ${activeHashtag === t.tag ? 'active' : ''}`}
+                  onClick={() => setActiveHashtag(activeHashtag === t.tag ? '' : t.tag)}
+                >
+                  {t.tag} ({t.count})
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {discovery?.recommendedCompanies?.length > 0 && (
+          <div className="cp-card">
+            <h3 style={{ fontSize: 15, fontWeight: 700, marginBottom: 10, display: 'flex', alignItems: 'center', gap: 6 }}>
+              <Building2 size={15} color="var(--cp-primary)" /> Recommended Companies
+            </h3>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              {discovery.recommendedCompanies.map((comp) => (
+                <div key={comp.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontSize: 13, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{comp.name}</div>
+                    <div style={{ fontSize: 11.5, color: 'var(--cp-text-muted)' }}>{comp.industry}</div>
+                  </div>
+                  <button
+                    type="button"
+                    className="cp-btn cp-btn-secondary cp-btn-sm"
+                    onClick={() => navigate('/candidate/companies')}
+                  >
+                    View
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {discovery?.suggestedRecruiters?.length > 0 && (
+          <div className="cp-card">
+            <h3 style={{ fontSize: 15, fontWeight: 700, marginBottom: 10, display: 'flex', alignItems: 'center', gap: 6 }}>
+              <Users size={15} color="var(--cp-primary)" /> Suggested Recruiters
+            </h3>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              {discovery.suggestedRecruiters.map((rec) => (
+                <div key={rec.id} style={{ fontSize: 13 }}>
+                  <div style={{ fontWeight: 600 }}>{rec.name}</div>
+                  <div style={{ fontSize: 11.5, color: 'var(--cp-text-muted)' }}>{rec.designation} • {rec.company}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {discovery?.upcomingEvents?.length > 0 && (
+          <div className="cp-card">
+            <h3 style={{ fontSize: 15, fontWeight: 700, marginBottom: 10, display: 'flex', alignItems: 'center', gap: 6 }}>
+              <Calendar size={15} color="var(--cp-primary)" /> Upcoming Events
+            </h3>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              {discovery.upcomingEvents.map((evt) => (
+                <div key={evt.id} style={{ fontSize: 12.5 }}>
+                  <div style={{ fontWeight: 600, color: 'var(--cp-text)' }}>{evt.title}</div>
+                  <div style={{ fontSize: 11.5, color: 'var(--cp-text-muted)' }}>{evt.date}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
       </div>
 
