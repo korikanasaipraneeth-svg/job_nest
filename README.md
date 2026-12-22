@@ -1,8 +1,21 @@
+<p align="center">
+  <img src="public/logo.svg" alt="JobNest — Dream. Apply. Grow." width="360" />
+</p>
+
 # JobNest Portal
 
 ![JobNest Portal](src/assets/hero.png)
 
 A full-stack recruitment, career, and professional networking platform built with **React 19**, **Vite 8**, **Express 5**, **PostgreSQL**, and **Socket.IO**.
+
+---
+
+## Brand & Visual Identity
+
+- **Full Logo:** [`public/logo.svg`](public/logo.svg) — Horizontal wordmark with the JobNest bird-and-briefcase emblem and *"Dream. Apply. Grow."* tagline.
+- **Brand Mark:** [`public/logo-mark.svg`](public/logo-mark.svg) — Compact icon mark used across navigation bars, auth screens, and page transitions.
+- **Favicon:** [`public/favicon.svg`](public/favicon.svg) — Browser tab icon.
+- **Color Palette:** Deep Maroon (`#4A0D1A`) and Coral Red (`#FF3B4E`).
 
 ---
 
