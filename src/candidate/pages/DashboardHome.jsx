@@ -116,18 +116,29 @@ export default function DashboardHome() {
 
       <div className="jn-grid-dashboard">
       {/* LEFT COLUMN: PROFILE COMPLETION CARD */}
-      <div className="cp-card" style={{ textAlign: 'center', padding: 24 }}>
+      <div
+        className="cp-card"
+        style={{
+          textAlign: 'center',
+          padding: 28,
+          background: '#FFFFFF',
+          border: '1px solid #E5E7EB',
+          borderRadius: 24,
+          boxShadow: '0 4px 20px rgba(15, 23, 42, 0.04)',
+        }}
+      >
         <div
           style={{
-            width: 84,
-            height: 84,
+            width: 88,
+            height: 88,
             borderRadius: '50%',
-            margin: '0 auto 12px',
+            margin: '0 auto 14px',
             padding: 4,
-            background: `conic-gradient(var(--cp-primary) ${completion * 3.6}deg, #EAE7F0 0deg)`,
+            background: `conic-gradient(from 0deg, #6D28D9 0deg, #8B5CF6 ${completion * 3.6}deg, #EAE7F0 ${completion * 3.6}deg)`,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
+            transition: 'background 0.4s ease',
           }}
         >
           <div
@@ -141,44 +152,85 @@ export default function DashboardHome() {
               justifyContent: 'center',
               fontSize: 26,
               fontWeight: 800,
-              color: 'var(--cp-primary)',
+              color: '#6D28D9',
+              overflow: 'hidden',
             }}
           >
-            {initial}
+            {candidate?.avatarUrl ? (
+              <img
+                src={candidate.avatarUrl}
+                alt={candidate?.fullName || 'Candidate'}
+                style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+              />
+            ) : (
+              initial
+            )}
           </div>
         </div>
-        <span className="cp-badge cp-badge-primary" style={{ marginBottom: 10 }}>{completion}% Complete</span>
-        <h2 style={{ fontSize: 17, fontWeight: 700, marginBottom: 4 }}>{candidate?.fullName || 'Candidate'}</h2>
-        <p style={{ fontSize: 13, color: 'var(--cp-text-muted)', marginBottom: 4 }}>
-          {candidate?.currentDesignation || 'Job Seeker'}
+        <span
+          className="cp-badge cp-badge-primary"
+          style={{
+            marginBottom: 12,
+            background: '#F3E8FF',
+            color: '#6D28D9',
+            fontWeight: 700,
+            padding: '4px 12px',
+            borderRadius: 999,
+          }}
+        >
+          {completion}% Complete
+        </span>
+        <h2 style={{ fontSize: 18, fontWeight: 700, color: '#172033', marginBottom: 4 }}>
+          {candidate?.fullName || 'Candidate'}
+        </h2>
+        <p style={{ fontSize: 13.5, color: '#64748B', marginBottom: 4 }}>
+          {candidate?.headline || candidate?.currentDesignation || 'Job Seeker'}
         </p>
-        <p style={{ fontSize: 12, color: 'var(--cp-text-muted)', marginBottom: 16 }}>
+        <p style={{ fontSize: 12.5, color: '#64748B', marginBottom: 18 }}>
           {candidate?.location || 'India'}
         </p>
-        <button type="button" className="cp-btn cp-btn-primary cp-btn-full" onClick={() => navigate('/candidate/profile')}>
-          Complete Profile
-        </button>
+        {completion < 100 && (
+          <button
+            type="button"
+            className="cp-btn cp-btn-primary cp-btn-full"
+            style={{
+              background: '#6D28D9',
+              borderRadius: 9999,
+              fontWeight: 600,
+              padding: '10px 18px',
+            }}
+            onClick={() => navigate('/candidate/profile')}
+          >
+            Complete Profile
+          </button>
+        )}
 
-        <div style={{ marginTop: 18, paddingTop: 14, borderTop: '1px solid var(--cp-border)', textAlign: 'left', display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div style={{ marginTop: 20, paddingTop: 16, borderTop: '1px solid #EAEAEA', textAlign: 'left', display: 'flex', flexDirection: 'column', gap: 11 }}>
           <div>
-            <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', color: 'var(--cp-text-muted)', marginBottom: 4 }}>
+            <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color: '#64748B', marginBottom: 4 }}>
               Career Interests
             </div>
-            <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--cp-text)' }}>
+            <div style={{ fontSize: 13.5, fontWeight: 600, color: '#172033' }}>
               {candidate?.preferredRoles || candidate?.careerInterest || 'Software & Product Roles'}
             </div>
           </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
-            <span style={{ color: 'var(--cp-text-muted)' }}>Saved Jobs</span>
-            <button type="button" onClick={() => navigate('/candidate/jobs')} style={{ background: 'none', border: 'none', color: 'var(--cp-primary)', fontWeight: 700, cursor: 'pointer' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 13.5 }}>
+            <span style={{ color: '#64748B' }}>Saved Jobs</span>
+            <button type="button" onClick={() => navigate('/candidate/jobs')} style={{ background: 'none', border: 'none', color: '#6D28D9', fontWeight: 700, cursor: 'pointer', padding: 0 }}>
               {summary?.savedJobsCount ?? 0}
             </button>
           </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
-            <span style={{ color: 'var(--cp-text-muted)' }}>Applications</span>
-            <button type="button" onClick={() => navigate('/candidate/applications')} style={{ background: 'none', border: 'none', color: 'var(--cp-primary)', fontWeight: 700, cursor: 'pointer' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 13.5 }}>
+            <span style={{ color: '#64748B' }}>Applications</span>
+            <button type="button" onClick={() => navigate('/candidate/applications')} style={{ background: 'none', border: 'none', color: '#6D28D9', fontWeight: 700, cursor: 'pointer', padding: 0 }}>
               {summary?.totalApplications ?? 0}
             </button>
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 13.5 }}>
+            <span style={{ color: '#64748B' }}>Profile Views</span>
+            <span style={{ color: '#6D28D9', fontWeight: 700 }}>
+              {summary?.profileViews ?? 0}
+            </span>
           </div>
         </div>
       </div>

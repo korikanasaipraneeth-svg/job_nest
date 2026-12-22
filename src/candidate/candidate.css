@@ -3,31 +3,32 @@
    ========================================================================== */
 
 :root {
-  --cp-primary: var(--jn-purple, #6900C7);
-  --cp-primary-hover: var(--jn-purple-hover, #52009E);
+  --cp-primary: var(--jn-purple, #7000C8);
+  --cp-primary-hover: var(--jn-purple-hover, #5800A0);
   --cp-accent: var(--jn-purple-soft, #7B18D1);
   --cp-blue: var(--jn-blue, #1264B5);
   --cp-deep-blue: var(--jn-deep-blue, #174EA6);
   --cp-secondary: var(--jn-teal, #007C69);
   --cp-bg: var(--jn-bg, #FDFCFE);
   --cp-surface: var(--jn-surface, #FFFFFF);
-  --cp-lavender: var(--jn-lavender, #F4EAFE);
+  --cp-lavender: var(--jn-lavender, #F6EDFF);
   --cp-soft-lavender: var(--jn-soft-lavender, #FAF5FF);
   --cp-mint: var(--jn-mint, #E6F7F3);
-  --cp-text: var(--jn-navy, #171B3A);
-  --cp-text-muted: var(--jn-muted, #4E4A63);
-  --cp-muted: var(--jn-text-muted, #5C5772);
+  --cp-text: var(--jn-navy, #172033);
+  --cp-text-muted: var(--jn-muted, #667085);
+  --cp-muted: var(--jn-text-muted, #667085);
   --cp-card: var(--jn-surface, #FFFFFF);
-  --cp-border: var(--jn-border, #EAE7F0);
+  --cp-border: var(--jn-border, #E8E8ED);
   --cp-border-strong: #D6CFE2;
+  --cp-divider: #EAEAEA;
   --cp-success: #007C69;
   --cp-warning: #92400E;
   --cp-error: #B42318;
-  --cp-radius: 16px;
-  --cp-radius-sm: 10px;
-  --cp-shadow: 0 1px 3px rgba(15, 23, 42, 0.05), 0 4px 12px rgba(15, 23, 42, 0.03);
-  --cp-shadow-md: 0 4px 16px -2px rgba(15, 23, 42, 0.07), 0 2px 6px rgba(105, 0, 199, 0.04);
-  --cp-shadow-lg: 0 14px 32px -8px rgba(15, 23, 42, 0.12);
+  --cp-radius: 26px;
+  --cp-radius-sm: 14px;
+  --cp-shadow: 0 4px 20px rgba(15, 23, 42, 0.04);
+  --cp-shadow-md: 0 8px 28px -4px rgba(15, 23, 42, 0.06);
+  --cp-shadow-lg: 0 18px 40px -8px rgba(15, 23, 42, 0.10);
 }
 
 .cp-root {
