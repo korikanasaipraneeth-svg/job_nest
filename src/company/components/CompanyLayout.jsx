@@ -97,6 +97,8 @@ export default function CompanyLayout() {
           <button
             type="button"
             className="cp-nav-item"
+            title={collapsed ? 'Logout' : undefined}
+            aria-label="Logout"
             style={{ width: '100%', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--cp-error)' }}
             onClick={handleLogout}
           >

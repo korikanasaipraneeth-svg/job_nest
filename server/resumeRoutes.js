@@ -7,7 +7,25 @@ import { fileURLToPath } from 'url';
 import Tesseract from 'tesseract.js';
 
 const require = createRequire(import.meta.url);
-const pdfParse = require('pdf-parse');
+const pdfParseModule = require('pdf-parse');
+
+async function parsePdfBuffer(buffer) {
+  if (typeof pdfParseModule === 'function') {
+    return pdfParseModule(buffer);
+  }
+  if (typeof pdfParseModule?.PDFParse === 'function') {
+    const parser = new pdfParseModule.PDFParse({ data: buffer });
+    try {
+      const result = await parser.getText();
+      return { text: result?.text || '' };
+    } finally {
+      if (typeof parser.destroy === 'function') {
+        await parser.destroy().catch(() => {});
+      }
+    }
+  }
+  throw new Error('Unsupported pdf-parse module export.');
+}
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const RESUME_STORAGE_DIR = path.join(__dirname, 'data', 'resumes');
@@ -133,7 +151,7 @@ function isCleanText(str) {
 async function extractTextFromBuffer(buffer, ext) {
   if (ext === '.pdf') {
     try {
-      const data = await pdfParse(buffer);
+      const data = await parsePdfBuffer(buffer);
       const text = (data?.text || '').replace(/\s+/g, ' ').trim();
       return {
         text,

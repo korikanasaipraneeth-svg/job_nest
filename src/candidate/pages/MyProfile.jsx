@@ -127,7 +127,7 @@ export default function MyProfile() {
           </label>
         </div>
 
-        <div style={{ padding: '0 24px 24px', display: 'grid', gridTemplateColumns: '1fr minmax(260px, 320px)', gap: 24, alignItems: 'end' }}>
+        <div className="jn-grid-profile-header" style={{ padding: '0 24px 24px', alignItems: 'end' }}>
           <div>
             <div style={{ position: 'relative', width: 108, height: 108, marginTop: -54, marginBottom: 12 }}>
               <div
@@ -418,7 +418,7 @@ export default function MyProfile() {
       </div>
 
       {mainTab === 'edit' ? (
-        <div style={{ display: 'grid', gridTemplateColumns: '240px minmax(0, 1fr)', gap: 20, alignItems: 'start' }}>
+        <div className="jn-grid-profile-body">
           {/* QUICK LINKS */}
           <div className="cp-card" style={{ position: 'sticky', top: 84, padding: 16 }}>
             <h3 style={{ fontSize: 15, fontWeight: 700, marginBottom: 12 }}>Quick links</h3>

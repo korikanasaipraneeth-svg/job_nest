@@ -3,30 +3,31 @@
    ========================================================================== */
 
 :root {
-  --cp-primary: #5428DC;
-  --cp-primary-hover: #4318C8;
-  --cp-accent: #7047F5;
-  --cp-blue: #1264B5;
-  --cp-deep-blue: #174EA6;
-  --cp-secondary: #16A36A;
-  --cp-bg: #F8F9FC;
-  --cp-surface: #FFFFFF;
-  --cp-lavender: #F0ECFF;
-  --cp-soft-lavender: #F7F5FF;
-  --cp-text: #171827;
-  --cp-text-muted: #697386;
-  --cp-muted: #9299A8;
-  --cp-card: #FFFFFF;
-  --cp-border: #E6E7EF;
-  --cp-border-strong: #D5D7E3;
-  --cp-success: #16A36A;
-  --cp-warning: #E6A23C;
-  --cp-error: #DC5252;
+  --cp-primary: var(--jn-purple, #6900C7);
+  --cp-primary-hover: var(--jn-purple-hover, #52009E);
+  --cp-accent: var(--jn-purple-soft, #7B18D1);
+  --cp-blue: var(--jn-blue, #1264B5);
+  --cp-deep-blue: var(--jn-deep-blue, #174EA6);
+  --cp-secondary: var(--jn-teal, #007C69);
+  --cp-bg: var(--jn-bg, #FDFCFE);
+  --cp-surface: var(--jn-surface, #FFFFFF);
+  --cp-lavender: var(--jn-lavender, #F4EAFE);
+  --cp-soft-lavender: var(--jn-soft-lavender, #FAF5FF);
+  --cp-mint: var(--jn-mint, #E6F7F3);
+  --cp-text: var(--jn-navy, #171B3A);
+  --cp-text-muted: var(--jn-muted, #4E4A63);
+  --cp-muted: var(--jn-text-muted, #5C5772);
+  --cp-card: var(--jn-surface, #FFFFFF);
+  --cp-border: var(--jn-border, #EAE7F0);
+  --cp-border-strong: #D6CFE2;
+  --cp-success: #007C69;
+  --cp-warning: #92400E;
+  --cp-error: #B42318;
   --cp-radius: 24px;
   --cp-radius-sm: 14px;
-  --cp-shadow: 0 4px 16px rgba(17, 24, 39, 0.04);
-  --cp-shadow-md: 0 10px 30px -6px rgba(17, 24, 39, 0.06), 0 4px 12px rgba(84, 40, 220, 0.03);
-  --cp-shadow-lg: 0 20px 44px -10px rgba(17, 24, 39, 0.12);
+  --cp-shadow: 0 4px 16px rgba(23, 27, 58, 0.04);
+  --cp-shadow-md: 0 10px 30px -6px rgba(23, 27, 58, 0.06), 0 4px 12px rgba(105, 0, 199, 0.04);
+  --cp-shadow-lg: 0 20px 44px -10px rgba(23, 27, 58, 0.12);
 }
 
 .cp-root {
@@ -162,7 +163,7 @@
 .cp-textarea:focus {
   outline: none;
   border-color: var(--cp-primary);
-  box-shadow: 0 0 0 3px rgba(67, 56, 202, 0.14);
+  box-shadow: var(--jn-focus-ring, 0 0 0 3px rgba(105, 0, 199, 0.28));
 }
 
 .cp-input-right-btn {
@@ -358,17 +359,34 @@
 }
 
 .cp-topbar {
-  height: 64px;
-  background: var(--cp-card);
+  min-height: 64px;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(14px);
   border-bottom: 1px solid var(--cp-border);
-  padding: 0 24px;
+  padding: 10px 24px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  flex-wrap: wrap;
+  gap: 12px;
   position: sticky;
   top: 0;
   z-index: 30;
+}
+
+.cp-candidate-primary-nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+@media (max-width: 960px) {
+  .cp-candidate-primary-nav {
+    display: none;
+  }
+  .cp-mobile-menu-btn {
+    display: inline-flex;
+  }
 }
 
 .cp-content {
@@ -403,6 +421,117 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
+}
+
+/* Responsive Layout Grids (replaces hardcoded inline multi-column grids) */
+.jn-grid-dashboard {
+  display: grid;
+  grid-template-columns: minmax(220px, 260px) minmax(0, 1fr) minmax(220px, 260px);
+  gap: 20px;
+  align-items: start;
+}
+
+.jn-grid-dashboard-quiz {
+  display: grid;
+  grid-template-columns: minmax(220px, 260px) minmax(0, 1fr);
+  gap: 20px;
+  align-items: center;
+}
+
+.jn-grid-messaging {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr) 240px;
+  gap: 0;
+}
+
+.jn-grid-profile-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(240px, 320px);
+  gap: 20px;
+}
+
+.jn-grid-profile-body {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.jn-grid-learning-active {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  gap: 20px;
+}
+
+.jn-grid-learning-phases {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.jn-grid-exam {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 260px;
+  gap: 20px;
+  align-items: start;
+}
+
+.jn-grid-declaration {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  min-height: 280px;
+}
+
+.jn-grid-network {
+  display: grid;
+  grid-template-columns: minmax(220px, 260px) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.jn-grid-role {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 20px;
+  align-items: start;
+}
+
+.jn-grid-2-auto {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.jn-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Modal & Dialog Base */
+.jn-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  background: rgba(23, 27, 58, 0.56);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.jn-modal-card {
+  width: 100%;
+  max-width: 520px;
+  max-height: 90vh;
+  overflow-y: auto;
+  background: var(--cp-card);
+  border: 1px solid var(--cp-border);
+  border-radius: var(--cp-radius);
+  padding: 24px;
+  box-shadow: 0 24px 60px rgba(23, 27, 58, 0.25);
 }
 
 .cp-badge {
@@ -461,6 +590,12 @@
   .cp-grid-3 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  .jn-grid-dashboard {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .jn-grid-messaging {
+    grid-template-columns: 240px minmax(0, 1fr);
+  }
 }
 
 .cp-desktop-nav {
@@ -493,7 +628,7 @@
     display: block;
     position: fixed;
     inset: 0;
-    background: rgba(15, 23, 42, 0.45);
+    background: rgba(23, 27, 58, 0.45);
     z-index: 35;
   }
   .cp-mobile-menu-btn {
@@ -501,14 +636,26 @@
   }
   .cp-grid-4,
   .cp-grid-3,
-  .cp-grid-2 {
+  .cp-grid-2,
+  .jn-grid-dashboard,
+  .jn-grid-dashboard-quiz,
+  .jn-grid-messaging,
+  .jn-grid-profile-header,
+  .jn-grid-profile-body,
+  .jn-grid-learning-active,
+  .jn-grid-learning-phases,
+  .jn-grid-exam,
+  .jn-grid-declaration,
+  .jn-grid-network,
+  .jn-grid-role,
+  .jn-grid-2-auto {
     grid-template-columns: 1fr;
   }
   .cp-content {
     padding: 16px;
   }
   .cp-topbar {
-    padding: 0 16px;
+    padding: 10px 16px;
   }
 }
 

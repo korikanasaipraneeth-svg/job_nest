@@ -153,6 +153,17 @@ export function DailyQuizModal({ quiz, onClose, isPage = false }) {
       setSelected(null);
       setChecked(false);
     } else {
+      try {
+        const currentStreak = Number(localStorage.getItem('jobnest_quiz_streak') || '0');
+        const lastDate = localStorage.getItem('jobnest_quiz_streak_date') || '';
+        const today = new Date().toISOString().slice(0, 10);
+        if (lastDate !== today) {
+          localStorage.setItem('jobnest_quiz_streak', String(currentStreak + 1));
+          localStorage.setItem('jobnest_quiz_streak_date', today);
+        }
+      } catch {
+        // ignore storage errors
+      }
       setFinished(true);
     }
   };

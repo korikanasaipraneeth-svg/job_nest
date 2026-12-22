@@ -308,7 +308,7 @@ export default function InterviewsAssessments() {
                   ×
                 </button>
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '200px 1fr', minHeight: 280 }}>
+              <div className="jn-grid-declaration">
                 <div style={{ borderRight: '1px solid var(--cp-border)', padding: 12, background: '#FAFAFA', display: 'flex', flexDirection: 'column', gap: 6 }}>
                   <button
                     type="button"

@@ -42,10 +42,6 @@ import whyUsualPathImg from './assets/why-usual-path.jpg';
 import whyJobnestImg from './assets/why-jobnest.jpg';
 import { PageTransition } from './components/PageTransition';
 import { TypewriterText } from './components/TypewriterText';
-import PortalInfoPage from './pages/PortalInfoPage';
-import AboutUsPage from './pages/AboutUsPage';
-import ContactUsPage from './pages/ContactUsPage';
-import FraudAlertPage from './pages/FraudAlertPage';
 import { useJobNestAnimations } from './hooks/useJobNestAnimations';
 import './App.css';
 
@@ -160,7 +156,12 @@ export default function App() {
 
   const handleSearch = (e) => {
     e.preventDefault();
-    navigate('/candidate/jobs');
+    const params = new URLSearchParams();
+    if (jobQuery.trim()) params.set('q', jobQuery.trim());
+    if (locationQuery.trim()) params.set('loc', locationQuery.trim());
+    if (experience) params.set('exp', experience);
+    const qs = params.toString();
+    navigate(qs ? `/candidate/jobs?${qs}` : '/candidate/jobs');
   };
 
   const handlePopularClick = (term) => {
@@ -297,7 +298,7 @@ export default function App() {
                     className="nav-dropdown-item"
                     onClick={() => {
                       setOpenDropdown(null);
-                      navigate('/candidate/jobs');
+                      navigate('/salary-guide');
                     }}
                   >
                     Salary Insights
@@ -336,6 +337,7 @@ export default function App() {
             className="mobile-menu-toggle"
             onClick={() => setMobileMenuOpen((prev) => !prev)}
             aria-label="Toggle navigation menu"
+            aria-expanded={mobileMenuOpen}
           >
             {mobileMenuOpen ? <X size={20} /> : <Menu size={20} />}
           </button>
@@ -348,7 +350,7 @@ export default function App() {
               className="mobile-drawer-link"
               onClick={() => {
                 setMobileMenuOpen(false);
-                showToast('Browsing Jobs');
+                navigate('/trending-jobs');
               }}
             >
               Jobs
@@ -358,7 +360,7 @@ export default function App() {
               className="mobile-drawer-link"
               onClick={() => {
                 setMobileMenuOpen(false);
-                showToast('Exploring Companies');
+                navigate('/companies');
               }}
             >
               Companies
@@ -368,7 +370,7 @@ export default function App() {
               className="mobile-drawer-link"
               onClick={() => {
                 setMobileMenuOpen(false);
-                showToast('Exploring Career Solutions');
+                navigate('/career-solutions');
               }}
             >
               Career Solutions
@@ -378,7 +380,7 @@ export default function App() {
               className="mobile-drawer-link"
               onClick={() => {
                 setMobileMenuOpen(false);
-                showToast('Opening Resources');
+                navigate('/interview-prep');
               }}
             >
               Resources
@@ -410,7 +412,7 @@ export default function App() {
                 style={{ justifyContent: 'center' }}
                 onClick={() => {
                   setMobileMenuOpen(false);
-                  navigate('/candidate/login');
+                  navigate('/candidate/register');
                 }}
               >
                 Register <ArrowRight size={14} />
@@ -1350,13 +1352,13 @@ export default function App() {
               <span>&copy; 2026 JobNest &bull; All Rights Reserved</span>
             </div>
             <div className="footer-legal-links">
-              <span>T&amp;C</span>
+              <button type="button" className="footer-link-btn" onClick={() => navigate('/legal/terms')}>T&amp;C</button>
               <span>|</span>
-              <span>Privacy Policy</span>
+              <button type="button" className="footer-link-btn" onClick={() => navigate('/legal/privacy')}>Privacy Policy</button>
               <span>|</span>
-              <span>Cookie Policy</span>
+              <button type="button" className="footer-link-btn" onClick={() => navigate('/legal/cookies')}>Cookie Policy</button>
               <span>|</span>
-              <span>Report Job Posting</span>
+              <button type="button" className="footer-link-btn" onClick={() => navigate('/legal/report-job')}>Report Job Posting</button>
             </div>
           </div>
         </div>

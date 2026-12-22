@@ -1,0 +1,251 @@
+/* ==========================================================================
+   JobNest Public Pages Layout — Unified Landing Page Color Topology
+   ========================================================================== */
+
+.jn-public-shell {
+  min-height: 100vh;
+  background: var(--jn-bg, #FDFCFE);
+  color: var(--jn-navy, #171B3A);
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  display: flex;
+  flex-direction: column;
+}
+
+.jn-public-header {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--jn-border, #EAE7F0);
+}
+
+.jn-public-header-inner {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 14px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.jn-public-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.jn-public-home-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--jn-surface, #FFFFFF);
+  border: 1px solid var(--jn-border, #EAE7F0);
+  border-radius: 999px;
+  padding: 7px 14px;
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--jn-navy, #171B3A);
+  transition: background-color 0.2s, border-color 0.2s;
+}
+
+.jn-public-home-btn:hover {
+  background: var(--jn-lavender, #F4EAFE);
+  border-color: var(--jn-purple, #6900C7);
+}
+
+.jn-public-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  text-decoration: none;
+  color: var(--jn-navy, #171B3A);
+}
+
+.jn-public-brand-mark {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, var(--jn-purple, #6900C7), var(--jn-purple-soft, #7B18D1));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #FFFFFF;
+  font-weight: 800;
+  font-size: 15px;
+}
+
+.jn-public-brand-name {
+  font-weight: 800;
+  font-size: 17px;
+  letter-spacing: -0.02em;
+  color: var(--jn-navy, #171B3A);
+}
+
+.jn-public-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.jn-public-btn-cand {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--jn-surface, #FFFFFF);
+  border: 1px solid var(--jn-border, #EAE7F0);
+  border-radius: 999px;
+  padding: 7px 14px;
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--jn-navy, #171B3A);
+  transition: background-color 0.2s, border-color 0.2s;
+}
+
+.jn-public-btn-cand:hover {
+  background: var(--jn-lavender, #F4EAFE);
+  border-color: var(--jn-purple, #6900C7);
+  color: var(--jn-purple, #6900C7);
+}
+
+.jn-public-btn-emp {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--jn-purple, #6900C7);
+  border: none;
+  border-radius: 999px;
+  padding: 8px 16px;
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 13px;
+  color: #FFFFFF;
+  transition: background-color 0.2s;
+}
+
+.jn-public-btn-emp:hover {
+  background: var(--jn-purple-hover, #52009E);
+}
+
+.jn-public-hero {
+  background: linear-gradient(180deg, #FFFFFF 0%, var(--jn-lavender, #F4EAFE) 100%);
+  border-bottom: 1px solid var(--jn-border, #EAE7F0);
+  padding: 44px 20px 36px;
+}
+
+.jn-public-hero-inner {
+  max-width: 1120px;
+  margin: 0 auto;
+}
+
+.jn-public-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--jn-mint, #E6F7F3);
+  color: var(--jn-teal, #007C69);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  margin-bottom: 14px;
+}
+
+.jn-public-hero-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.jn-public-icon-box {
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  background: #FFFFFF;
+  color: var(--jn-purple, #6900C7);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border: 1px solid rgba(105, 0, 199, 0.16);
+  box-shadow: 0 6px 20px rgba(105, 0, 199, 0.08);
+}
+
+.jn-public-title {
+  margin: 0;
+  font-size: clamp(26px, 3.5vw, 36px);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  color: var(--jn-navy, #171B3A);
+  line-height: 1.15;
+}
+
+.jn-public-subtitle {
+  margin: 10px 0 0;
+  font-size: 16px;
+  color: var(--jn-muted, #4E4A63);
+  line-height: 1.6;
+  max-width: 740px;
+}
+
+.jn-public-main {
+  flex: 1;
+  max-width: 1120px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 32px 20px 64px;
+}
+
+.jn-public-footer {
+  background: var(--jn-navy, #171B3A);
+  color: #EAE7F0;
+  padding: 28px 20px;
+  margin-top: auto;
+}
+
+.jn-public-footer-inner {
+  max-width: 1120px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  font-size: 13px;
+}
+
+.jn-public-footer-links {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+
+.jn-public-footer-link {
+  background: none;
+  border: none;
+  color: #EAE7F0;
+  cursor: pointer;
+  font-size: 13px;
+  padding: 0;
+  text-decoration: none;
+}
+
+.jn-public-footer-link:hover {
+  color: #FFFFFF;
+  text-decoration: underline;
+}
+
+.jn-public-card {
+  background: #FFFFFF;
+  border: 1px solid var(--jn-border, #EAE7F0);
+  border-radius: 18px;
+  padding: 24px;
+  box-shadow: 0 8px 24px rgba(23, 27, 58, 0.045);
+}

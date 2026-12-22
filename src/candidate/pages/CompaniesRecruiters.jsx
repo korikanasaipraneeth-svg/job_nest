@@ -56,11 +56,15 @@ export default function CompaniesRecruiters() {
   const [search, setSearch] = useState('');
   const [network, setNetwork] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   const loadNetwork = useCallback(async () => {
+    setError('');
     try {
       const data = await apiFetch('/api/candidate/network/overview');
       setNetwork(data);
+    } catch (err) {
+      setError(err?.message || 'Unable to load your network right now.');
     } finally {
       setLoading(false);
     }
@@ -71,35 +75,55 @@ export default function CompaniesRecruiters() {
   }, [loadNetwork]);
 
   const handleConnect = async (person) => {
-    await apiFetch('/api/candidate/network/connect', {
-      method: 'POST',
-      body: JSON.stringify({ targetId: person.id, targetName: person.fullName }),
-    });
-    loadNetwork();
+    try {
+      setError('');
+      await apiFetch('/api/candidate/network/connect', {
+        method: 'POST',
+        body: JSON.stringify({ targetId: person.id, targetName: person.fullName }),
+      });
+      await loadNetwork();
+    } catch (err) {
+      setError(err?.message || 'Could not send connection request.');
+    }
   };
 
   const handleRespond = async (invId, decision) => {
-    await apiFetch(`/api/candidate/network/invitations/${invId}/respond`, {
-      method: 'POST',
-      body: JSON.stringify({ decision }),
-    });
-    loadNetwork();
+    try {
+      setError('');
+      await apiFetch(`/api/candidate/network/invitations/${invId}/respond`, {
+        method: 'POST',
+        body: JSON.stringify({ decision }),
+      });
+      await loadNetwork();
+    } catch (err) {
+      setError(err?.message || 'Could not respond to invitation.');
+    }
   };
 
   const handleFollow = async (targetId, targetName, targetType) => {
-    await apiFetch('/api/candidate/network/follow', {
-      method: 'POST',
-      body: JSON.stringify({ targetId, targetName, targetType }),
-    });
-    loadNetwork();
+    try {
+      setError('');
+      await apiFetch('/api/candidate/network/follow', {
+        method: 'POST',
+        body: JSON.stringify({ targetId, targetName, targetType }),
+      });
+      await loadNetwork();
+    } catch (err) {
+      setError(err?.message || 'Could not update follow status.');
+    }
   };
 
   const handleDismiss = async (targetId) => {
-    await apiFetch('/api/candidate/network/feedback', {
-      method: 'POST',
-      body: JSON.stringify({ targetId, action: 'DISMISS' }),
-    });
-    loadNetwork();
+    try {
+      setError('');
+      await apiFetch('/api/candidate/network/feedback', {
+        method: 'POST',
+        body: JSON.stringify({ targetId, action: 'DISMISS' }),
+      });
+      await loadNetwork();
+    } catch (err) {
+      setError(err?.message || 'Could not dismiss suggestion.');
+    }
   };
 
   const counts = network?.counts || {};
@@ -131,10 +155,15 @@ export default function CompaniesRecruiters() {
   ];
 
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(220px, 260px) 1fr', gap: 20, alignItems: 'start' }}>
+    <div className="jn-grid-network">
       {/* LEFT SIDEBAR: Manage My Network */}
       <aside className="cp-card" style={{ padding: 14, position: 'sticky', top: 80 }}>
-        <h2 style={{ fontSize: 15, fontWeight: 700, margin: '4px 8px 12px', color: '#172033' }}>
+        {error && (
+          <div role="alert" className="cp-alert cp-alert-error" style={{ fontSize: 12, padding: '8px 10px', marginBottom: 10 }}>
+            {error}
+          </div>
+        )}
+        <h2 style={{ fontSize: 15, fontWeight: 700, margin: '4px 8px 12px', color: 'var(--cp-text)' }}>
           Manage my network
         </h2>
         <div style={{ display: 'grid', gap: 4 }}>
@@ -299,7 +328,7 @@ export default function CompaniesRecruiters() {
                       connectLabel="Follow"
                       connectedLabel="Following"
                       onConnect={() => handleFollow(rec.id, rec.fullName, 'RECRUITER')}
-                      onDismiss={(id) => setRecruiters((prev) => prev.filter((r) => r.id !== id))}
+                      onDismiss={(id) => handleDismiss(id)}
                     />
                   ))}
                 </div>

@@ -135,26 +135,30 @@ export default function TrendingBlogsPage() {
 
       {activeBlog && (
         <div
-          style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.55)', backdropFilter: 'blur(4px)', zIndex: 50, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}
+          role="dialog"
+          aria-modal="true"
+          aria-label={activeBlog.title}
+          style={{ position: 'fixed', inset: 0, background: 'rgba(23,27,58,0.58)', backdropFilter: 'blur(4px)', zIndex: 50, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}
           onClick={() => setActiveBlog(null)}
         >
           <div
-            style={{ background: '#fff', borderRadius: 20, maxWidth: 640, width: '100%', padding: 28, boxShadow: '0 24px 60px rgba(15,23,42,0.22)', position: 'relative' }}
+            style={{ background: '#fff', borderRadius: 20, maxWidth: 640, width: '100%', maxHeight: '88vh', overflowY: 'auto', padding: 28, boxShadow: '0 24px 60px rgba(23,27,58,0.28)', position: 'relative' }}
             onClick={(e) => e.stopPropagation()}
           >
             <button
               type="button"
+              aria-label="Close article"
               onClick={() => setActiveBlog(null)}
-              style={{ position: 'absolute', top: 18, right: 18, background: '#F1F5F9', border: 'none', borderRadius: 10, width: 34, height: 34, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: '#334155' }}
+              style={{ position: 'absolute', top: 18, right: 18, background: 'var(--jn-lavender, #F4EAFE)', border: 'none', borderRadius: 10, width: 34, height: 34, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: 'var(--jn-navy, #171B3A)' }}
             >
-              <X size={18} />
+              <X size={18} aria-hidden="true" />
             </button>
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 700, color: '#4338CA', background: '#EEF2FF', padding: '4px 10px', borderRadius: 999, marginBottom: 12 }}>
-              <Sparkles size={13} /> {activeBlog.category} • {activeBlog.readTime}
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 700, color: 'var(--jn-purple, #6900C7)', background: 'var(--jn-lavender, #F4EAFE)', padding: '4px 10px', borderRadius: 999, marginBottom: 12 }}>
+              <Sparkles size={13} aria-hidden="true" /> {activeBlog.category} • {activeBlog.readTime}
             </div>
-            <h2 style={{ margin: '0 0 8px', fontSize: 22, fontWeight: 800, color: '#0F172A', lineHeight: 1.3 }}>{activeBlog.title}</h2>
-            <p style={{ margin: '0 0 18px', fontSize: 13, color: '#64748B', fontWeight: 600 }}>{activeBlog.author} • {activeBlog.date}</p>
-            <div style={{ display: 'grid', gap: 14, fontSize: 15, color: '#334155', lineHeight: 1.7 }}>
+            <h2 style={{ margin: '0 0 8px', fontSize: 22, fontWeight: 800, color: 'var(--jn-navy, #171B3A)', lineHeight: 1.3 }}>{activeBlog.title}</h2>
+            <p style={{ margin: '0 0 18px', fontSize: 13, color: 'var(--jn-muted, #4E4A63)', fontWeight: 600 }}>{activeBlog.author} • {activeBlog.date}</p>
+            <div style={{ display: 'grid', gap: 14, fontSize: 15, color: 'var(--jn-navy, #171B3A)', lineHeight: 1.7 }}>
               {activeBlog.content.map((para, i) => (
                 <p key={i} style={{ margin: 0 }}>{para}</p>
               ))}

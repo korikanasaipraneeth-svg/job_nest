@@ -61,7 +61,7 @@ export default function JobAlertsPage() {
                 />
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+              <div className="jn-grid-2-auto">
                 <div>
                   <label style={{ display: 'block', fontSize: 13, fontWeight: 700, color: '#1E293B', marginBottom: 6 }}>
                     Preferred Location
@@ -99,7 +99,7 @@ export default function JobAlertsPage() {
                 </div>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+              <div className="jn-grid-2-auto">
                 <div>
                   <label style={{ display: 'block', fontSize: 13, fontWeight: 700, color: '#1E293B', marginBottom: 6 }}>
                     Work Mode

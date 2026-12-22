@@ -1,67 +1,106 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, ShieldAlert, AlertTriangle, CheckCircle2 } from 'lucide-react';
+import { ShieldAlert, CheckCircle2, AlertTriangle } from 'lucide-react';
+import PublicPageLayout from '../components/PublicPageLayout';
 
 export default function FraudAlertPage() {
-  const navigate = useNavigate();
+  const [form, setForm] = useState({ company: '', email: '', details: '' });
+  const [error, setError] = useState('');
   const [reported, setReported] = useState(false);
 
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    setError('');
+    if (!form.company.trim() || !form.details.trim()) {
+      setError('Please provide the suspicious company/listing name and details.');
+      return;
+    }
+    setReported(true);
+  };
+
   return (
-    <div style={{ minHeight: '100vh', background: '#F7F8FC', padding: '32px 16px', fontFamily: 'Inter, system-ui, sans-serif' }}>
-      <div style={{ maxWidth: 920, margin: '0 auto', display: 'grid', gap: 20 }}>
-        <button
-          type="button"
-          onClick={() => navigate('/')}
-          style={{ width: 'fit-content', display: 'inline-flex', alignItems: 'center', gap: 6, background: '#fff', border: '1px solid rgba(148,163,184,0.25)', borderRadius: 10, padding: '8px 14px', cursor: 'pointer', fontWeight: 600, fontSize: 13.5, color: '#172033' }}
-        >
-          <ArrowLeft size={15} /> Back to Home
-        </button>
-
-        <div style={{ background: 'rgba(255,255,255,0.9)', border: '1px solid rgba(148,163,184,0.22)', borderRadius: 18, padding: 32, boxShadow: '0 8px 30px rgba(15,23,42,0.045)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16 }}>
-            <div style={{ width: 44, height: 44, borderRadius: 12, background: '#FEF2F2', color: '#DC2626', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <ShieldAlert size={22} />
-            </div>
-            <div>
-              <h1 style={{ margin: 0, fontSize: 26, fontWeight: 800, color: '#172033' }}>Fraud Alert &amp; Candidate Safety</h1>
-              <p style={{ margin: '2px 0 0', fontSize: 14, color: '#64748B' }}>JobNest never charges candidates for interviews, offers, or placements.</p>
-            </div>
+    <PublicPageLayout
+      badge="Trust & Safety"
+      title="Fraud Alert & Safety Center"
+      subtitle="JobNest never charges candidates for job applications, interviews, or offer letters. Report suspicious activity below."
+      icon={ShieldAlert}
+    >
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 20, maxWidth: 740, margin: '0 auto' }}>
+        <div role="note" style={{ display: 'flex', gap: 12, alignItems: 'flex-start', padding: 18, borderRadius: 14, background: '#FFFBEB', border: '1px solid #FDE68A', color: '#92400E' }}>
+          <AlertTriangle size={20} style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
+          <div style={{ fontSize: 13.5, lineHeight: 1.6 }}>
+            <strong>Stay Safe:</strong> Never share OTPs, banking passwords, or transfer money to anyone claiming to represent JobNest or an employer.
           </div>
+        </div>
 
-          <div style={{ display: 'grid', gap: 12, marginBottom: 24 }}>
-            {[
-              'Never pay any registration fee, security deposit, or training fee for a job offer.',
-              'Never share bank OTPs, UPI PINs, or Aadhaar/PAN copies with unverified contacts.',
-              'Verify recruiter email addresses against official company domains before attending interviews.',
-            ].map((tip, i) => (
-              <div key={i} style={{ padding: 14, background: '#FFFBEB', border: '1px solid #FDE68A', borderRadius: 12, display: 'flex', alignItems: 'center', gap: 10, fontSize: 14, color: '#92400E' }}>
-                <AlertTriangle size={18} /> <span>{tip}</span>
-              </div>
-            ))}
-          </div>
-
+        <div className="jn-public-card">
           {reported ? (
-            <div style={{ padding: 16, borderRadius: 12, background: '#ECFDF5', color: '#065F46', fontWeight: 600, display: 'flex', alignItems: 'center', gap: 8 }}>
-              <CheckCircle2 size={18} /> Fraud report submitted to JobNest Trust &amp; Safety (safety@jobnest.in).
+            <div style={{ textAlign: 'center', padding: '20px 12px' }} role="status">
+              <CheckCircle2 size={40} color="#007C69" style={{ margin: '0 auto 12px' }} aria-hidden="true" />
+              <h2 style={{ fontSize: 20, fontWeight: 700, color: 'var(--jn-navy)', marginBottom: 8 }}>Report Submitted</h2>
+              <p style={{ fontSize: 14, color: 'var(--jn-muted)', marginBottom: 16 }}>
+                Thank you for helping keep JobNest safe. Our Trust &amp; Safety team will review your report for &ldquo;{form.company}&rdquo;.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setReported(false);
+                  setForm({ company: '', email: '', details: '' });
+                }}
+                style={{ background: 'var(--jn-purple)', color: '#fff', border: 'none', borderRadius: 999, padding: '10px 20px', fontWeight: 600, cursor: 'pointer' }}
+              >
+                Submit Another Report
+              </button>
             </div>
           ) : (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                setReported(true);
-              }}
-              style={{ display: 'grid', gap: 10, maxWidth: 520 }}
-            >
-              <strong style={{ fontSize: 15, color: '#172033' }}>Report a Suspicious Job or Recruiter</strong>
-              <input required placeholder="Company / Recruiter Name or Email" style={{ padding: 10, borderRadius: 10, border: '1px solid #CBD5E1', fontSize: 14 }} />
-              <textarea required rows={3} placeholder="Describe the suspicious activity..." style={{ padding: 10, borderRadius: 10, border: '1px solid #CBD5E1', fontSize: 14 }} />
-              <button type="submit" style={{ width: 'fit-content', padding: '10px 20px', borderRadius: 10, border: 'none', background: '#DC2626', color: '#fff', fontWeight: 700, cursor: 'pointer', fontSize: 14 }}>
+            <form onSubmit={handleSubmit} noValidate style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+              {error && (
+                <div role="alert" style={{ padding: '10px 14px', borderRadius: 10, background: '#FEF2F2', border: '1px solid #FECACA', color: '#B42318', fontSize: 13.5 }}>
+                  {error}
+                </div>
+              )}
+              <div>
+                <label htmlFor="fraud-company" style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 6 }}>Suspicious Company / Job Title *</label>
+                <input
+                  id="fraud-company"
+                  type="text"
+                  value={form.company}
+                  onChange={(e) => setForm((f) => ({ ...f, company: e.target.value }))}
+                  placeholder="e.g., XYZ Recruitment asking for deposit"
+                  style={{ width: '100%', padding: '10px 12px', borderRadius: 10, border: '1px solid var(--jn-border)', fontSize: 14 }}
+                />
+              </div>
+              <div>
+                <label htmlFor="fraud-email" style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 6 }}>Your Contact Email (Optional)</label>
+                <input
+                  id="fraud-email"
+                  type="email"
+                  value={form.email}
+                  onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
+                  placeholder="you@example.com"
+                  style={{ width: '100%', padding: '10px 12px', borderRadius: 10, border: '1px solid var(--jn-border)', fontSize: 14 }}
+                />
+              </div>
+              <div>
+                <label htmlFor="fraud-details" style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 6 }}>Details &amp; Evidence *</label>
+                <textarea
+                  id="fraud-details"
+                  rows={4}
+                  value={form.details}
+                  onChange={(e) => setForm((f) => ({ ...f, details: e.target.value }))}
+                  placeholder="Describe the incident, sender email/phone, or link..."
+                  style={{ width: '100%', padding: '10px 12px', borderRadius: 10, border: '1px solid var(--jn-border)', fontSize: 14, resize: 'vertical' }}
+                />
+              </div>
+              <button
+                type="submit"
+                style={{ background: '#B42318', color: '#fff', border: 'none', borderRadius: 999, padding: '12px 24px', fontWeight: 700, fontSize: 14.5, cursor: 'pointer', alignSelf: 'flex-start' }}
+              >
                 Submit Fraud Report
               </button>
             </form>
           )}
         </div>
       </div>
-    </div>
+    </PublicPageLayout>
   );
 }

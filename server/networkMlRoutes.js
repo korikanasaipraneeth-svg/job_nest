@@ -258,10 +258,11 @@ export function createNetworkMlRouter({ readDb, writeDb, requireCandidateAuth, i
         createdAt: new Date().toISOString(),
       });
       following = true;
+      const me = (db.candidates || []).find((c) => c.id === req.candidateId);
       db.networkActivities.push({
         id: `act-${crypto.randomUUID()}`,
         type: 'FOLLOWED',
-        actorName: 'You',
+        actorName: me?.fullName || 'Candidate',
         message: `Started following ${targetName || targetType}.`,
         timestamp: new Date().toISOString(),
       });

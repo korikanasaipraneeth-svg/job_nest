@@ -135,20 +135,22 @@ export default function AuthLayout({
 
           {/* Mode Switcher (Sign In / Sign Up) */}
           {role !== 'admin' && (
-            <div className="jn-mode-switcher" role="tablist" aria-label="Authentication mode">
+            <nav className="jn-mode-switcher" aria-label="Authentication mode">
               <Link
                 to={ROLE_CONFIG[role].loginPath}
+                aria-current={mode === 'login' ? 'page' : undefined}
                 className={`jn-mode-tab ${mode === 'login' ? 'active' : ''}`}
               >
                 Sign In
               </Link>
               <Link
                 to={ROLE_CONFIG[role].registerPath}
+                aria-current={mode === 'register' ? 'page' : undefined}
                 className={`jn-mode-tab ${mode === 'register' ? 'active' : ''}`}
               >
                 Sign Up
               </Link>
-            </div>
+            </nav>
           )}
 
           {/* Role Switcher */}

@@ -47,7 +47,8 @@ export default function CandidateLayout() {
 
   const handleSearch = (e) => {
     e.preventDefault();
-    navigate('/candidate/jobs');
+    const q = searchTerm.trim();
+    navigate(q ? `/candidate/jobs?q=${encodeURIComponent(q)}` : '/candidate/jobs');
   };
 
   const handleLogout = () => {
@@ -61,22 +62,29 @@ export default function CandidateLayout() {
         <div style={{ maxWidth: 1280, margin: '0 auto', padding: '0 20px', height: 60, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
           {/* LEFT: LOGO + SEARCH */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, flex: 1, maxWidth: 360 }}>
-            <div className="cp-brand-mark" style={{ width: 34, height: 34, fontSize: 16, cursor: 'pointer', flexShrink: 0 }} onClick={() => navigate('/candidate/dashboard')}>
+            <button
+              type="button"
+              className="cp-brand-mark"
+              aria-label="Go to Candidate Dashboard"
+              style={{ width: 34, height: 34, fontSize: 16, cursor: 'pointer', flexShrink: 0, border: 'none' }}
+              onClick={() => navigate('/candidate/dashboard')}
+            >
               J
-            </div>
+            </button>
             <form onSubmit={handleSearch} className="cp-input-wrap" style={{ flex: 1 }}>
-              <Search size={15} className="cp-input-icon" />
+              <Search size={15} className="cp-input-icon" aria-hidden="true" />
               <input
                 className="cp-input has-icon"
-                placeholder="Search"
+                placeholder="Search jobs, skills..."
+                aria-label="Search jobs and skills"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                style={{ borderRadius: 999, height: 36, background: '#F8FAFC', fontSize: 13 }}
+                style={{ borderRadius: 999, height: 36, background: 'var(--cp-bg)', fontSize: 13 }}
               />
             </form>
           </div>
 
-          {/* CENTER: LINKEDIN-STYLE ICON-TOP NAV */}
+          {/* CENTER: LINKEDIN-STYLE ICON-TOP NAV (collapses on mobile via CSS) */}
           <nav aria-label="Candidate Top Navigation" className="cp-desktop-nav">
             {PRIMARY_NAV.map((item) => {
               const Icon = item.icon;
@@ -149,20 +157,20 @@ export default function CandidateLayout() {
 
           {/* RIGHT: NOTIFICATIONS + ME + LOGOUT */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <button type="button" className="cp-btn cp-btn-secondary cp-btn-sm" onClick={() => navigate('/candidate/communication')} style={{ padding: 7 }}>
-              <Bell size={16} />
+            <button type="button" className="cp-btn cp-btn-secondary cp-btn-sm" aria-label="Notifications and messages" onClick={() => navigate('/candidate/communication')} style={{ padding: 7 }}>
+              <Bell size={16} aria-hidden="true" />
             </button>
-            <button type="button" className="cp-btn cp-btn-secondary cp-btn-sm" onClick={() => navigate('/candidate/profile')} style={{ gap: 6, padding: '4px 10px 4px 4px' }}>
+            <button type="button" className="cp-btn cp-btn-secondary cp-btn-sm" aria-label="My Profile" onClick={() => navigate('/candidate/profile')} style={{ gap: 6, padding: '4px 10px 4px 4px' }}>
               <div style={{ width: 26, height: 26, borderRadius: '50%', background: 'var(--cp-primary)', color: '#FFFFFF', fontSize: 12, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 {(candidate?.fullName || 'C').charAt(0).toUpperCase()}
               </div>
               <span style={{ fontSize: 12 }}>Me</span>
             </button>
-            <button type="button" className="cp-btn cp-btn-secondary cp-btn-sm" onClick={handleLogout} title="Logout" style={{ padding: 7, color: 'var(--cp-error)' }}>
-              <LogOut size={16} />
+            <button type="button" className="cp-btn cp-btn-secondary cp-btn-sm" onClick={handleLogout} title="Logout" aria-label="Logout" style={{ padding: 7, color: 'var(--cp-error)' }}>
+              <LogOut size={16} aria-hidden="true" />
             </button>
-            <button type="button" className="cp-btn cp-btn-secondary cp-btn-sm cp-mobile-menu-btn" onClick={() => setMobileOpen((o) => !o)}>
-              {mobileOpen ? <X size={18} /> : <Menu size={18} />}
+            <button type="button" className="cp-btn cp-btn-secondary cp-btn-sm cp-mobile-menu-btn" aria-label="Toggle navigation menu" aria-expanded={mobileOpen} onClick={() => setMobileOpen((o) => !o)}>
+              {mobileOpen ? <X size={18} aria-hidden="true" /> : <Menu size={18} aria-hidden="true" />}
             </button>
           </div>
         </div>

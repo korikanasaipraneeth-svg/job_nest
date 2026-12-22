@@ -64,9 +64,14 @@ export default function SuperAdminLogin() {
             </div>
             <div className="cp-input-wrap">
               <Lock size={16} className="cp-input-icon" />
-              <input id="sa-pass" type={showPassword ? 'text' : 'password'} className="cp-input has-icon has-right-btn" value={password} onChange={(e) => setPassword(e.target.value)} />
-              <button type="button" className="cp-input-right-btn" onClick={() => setShowPassword((p) => !p)}>
-                {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+              <input id="sa-pass" type={showPassword ? 'text' : 'password'} autoComplete="current-password" className="cp-input has-icon has-right-btn" value={password} onChange={(e) => setPassword(e.target.value)} />
+              <button
+                type="button"
+                className="cp-input-right-btn"
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                onClick={() => setShowPassword((p) => !p)}
+              >
+                {showPassword ? <EyeOff size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}
               </button>
             </div>
           </div>

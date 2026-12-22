@@ -81,7 +81,12 @@ export default function CompanyRegister() {
           <button
             type="button"
             className="cp-btn cp-btn-primary cp-btn-full"
-            onClick={() => navigate(`/company/verify-email?token=${encodeURIComponent(successData.verificationToken)}`)}
+            onClick={() => {
+              const target = successData?.verificationToken
+                ? `/company/verify-email?token=${encodeURIComponent(successData.verificationToken)}&email=${encodeURIComponent(form.ownerEmail.trim())}`
+                : `/company/verify-email?email=${encodeURIComponent(form.ownerEmail.trim())}`;
+              navigate(target);
+            }}
           >
             Verify Email &amp; Continue
           </button>

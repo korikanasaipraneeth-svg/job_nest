@@ -118,7 +118,7 @@ export default function LearningPlanPage() {
           </div>
         </div>
 
-        <div style={{ flex: 1, display: 'grid', gridTemplateColumns: '1fr 1.2fr', gap: 1, background: '#262933', filter: isShielded ? 'blur(18px)' : 'none' }}>
+        <div className="jn-grid-learning-active" style={{ flex: 1, gap: 1, background: '#262933', filter: isShielded ? 'blur(18px)' : 'none' }}>
           <div style={{ background: '#181A20', padding: 24 }}>
             <span className="cp-badge cp-badge-primary" style={{ marginBottom: 12 }}>Problem Statement</span>
             <h2 style={{ fontSize: 18, fontWeight: 700, marginBottom: 12 }}>{activeModule.q}</h2>
@@ -208,7 +208,7 @@ export default function LearningPlanPage() {
           </button>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '320px minmax(0, 1fr)', gap: 20, alignItems: 'start' }}>
+        <div className="jn-grid-learning-phases">
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             {PHASES.map((p) => (
               <div

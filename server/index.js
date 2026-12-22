@@ -340,7 +340,7 @@ app.use(requestIdMiddleware);
 app.use(payloadMonitorMiddleware);
 app.use(requestTimeoutMiddleware());
 app.disable('x-powered-by');
-app.use(express.json({ limit: '5mb' }));
+app.use(express.json({ limit: '15mb' }));
 app.use('/api', globalApiRateLimit());
 app.use('/api', sqlInjectionGuardMiddleware);
 app.use(express.urlencoded({ extended: true, limit: '2mb' }));
@@ -1046,6 +1046,7 @@ io.use((socket, next) => {
   if (payload?.id) {
     socket.userId = payload.id;
     socket.userRole = payload.role || 'candidate';
+    socket.userScope = payload.scope || 'candidate';
     socket.companyId = payload.companyId || null;
   }
   next();
@@ -1056,7 +1057,7 @@ io.on('connection', (socket) => {
     onlineUsers.add(socket.userId);
     socket.join(`user:${socket.userId}`);
     if (socket.companyId) socket.join(`company:${socket.companyId}`);
-    if (socket.userRole === 'super_admin' || socket.userRole === 'Super Admin') {
+    if (socket.userScope === 'super_admin' || socket.userRole === 'super_admin' || socket.userRole === 'Super Admin') {
       socket.join('super_admin');
     }
     io.emit('user_online', { userId: socket.userId });

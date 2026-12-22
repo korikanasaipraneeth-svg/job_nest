@@ -93,11 +93,12 @@ export default function CandidateRegister() {
           <button
             type="button"
             className="cp-btn cp-btn-primary cp-btn-full"
-            onClick={() =>
-              navigate(
-                `/candidate/verify-email?token=${encodeURIComponent(successData.verificationToken)}&email=${encodeURIComponent(form.email.trim())}`
-              )
-            }
+            onClick={() => {
+              const target = successData?.verificationToken
+                ? `/candidate/verify-email?token=${encodeURIComponent(successData.verificationToken)}&email=${encodeURIComponent(form.email.trim())}`
+                : `/candidate/verify-email?email=${encodeURIComponent(form.email.trim())}`;
+              navigate(target);
+            }}
           >
             Verify Email &amp; Continue
           </button>

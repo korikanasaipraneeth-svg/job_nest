@@ -43,6 +43,7 @@ const SUPER_ADMIN_NAV = [
   { to: '/super-admin/integrations', label: 'Communication & Integrations', icon: Plug },
   { to: '/super-admin/support', label: 'Support Management', icon: LifeBuoy },
   { to: '/super-admin/security', label: 'Security & Audit', icon: Lock },
+  { to: '/super-admin/exam-proctoring', label: 'Exam Proctoring', icon: ShieldCheck },
   { to: '/super-admin/system-monitoring', label: 'System Monitoring', icon: Server },
   { to: '/super-admin/settings', label: 'Platform Settings', icon: Settings },
 ];
@@ -99,6 +100,8 @@ export default function SuperAdminLayout() {
           <button
             type="button"
             className="cp-nav-item"
+            title={collapsed ? 'Logout' : undefined}
+            aria-label="Logout"
             style={{ width: '100%', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--cp-error)' }}
             onClick={() => {
               logout();
@@ -128,8 +131,8 @@ export default function SuperAdminLayout() {
             </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <span className="cp-badge cp-badge-success">System Healthy</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <span className="cp-badge cp-badge-primary">{admin?.role || 'Admin'}</span>
             <span style={{ fontSize: 13, fontWeight: 600 }}>{admin?.fullName}</span>
           </div>
         </header>

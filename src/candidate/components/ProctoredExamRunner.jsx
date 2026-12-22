@@ -110,12 +110,16 @@ export default function ProctoredExamRunner({ apiFetch, assessment, onExit }) {
     }
   }, [session, cameraActive]);
 
-  // Block keyboard & right-click during active exam (mouse/touchpad only)
+  // Restrict copy/paste/devtools shortcuts while preserving keyboard accessibility (Tab, Enter, Space, Arrows)
   useEffect(() => {
     if (!session || result || terminatedReason) return;
     const onKeyDown = (e) => {
-      e.preventDefault();
-      e.stopPropagation();
+      const blockedCtrl = (e.ctrlKey || e.metaKey) && ['c', 'v', 'x', 'a', 'u', 'p', 's'].includes(e.key.toLowerCase());
+      const blockedDevTools = e.key === 'F12' || ((e.ctrlKey || e.metaKey) && e.shiftKey && ['i', 'j', 'c'].includes(e.key.toLowerCase()));
+      if (blockedCtrl || blockedDevTools) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
     };
     const onContextMenu = (e) => {
       e.preventDefault();
@@ -433,7 +437,7 @@ export default function ProctoredExamRunner({ apiFetch, assessment, onExit }) {
         <p style={{ fontSize: 14, color: 'var(--cp-text-muted)', marginBottom: 20 }}>
           {result.assessmentTitle} • {result.provider}
         </p>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12, marginBottom: 22 }}>
+        <div className="cp-grid-3" style={{ gap: 12, marginBottom: 22 }}>
           <div style={{ padding: 14, borderRadius: 10, background: '#F8FAFC', border: '1px solid var(--cp-border)' }}>
             <div style={{ fontSize: 20, fontWeight: 800 }}>{result.percentage}%</div>
             <div style={{ fontSize: 12, color: 'var(--cp-text-muted)' }}>Score ({result.marksObtained}/{result.totalMarks})</div>
@@ -544,7 +548,7 @@ export default function ProctoredExamRunner({ apiFetch, assessment, onExit }) {
       )}
 
       {/* Main 2-Column Exam Workspace */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 260px', gap: 16, alignItems: 'start' }}>
+      <div className="jn-grid-exam">
         {/* Question Card */}
         <div className="cp-card" style={{ padding: 22 }}>
           <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--cp-primary)', marginBottom: 6 }}>

@@ -1,59 +1,114 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, Mail, MapPin, Phone, CheckCircle2 } from 'lucide-react';
+import { Mail, MessageSquare, CheckCircle2 } from 'lucide-react';
+import PublicPageLayout from '../components/PublicPageLayout';
 
 export default function ContactUsPage() {
-  const navigate = useNavigate();
+  const [form, setForm] = useState({ name: '', email: '', subject: '', message: '' });
+  const [error, setError] = useState('');
   const [sent, setSent] = useState(false);
 
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    setError('');
+    if (!form.name.trim() || !form.email.trim() || !form.message.trim()) {
+      setError('Please fill in your name, email address, and message.');
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
+      setError('Please enter a valid email address.');
+      return;
+    }
+    setSent(true);
+  };
+
   return (
-    <div style={{ minHeight: '100vh', background: '#F7F8FC', padding: '32px 16px', fontFamily: 'Inter, system-ui, sans-serif' }}>
-      <div style={{ maxWidth: 920, margin: '0 auto', display: 'grid', gap: 20 }}>
-        <button
-          type="button"
-          onClick={() => navigate('/')}
-          style={{ width: 'fit-content', display: 'inline-flex', alignItems: 'center', gap: 6, background: '#fff', border: '1px solid rgba(148,163,184,0.25)', borderRadius: 10, padding: '8px 14px', cursor: 'pointer', fontWeight: 600, fontSize: 13.5, color: '#172033' }}
-        >
-          <ArrowLeft size={15} /> Back to Home
-        </button>
-
-        <div style={{ background: 'rgba(255,255,255,0.9)', border: '1px solid rgba(148,163,184,0.22)', borderRadius: 18, padding: 32, boxShadow: '0 8px 30px rgba(15,23,42,0.045)', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 28 }}>
-          <div>
-            <h1 style={{ margin: '0 0 8px', fontSize: 26, fontWeight: 800, color: '#172033' }}>Contact Us</h1>
-            <p style={{ margin: '0 0 20px', fontSize: 14, color: '#64748B', lineHeight: 1.6 }}>
-              Have questions about candidate accounts, proctored assessments, or enterprise hiring? Reach out to our team.
+    <PublicPageLayout
+      badge="Support & Inquiries"
+      title="Contact Us"
+      subtitle="Have a question about JobNest, hiring partnerships, or your account? Reach out to our team."
+      icon={Mail}
+    >
+      <div className="jn-public-card" style={{ maxWidth: 680, margin: '0 auto' }}>
+        {sent ? (
+          <div style={{ textAlign: 'center', padding: '24px 12px' }} role="status">
+            <CheckCircle2 size={42} color="#007C69" style={{ margin: '0 auto 12px' }} aria-hidden="true" />
+            <h2 style={{ fontSize: 20, fontWeight: 700, color: 'var(--jn-navy)', marginBottom: 8 }}>Message Received</h2>
+            <p style={{ fontSize: 14, color: 'var(--jn-muted)', marginBottom: 18 }}>
+              Thank you, {form.name}. For faster tracking of account-specific requests, please open a ticket inside your portal&apos;s Account &amp; Support page.
             </p>
-            <div style={{ display: 'grid', gap: 14, fontSize: 14, color: '#475569' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}><Mail size={17} color="#4338CA" /> support@jobnest.in</div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}><Phone size={17} color="#4338CA" /> +91 80 4123 9876</div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}><MapPin size={17} color="#4338CA" /> Koramangala 4th Block, Bengaluru 560034</div>
-            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setSent(false);
+                setForm({ name: '', email: '', subject: '', message: '' });
+              }}
+              style={{ background: 'var(--jn-purple)', color: '#fff', border: 'none', borderRadius: 999, padding: '10px 20px', fontWeight: 600, cursor: 'pointer' }}
+            >
+              Send Another Message
+            </button>
           </div>
-
-          <div>
-            {sent ? (
-              <div style={{ padding: 20, borderRadius: 14, background: '#ECFDF5', color: '#065F46', fontWeight: 600, display: 'flex', alignItems: 'center', gap: 10 }}>
-                <CheckCircle2 size={20} /> Thank you! Your message has been received by JobNest Support.
+        ) : (
+          <form onSubmit={handleSubmit} noValidate style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+            {error && (
+              <div role="alert" style={{ padding: '10px 14px', borderRadius: 10, background: '#FEF2F2', border: '1px solid #FECACA', color: '#B42318', fontSize: 13.5 }}>
+                {error}
               </div>
-            ) : (
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  setSent(true);
-                }}
-                style={{ display: 'grid', gap: 12 }}
-              >
-                <input required placeholder="Full Name" style={{ padding: 10, borderRadius: 10, border: '1px solid #CBD5E1', fontSize: 14 }} />
-                <input required type="email" placeholder="Email Address" style={{ padding: 10, borderRadius: 10, border: '1px solid #CBD5E1', fontSize: 14 }} />
-                <textarea required rows={4} placeholder="How can we help you?" style={{ padding: 10, borderRadius: 10, border: '1px solid #CBD5E1', fontSize: 14 }} />
-                <button type="submit" style={{ padding: '10px 20px', borderRadius: 10, border: 'none', background: 'linear-gradient(135deg, #4338CA, #6D28D9)', color: '#fff', fontWeight: 700, cursor: 'pointer', fontSize: 14 }}>
-                  Send Message
-                </button>
-              </form>
             )}
-          </div>
-        </div>
+            <div className="jn-grid-2-auto">
+              <div>
+                <label htmlFor="contact-name" style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 6 }}>Full Name *</label>
+                <input
+                  id="contact-name"
+                  type="text"
+                  value={form.name}
+                  onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+                  placeholder="Your name"
+                  style={{ width: '100%', padding: '10px 12px', borderRadius: 10, border: '1px solid var(--jn-border)', fontSize: 14 }}
+                />
+              </div>
+              <div>
+                <label htmlFor="contact-email" style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 6 }}>Email Address *</label>
+                <input
+                  id="contact-email"
+                  type="email"
+                  value={form.email}
+                  onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
+                  placeholder="you@example.com"
+                  style={{ width: '100%', padding: '10px 12px', borderRadius: 10, border: '1px solid var(--jn-border)', fontSize: 14 }}
+                />
+              </div>
+            </div>
+            <div>
+              <label htmlFor="contact-subject" style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 6 }}>Subject</label>
+              <input
+                id="contact-subject"
+                type="text"
+                value={form.subject}
+                onChange={(e) => setForm((f) => ({ ...f, subject: e.target.value }))}
+                placeholder="How can we help?"
+                style={{ width: '100%', padding: '10px 12px', borderRadius: 10, border: '1px solid var(--jn-border)', fontSize: 14 }}
+              />
+            </div>
+            <div>
+              <label htmlFor="contact-message" style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 6 }}>Message *</label>
+              <textarea
+                id="contact-message"
+                rows={4}
+                value={form.message}
+                onChange={(e) => setForm((f) => ({ ...f, message: e.target.value }))}
+                placeholder="Write your message here..."
+                style={{ width: '100%', padding: '10px 12px', borderRadius: 10, border: '1px solid var(--jn-border)', fontSize: 14, resize: 'vertical' }}
+              />
+            </div>
+            <button
+              type="submit"
+              style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, background: 'var(--jn-purple)', color: '#fff', border: 'none', borderRadius: 999, padding: '12px 24px', fontWeight: 700, fontSize: 14.5, cursor: 'pointer', alignSelf: 'flex-start' }}
+            >
+              <MessageSquare size={16} aria-hidden="true" /> Send Message
+            </button>
+          </form>
+        )}
       </div>
-    </div>
+    </PublicPageLayout>
   );
 }

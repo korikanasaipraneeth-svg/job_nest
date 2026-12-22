@@ -20,6 +20,9 @@ RUN npm ci --omit=dev
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/server ./server
 
+RUN chown -R node:node /app
+USER node
+
 EXPOSE 5000
 
 CMD ["node", "server/index.js"]

@@ -1,21 +1,30 @@
 :root {
-  /* Master Design System Tokens */
-  --jn-navy: #111827;
+  /* Canonical JobNest Design Tokens (Landing Page Color Topology + Master Design System) */
+  --jn-navy: #171B3A;
   --jn-blue: #1264B5;
   --jn-deep-blue: #174EA6;
-  --jn-purple: #5428DC;
-  --jn-violet: #7047F5;
-  --jn-lavender: #F0ECFF;
-  --jn-soft-lavender: #F7F5FF;
-  --jn-bg: #F8F9FC;
+  --jn-purple: #6900C7;
+  --jn-purple-hover: #52009E;
+  --jn-purple-soft: #7B18D1;
+  --jn-violet: #7B18D1;
+  --jn-teal: #007C69;
+  --jn-teal-hover: #005A4C;
+  --jn-lavender: #F4EAFE;
+  --jn-soft-lavender: #FAF5FF;
+  --jn-mint: #E6F7F3;
+  --jn-bg: #FDFCFE;
   --jn-card: #FFFFFF;
-  --jn-text: #171827;
-  --jn-text-secondary: #697386;
-  --jn-text-muted: #9299A8;
-  --jn-border: #E6E7EF;
-  --jn-success: #16A36A;
-  --jn-warning: #E6A23C;
-  --jn-danger: #DC5252;
+  --jn-surface: #FFFFFF;
+  --jn-text: #171B3A;
+  --jn-text-secondary: #4E4A63;
+  --jn-text-muted: #5C5772;
+  --jn-muted: #4E4A63;
+  --jn-border: #EAE7F0;
+  --jn-success: #007C69;
+  --jn-warning: #92400E;
+  --jn-danger: #B42318;
+  --jn-error: #B42318;
+  --jn-focus-ring: 0 0 0 3px rgba(105, 0, 199, 0.28);
 
   /* Shadows & Radii */
   --jn-radius-card: 26px;
@@ -23,20 +32,20 @@
   --jn-radius-md: 14px;
   --jn-radius-sm: 10px;
   --jn-radius-pill: 9999px;
-  --jn-shadow-sm: 0 2px 8px rgba(17, 24, 39, 0.04);
-  --jn-shadow-card: 0 10px 30px -6px rgba(17, 24, 39, 0.06), 0 4px 12px rgba(84, 40, 220, 0.03);
-  --jn-shadow-elevated: 0 20px 44px -10px rgba(17, 24, 39, 0.12), 0 6px 18px rgba(84, 40, 220, 0.06);
+  --jn-shadow-sm: 0 2px 8px rgba(23, 27, 58, 0.04);
+  --jn-shadow-card: 0 10px 30px -6px rgba(23, 27, 58, 0.06), 0 4px 12px rgba(105, 0, 199, 0.04);
+  --jn-shadow-elevated: 0 20px 44px -10px rgba(23, 27, 58, 0.12), 0 6px 18px rgba(105, 0, 199, 0.08);
 
-  /* Legacy aliases mapped to Master Design System */
+  /* Legacy aliases */
   --dark-navy: var(--jn-navy);
   --primary-purple: var(--jn-purple);
-  --secondary-purple: var(--jn-violet);
-  --dark-teal: var(--jn-success);
+  --secondary-purple: var(--jn-purple-soft);
+  --dark-teal: var(--jn-teal);
   --light-lavender: var(--jn-lavender);
-  --light-mint: #E8F7F0;
+  --light-mint: var(--jn-mint);
   --white: var(--jn-card);
   --light-border: var(--jn-border);
-  --muted-text: var(--jn-text-secondary);
+  --muted-text: var(--jn-muted);
   --bg-page: var(--jn-bg);
 }
 
@@ -77,10 +86,27 @@ a {
   color: inherit;
 }
 
+:focus-visible {
+  outline: 2px solid var(--jn-purple);
+  outline-offset: 2px;
+}
+
+@keyframes jnSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.animate-spin {
+  animation: jnSpin 0.8s linear infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
+  *,
+  *::before,
+  *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

@@ -76,10 +76,35 @@ const SQLI_PATTERNS = [
   /\x00/,
 ];
 
-function scanValueForThreats(val, depth = 0) {
+const FREE_TEXT_FIELDS = new Set([
+  'resumeText',
+  'jobDescription',
+  'description',
+  'content',
+  'contentText',
+  'summary',
+  'bio',
+  'answer',
+  'question',
+  'text',
+  'message',
+  'fileBase64',
+  'imageBase64',
+  'password',
+  'newPassword',
+  'currentPassword',
+]);
+
+function scanValueForThreats(val, depth = 0, keyName = '') {
   if (depth > 10 || val == null) return null;
 
   if (typeof val === 'string') {
+    if (/\x00/.test(val)) {
+      return 'Null-byte payload detected.';
+    }
+    if (FREE_TEXT_FIELDS.has(keyName)) {
+      return null;
+    }
     for (const pattern of SQLI_PATTERNS) {
       if (pattern.test(val)) {
         return 'Potential SQL injection or null-byte payload detected.';
@@ -90,7 +115,7 @@ function scanValueForThreats(val, depth = 0) {
 
   if (Array.isArray(val)) {
     for (const item of val) {
-      const threat = scanValueForThreats(item, depth + 1);
+      const threat = scanValueForThreats(item, depth + 1, keyName);
       if (threat) return threat;
     }
     return null;
@@ -101,7 +126,7 @@ function scanValueForThreats(val, depth = 0) {
       if (DANGEROUS_KEYS.has(key)) {
         return 'Prototype pollution key detected.';
       }
-      const threat = scanValueForThreats(val[key], depth + 1);
+      const threat = scanValueForThreats(val[key], depth + 1, key);
       if (threat) return threat;
     }
   }

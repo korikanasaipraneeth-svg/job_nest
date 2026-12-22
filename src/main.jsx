@@ -16,6 +16,7 @@ import RecruiterIndiaPage from './pages/RecruiterIndiaPage.jsx';
 import TrendingBlogsPage from './pages/TrendingBlogsPage.jsx';
 import TrendingJobsPage from './pages/TrendingJobsPage.jsx';
 import CompaniesPage from './pages/CompaniesPage.jsx';
+import LegalPage from './pages/LegalPage.jsx';
 import { CandidateAuthProvider } from './candidate/context/CandidateAuthContext.jsx';
 import { ProtectedCandidateRoute, PublicOnlyCandidateRoute } from './candidate/components/ProtectedRoute.jsx';
 import CandidateLayout from './candidate/components/CandidateLayout.jsx';
@@ -88,6 +89,7 @@ import SuperAdminSupport from './superAdmin/pages/SuperAdminSupport.jsx';
 import SuperAdminSecurity from './superAdmin/pages/SuperAdminSecurity.jsx';
 import SuperAdminSystem from './superAdmin/pages/SuperAdminSystem.jsx';
 import SuperAdminSettings from './superAdmin/pages/SuperAdminSettings.jsx';
+import ExamProctoringAdminPanel from './superAdmin/components/ExamProctoringAdminPanel.jsx';
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
@@ -110,6 +112,7 @@ createRoot(document.getElementById('root')).render(
             <Route path="/trending-blogs" element={<TrendingBlogsPage />} />
             <Route path="/trending-jobs" element={<TrendingJobsPage />} />
             <Route path="/companies" element={<CompaniesPage />} />
+            <Route path="/legal/:doc" element={<LegalPage />} />
 
             {/* Candidate Portal */}
             <Route path="/candidate/login" element={<PublicOnlyCandidateRoute><CandidateLogin /></PublicOnlyCandidateRoute>} />
@@ -191,6 +194,7 @@ createRoot(document.getElementById('root')).render(
                 <Route path="/super-admin/support" element={<SuperAdminSupport />} />
                 <Route path="/super-admin/security" element={<SuperAdminSecurity />} />
                 <Route path="/super-admin/system-monitoring" element={<SuperAdminSystem />} />
+                <Route path="/super-admin/exam-proctoring" element={<ExamProctoringAdminPanel />} />
                 <Route path="/super-admin/settings" element={<SuperAdminSettings />} />
               </Route>
             </Route>

@@ -1,96 +1,73 @@
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Briefcase, ShieldCheck, Building2, UserCheck } from 'lucide-react';
+import './PublicPageLayout.css';
 
 export default function PublicPageLayout({ children, badge, title, subtitle, icon: Icon }) {
   const navigate = useNavigate();
 
   return (
-    <div style={{ minHeight: '100vh', background: '#F7F8FC', fontFamily: 'Inter, system-ui, -apple-system, sans-serif', color: '#172033', display: 'flex', flexDirection: 'column' }}>
-      {/* Top Bar */}
-      <header style={{ position: 'sticky', top: 0, zIndex: 30, background: 'rgba(255,255,255,0.88)', backdropFilter: 'blur(14px)', borderBottom: '1px solid rgba(148,163,184,0.2)' }}>
-        <div style={{ maxWidth: 1120, margin: '0 auto', padding: '14px 20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <button
-              type="button"
-              onClick={() => navigate('/')}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: '#F8FAFC', border: '1px solid rgba(148,163,184,0.28)', borderRadius: 10, padding: '7px 12px', cursor: 'pointer', fontWeight: 600, fontSize: 13, color: '#172033' }}
-            >
-              <ArrowLeft size={14} /> Home
+    <div className="jn-public-shell">
+      <header className="jn-public-header">
+        <div className="jn-public-header-inner">
+          <div className="jn-public-left">
+            <button type="button" className="jn-public-home-btn" onClick={() => navigate('/')}>
+              <ArrowLeft size={14} aria-hidden="true" /> Home
             </button>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }} onClick={() => navigate('/')}>
-              <div style={{ width: 30, height: 30, borderRadius: 8, background: 'linear-gradient(135deg, #4338CA, #6D28D9)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontWeight: 800, fontSize: 15 }}>
-                J
-              </div>
-              <span style={{ fontWeight: 800, fontSize: 17, letterSpacing: '-0.02em', color: '#0F172A' }}>JobNest</span>
-            </div>
+            <Link to="/" className="jn-public-brand" aria-label="JobNest Home">
+              <span className="jn-public-brand-mark" aria-hidden="true">J</span>
+              <span className="jn-public-brand-name">JobNest</span>
+            </Link>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <button
-              type="button"
-              onClick={() => navigate('/candidate/login')}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: '#fff', border: '1px solid rgba(148,163,184,0.3)', borderRadius: 10, padding: '7px 14px', cursor: 'pointer', fontWeight: 600, fontSize: 13, color: '#334155' }}
-            >
-              <UserCheck size={14} /> Candidate Login
+          <div className="jn-public-actions">
+            <button type="button" className="jn-public-btn-cand" onClick={() => navigate('/candidate/login')}>
+              <UserCheck size={14} aria-hidden="true" /> Candidate Login
             </button>
-            <button
-              type="button"
-              onClick={() => navigate('/company/login')}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: '#4338CA', border: 'none', borderRadius: 10, padding: '8px 14px', cursor: 'pointer', fontWeight: 600, fontSize: 13, color: '#fff' }}
-            >
-              <Building2 size={14} /> Employer Login
+            <button type="button" className="jn-public-btn-emp" onClick={() => navigate('/company/login')}>
+              <Building2 size={14} aria-hidden="true" /> Employer Login
             </button>
           </div>
         </div>
       </header>
 
-      {/* Hero Header */}
-      <section style={{ background: 'linear-gradient(180deg, #FFFFFF 0%, #F7F8FC 100%)', borderBottom: '1px solid rgba(148,163,184,0.16)', padding: '44px 20px 36px' }}>
-        <div style={{ maxWidth: 1120, margin: '0 auto' }}>
+      <section className="jn-public-hero">
+        <div className="jn-public-hero-inner">
           {badge && (
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '5px 12px', borderRadius: 999, background: '#EEF2FF', color: '#4338CA', fontSize: 12, fontWeight: 700, letterSpacing: '0.02em', marginBottom: 14 }}>
-              <ShieldCheck size={14} /> {badge}
+            <div className="jn-public-badge">
+              <ShieldCheck size={14} aria-hidden="true" /> {badge}
             </div>
           )}
-          <div style={{ display: 'flex', alignItems: 'flex-start', gap: 16 }}>
+          <div className="jn-public-hero-row">
             {Icon && (
-              <div style={{ width: 52, height: 52, borderRadius: 14, background: 'linear-gradient(135deg, #EEF2FF, #E0E7FF)', color: '#4338CA', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, border: '1px solid rgba(67,56,202,0.15)' }}>
+              <div className="jn-public-icon-box" aria-hidden="true">
                 <Icon size={26} />
               </div>
             )}
             <div>
-              <h1 style={{ margin: 0, fontSize: 'clamp(26px, 3.5vw, 36px)', fontWeight: 800, letterSpacing: '-0.025em', color: '#0F172A', lineHeight: 1.15 }}>
-                {title}
-              </h1>
-              {subtitle && (
-                <p style={{ margin: '10px 0 0', fontSize: 16, color: '#475569', lineHeight: 1.6, maxWidth: 740 }}>
-                  {subtitle}
-                </p>
-              )}
+              <h1 className="jn-public-title">{title}</h1>
+              {subtitle && <p className="jn-public-subtitle">{subtitle}</p>}
             </div>
           </div>
         </div>
       </section>
 
-      {/* Main Content */}
-      <main style={{ flex: 1, maxWidth: 1120, width: '100%', margin: '0 auto', padding: '32px 20px 64px', boxSizing: 'border-box' }}>
-        {children}
-      </main>
+      <main className="jn-public-main">{children}</main>
 
-      {/* Compact Footer */}
-      <footer style={{ background: '#0F172A', color: '#CBD5E1', padding: '28px 20px', marginTop: 'auto' }}>
-        <div style={{ maxWidth: 1120, margin: '0 auto', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 16, fontSize: 13 }}>
+      <footer className="jn-public-footer">
+        <div className="jn-public-footer-inner">
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <Briefcase size={16} color="#818CF8" />
-            <span style={{ fontWeight: 700, color: '#F8FAFC' }}>JobNest</span>
-            <span style={{ color: '#64748B' }}>• Skill-First Hiring & Career Platform</span>
+            <Briefcase size={16} color="#C084FC" aria-hidden="true" />
+            <span style={{ fontWeight: 700, color: '#FFFFFF' }}>JobNest</span>
+            <span style={{ color: '#D1CBE0' }}>• Skill-First Hiring &amp; Career Platform</span>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 18, flexWrap: 'wrap' }}>
-            <button type="button" onClick={() => navigate('/about-us')} style={{ background: 'none', border: 'none', color: '#CBD5E1', cursor: 'pointer', fontSize: 13, padding: 0 }}>About Us</button>
-            <button type="button" onClick={() => navigate('/contact-us')} style={{ background: 'none', border: 'none', color: '#CBD5E1', cursor: 'pointer', fontSize: 13, padding: 0 }}>Contact Us</button>
-            <button type="button" onClick={() => navigate('/fraud-alert')} style={{ background: 'none', border: 'none', color: '#CBD5E1', cursor: 'pointer', fontSize: 13, padding: 0 }}>Fraud Alert</button>
-            <button type="button" onClick={() => navigate('/faqs')} style={{ background: 'none', border: 'none', color: '#CBD5E1', cursor: 'pointer', fontSize: 13, padding: 0 }}>FAQs</button>
-          </div>
+          <nav className="jn-public-footer-links" aria-label="Footer navigation">
+            <Link to="/about-us" className="jn-public-footer-link">About Us</Link>
+            <Link to="/contact-us" className="jn-public-footer-link">Contact Us</Link>
+            <Link to="/fraud-alert" className="jn-public-footer-link">Fraud Alert</Link>
+            <Link to="/faqs" className="jn-public-footer-link">FAQs</Link>
+            <Link to="/legal/terms" className="jn-public-footer-link">T&amp;C</Link>
+            <Link to="/legal/privacy" className="jn-public-footer-link">Privacy</Link>
+          </nav>
         </div>
       </footer>
     </div>

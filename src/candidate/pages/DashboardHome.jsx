@@ -111,7 +111,7 @@ export default function DashboardHome() {
         </div>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '260px minmax(0, 1fr) 260px', gap: 20, alignItems: 'start' }} className="cp-naukri-grid">
+      <div className="jn-grid-dashboard">
       {/* LEFT COLUMN: PROFILE COMPLETION CARD */}
       <div className="cp-card" style={{ textAlign: 'center', padding: 24 }}>
         <div
@@ -472,14 +472,11 @@ export default function DashboardHome() {
 
       {/* DAILY QUIZ CHALLENGE + STUDENT Q&A (CONNECTED TO SUPER ADMIN) */}
       <div
-        className="cp-card"
+        className="cp-card jn-grid-dashboard-quiz"
         style={{
           background: 'linear-gradient(135deg, #F4EAFE 0%, #FFFFFF 45%, #F4EAFE 100%)',
           padding: 24,
-          display: 'grid',
-          gridTemplateColumns: '260px minmax(0, 1fr)',
           gap: 24,
-          alignItems: 'center',
         }}
       >
         <div>

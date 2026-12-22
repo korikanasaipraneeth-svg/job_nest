@@ -279,16 +279,16 @@
   text-align: left;
 }
 
-/* Connect Button */
+/* Connect Button — JobNest Landing Page Purple Topology */
 .pd-connect-btn {
   width: 100%;
   height: 44px;
   border-radius: 999px;
   background: #ffffff;
-  border: 1.5px solid #0a66c2;
-  color: #0a66c2;
+  border: 1.5px solid var(--jn-purple, #6900C7);
+  color: var(--jn-purple, #6900C7);
   font-family: 'Inter', system-ui, -apple-system, sans-serif;
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 600;
   display: inline-flex;
   align-items: center;
@@ -299,9 +299,9 @@
 }
 
 .pd-connect-btn:hover:not(:disabled) {
-  background: #eaf3fc;
-  border-color: #004182;
-  color: #004182;
+  background: var(--jn-lavender, #F4EAFE);
+  border-color: var(--jn-purple-hover, #52009E);
+  color: var(--jn-purple-hover, #52009E);
 }
 
 .pd-connect-btn:disabled {
@@ -309,15 +309,15 @@
 }
 
 .pd-connect-btn--pending {
-  border-color: #cbd5e1;
-  color: #666666;
-  background: #f7f9fc;
+  border-color: var(--jn-border, #EAE7F0);
+  color: var(--jn-muted, #4E4A63);
+  background: var(--jn-bg, #FDFCFE);
 }
 
 .pd-connect-btn--connected {
-  border-color: #b8e7c9;
-  color: #16834a;
-  background: #f0fdf4;
+  border-color: rgba(0, 124, 105, 0.35);
+  color: var(--jn-teal, #007C69);
+  background: var(--jn-mint, #E6F7F3);
 }
 
 /* Empty & Skeleton States */

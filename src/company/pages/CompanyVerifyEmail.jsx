@@ -69,6 +69,30 @@ export default function CompanyVerifyEmail() {
             <AlertCircle size={40} style={{ margin: '0 auto 16px', color: 'var(--cp-error)' }} />
             <h1 className="cp-auth-title">Verification Failed</h1>
             <p className="cp-auth-subtitle">{message || 'Invalid or expired verification link.'}</p>
+            {searchParams.get('email') && (
+              <button
+                type="button"
+                className="cp-btn cp-btn-secondary cp-btn-full"
+                style={{ marginBottom: 10 }}
+                onClick={async () => {
+                  try {
+                    const res = await apiFetch('/api/company/resend-verification', {
+                      method: 'POST',
+                      body: JSON.stringify({ email: searchParams.get('email') }),
+                    });
+                    if (res.verificationToken) {
+                      navigate(`/company/verify-email?token=${encodeURIComponent(res.verificationToken)}&email=${encodeURIComponent(searchParams.get('email'))}`, { replace: true });
+                    } else {
+                      setMessage(res.message || 'Verification email sent.');
+                    }
+                  } catch (err) {
+                    setMessage(err?.message || 'Failed to resend verification email.');
+                  }
+                }}
+              >
+                Resend Verification Email
+              </button>
+            )}
             <Link to="/company/login" className="cp-btn cp-btn-primary cp-btn-full">Back to Sign In</Link>
           </>
         )}

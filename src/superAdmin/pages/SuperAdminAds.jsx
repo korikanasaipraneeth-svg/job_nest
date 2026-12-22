@@ -49,16 +49,25 @@ export default function SuperAdminAds() {
 
   const toggleStatus = async (ad) => {
     const nextStatus = ad.status === 'Active' ? 'Paused' : 'Active';
-    await apiFetch(`/api/super-admin/advertisements/${ad.id}`, {
-      method: 'PATCH',
-      body: JSON.stringify({ status: nextStatus }),
-    });
-    loadAds();
+    try {
+      await apiFetch(`/api/super-admin/advertisements/${ad.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      loadAds();
+    } catch (err) {
+      window.alert(err?.message || 'Failed to update advertisement status.');
+    }
   };
 
   const handleDelete = async (id) => {
-    await apiFetch(`/api/super-admin/advertisements/${id}`, { method: 'DELETE' });
-    loadAds();
+    if (!window.confirm('Delete this advertisement? This action cannot be undone.')) return;
+    try {
+      await apiFetch(`/api/super-admin/advertisements/${id}`, { method: 'DELETE' });
+      loadAds();
+    } catch (err) {
+      window.alert(err?.message || 'Failed to delete advertisement.');
+    }
   };
 
   return (

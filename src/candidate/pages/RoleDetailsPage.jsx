@@ -15,7 +15,7 @@ export default function RoleDetailsPage() {
           <ArrowLeft size={15} /> Back to Dashboard
         </button>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 300px', gap: 20, alignItems: 'start' }} className="cp-grid-2">
+        <div className="jn-grid-role">
           {/* LEFT MAIN COLUMN */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
             <div className="cp-card">
