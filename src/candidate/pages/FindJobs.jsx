@@ -4,8 +4,28 @@ import { useCandidateAuth } from '../context/CandidateAuthContext';
 import ReferenceCard from '../../components/ui/ReferenceCard';
 import whyJobnestImg from '../../assets/why-jobnest.jpg';
 
+function computeJobMatchScore(candidate, job) {
+  if (!candidate) return null;
+  const candSkills = new Set((candidate.skills || []).map((s) => String(s).trim().toLowerCase()).filter(Boolean));
+  const jobSkills = (job.skills || []).map((s) => String(s).trim().toLowerCase()).filter(Boolean);
+  const matchedSkills = jobSkills.filter((s) => candSkills.has(s));
+  const skillScore = jobSkills.length ? matchedSkills.length / jobSkills.length : 0.5;
+
+  const candRole = String(candidate.headline || candidate.preferredRoles || candidate.currentDesignation || '').toLowerCase();
+  const jobTitle = String(job.title || '').toLowerCase();
+  const roleWords = candRole.split(/\W+/).filter((w) => w.length > 2);
+  const roleMatch = roleWords.some((w) => jobTitle.includes(w)) ? 1 : 0;
+
+  const candLoc = String(candidate.location || '').toLowerCase().split(',')[0].trim();
+  const jobLoc = String(job.location || '').toLowerCase();
+  const locScore = jobLoc.includes('remote') || (candLoc && jobLoc.includes(candLoc)) ? 1 : 0.25;
+
+  const total = Math.round((skillScore * 0.55 + roleMatch * 0.25 + locScore * 0.20) * 100);
+  return Math.min(99, Math.max(45, total));
+}
+
 export default function FindJobs() {
-  const { apiFetch } = useCandidateAuth();
+  const { apiFetch, candidate } = useCandidateAuth();
   const [jobs, setJobs] = useState([]);
   const [query, setQuery] = useState('');
   const [workMode, setWorkMode] = useState('All');
@@ -27,15 +47,18 @@ export default function FindJobs() {
     loadJobs();
   }, [apiFetch]);
 
-  const filtered = jobs.filter((j) => {
-    const matchesQ =
-      !query.trim() ||
-      j.title.toLowerCase().includes(query.toLowerCase()) ||
-      j.company.toLowerCase().includes(query.toLowerCase()) ||
-      j.skills.some((s) => s.toLowerCase().includes(query.toLowerCase()));
-    const matchesMode = workMode === 'All' || j.workMode === workMode;
-    return matchesQ && matchesMode;
-  });
+  const filtered = jobs
+    .filter((j) => {
+      const matchesQ =
+        !query.trim() ||
+        j.title.toLowerCase().includes(query.toLowerCase()) ||
+        j.company.toLowerCase().includes(query.toLowerCase()) ||
+        j.skills.some((s) => s.toLowerCase().includes(query.toLowerCase()));
+      const matchesMode = workMode === 'All' || j.workMode === workMode;
+      return matchesQ && matchesMode;
+    })
+    .map((j) => ({ ...j, matchScore: computeJobMatchScore(candidate, j) }))
+    .sort((a, b) => (b.matchScore || 0) - (a.matchScore || 0));
 
   const handleApply = async (jobId) => {
     try {
@@ -96,8 +119,15 @@ export default function FindJobs() {
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
                 <div>
-                  <h3 style={{ fontSize: 16, fontWeight: 700 }}>{job.title}</h3>
-                  <div style={{ fontSize: 13, color: 'var(--cp-text-muted)', marginTop: 2 }}>{job.company}</div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    <h3 style={{ fontSize: 16, fontWeight: 700, color: '#172033', margin: 0 }}>{job.title}</h3>
+                    {job.matchScore && (
+                      <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 999, background: '#F6EDFF', color: '#7000C8' }}>
+                        {job.matchScore}% Match
+                      </span>
+                    )}
+                  </div>
+                  <div style={{ fontSize: 13, color: '#667085', marginTop: 3 }}>{job.company}</div>
                 </div>
                 <button
                   type="button"
