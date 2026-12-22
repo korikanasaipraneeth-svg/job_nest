@@ -125,16 +125,44 @@ export default function DashboardHome() {
           border: '1px solid #E5E7EB',
           borderRadius: 24,
           boxShadow: '0 4px 20px rgba(15, 23, 42, 0.04)',
+          padding: 0,
+          overflow: 'hidden',
         }}
       >
+        {/* Profile Cover Banner */}
+        <div
+          style={{
+            height: 88,
+            width: '100%',
+            position: 'relative',
+            background: candidate?.bannerUrl
+              ? `url(${candidate.bannerUrl}) center/cover no-repeat`
+              : 'linear-gradient(135deg, #4C1D95 0%, #6D28D9 55%, #8B5CF6 100%)',
+          }}
+        >
+          <div
+            style={{
+              position: 'absolute',
+              inset: 0,
+              background:
+                'radial-gradient(circle at 82% 24%, rgba(255,255,255,0.22) 0%, transparent 48%), radial-gradient(circle at 18% 80%, rgba(255,255,255,0.12) 0%, transparent 42%)',
+              pointerEvents: 'none',
+            }}
+          />
+        </div>
+
+        <div style={{ padding: '0 22px 22px' }}>
         <div
           style={{
             width: 88,
             height: 88,
             borderRadius: '50%',
-            margin: '0 auto 14px',
+            margin: '-44px auto 12px',
+            position: 'relative',
+            zIndex: 2,
             padding: 4,
             background: `conic-gradient(from 0deg, #6D28D9 0deg, #8B5CF6 ${completion * 3.6}deg, #EAE7F0 ${completion * 3.6}deg)`,
+            boxShadow: '0 8px 22px rgba(109, 40, 217, 0.18)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -232,6 +260,7 @@ export default function DashboardHome() {
               {summary?.profileViews ?? 0}
             </span>
           </div>
+        </div>
         </div>
       </div>
 
