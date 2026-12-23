@@ -84,6 +84,56 @@
       },
       "referralCode": "JN-861E83",
       "createdAt": "2026-12-20T05:12:12.099Z"
+    },
+    {
+      "id": "cand-7b091fe3-dc6f-4f9d-9a66-93679edb7a51",
+      "role": "candidate",
+      "fullName": "Audit Test",
+      "email": "audit_test_540016460@example.com",
+      "mobile": "9540016460",
+      "passwordHash": "scrypt$N=32768,r=8,p=1$89c0dd1d7d7117bcfc15468905e680909627748c73e264576b09b284bbc56ae9$37dc8f8deee8a5314ca9775bfb29abfd641d35b7c9b32faf9f134fe2ff3ca909d563378ea4dd3ba9b94ecf46e36315921f62c650359d9549874420807221956a",
+      "emailVerified": false,
+      "onboardingCompleted": false,
+      "location": "",
+      "experienceLevel": "",
+      "careerInterest": "",
+      "highestEducation": "",
+      "totalExperience": "",
+      "currentDesignation": "",
+      "headline": "",
+      "summary": "",
+      "photoUrl": "",
+      "skills": [],
+      "education": [],
+      "experience": [],
+      "certifications": [],
+      "projects": [],
+      "languages": [
+        "English"
+      ],
+      "preferredRoles": "",
+      "preferredLocations": "",
+      "preferredEmploymentType": "Full-time",
+      "expectedSalary": "",
+      "noticePeriod": "Immediate",
+      "profileVisibility": "Public",
+      "privacySettings": {
+        "showEmail": false,
+        "showMobile": false,
+        "allowRecruiterMessages": true
+      },
+      "notificationPreferences": {
+        "jobAlerts": true,
+        "applicationUpdates": true,
+        "interviewReminders": true
+      },
+      "subscription": {
+        "plan": "Free",
+        "status": "Active",
+        "renewals": []
+      },
+      "referralCode": "JN-DB7A51",
+      "createdAt": "2026-12-23T01:41:32.903Z"
     }
   ],
   "resumes": [],
@@ -130,12 +180,26 @@
       "message": "Complete your profile to unlock personalized job matches.",
       "read": false,
       "createdAt": "2026-12-20T05:12:12.099Z"
+    },
+    {
+      "id": "notif-d1f8e216-54ba-4222-aba7-eba7bc087323",
+      "candidateId": "cand-7b091fe3-dc6f-4f9d-9a66-93679edb7a51",
+      "title": "Welcome to JobNest!",
+      "message": "Complete your profile to unlock personalized job matches.",
+      "read": false,
+      "createdAt": "2026-12-23T01:41:32.904Z"
     }
   ],
   "jobAlerts": [],
   "supportTickets": [],
   "resetTokens": [],
-  "verifyTokens": [],
+  "verifyTokens": [
+    {
+      "token": "1f4659739dc38547137a6f3e66b151751b8a6f92fc23baba",
+      "candidateId": "cand-7b091fe3-dc6f-4f9d-9a66-93679edb7a51",
+      "expiresAt": 1798076492903
+    }
+  ],
   "jobs": [
     {
       "id": "job-1",

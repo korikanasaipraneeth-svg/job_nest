@@ -8,6 +8,8 @@ import {
   syncAdvertisementStatuses,
 } from './advertisementRoutes.js';
 import os from 'os';
+import { buildSuperAdminDashboardData, resolveDateRange } from './superAdminDashboardService.js';
+import { buildSuperAdminAnalyticsData } from './superAdminAnalyticsService.js';
 
 const ADMIN_ROLES = [
   'Super Admin',
@@ -202,31 +204,87 @@ export function createSuperAdminRouter({
 
   // 4. DASHBOARD & ANALYTICS
   router.get('/dashboard', requireSuperAdminAuth, (req, res) => {
-    const db = ensureSuperAdminCollections(readDb());
-    res.json({
-      stats: {
-        totalCandidates: db.candidates.length,
-        totalCompanies: db.companies.length,
-        verifiedCompanies: db.companies.filter((c) => (c.verificationStatus || 'Approved') === 'Approved').length,
-        pendingVerifications: db.companies.filter((c) => c.verificationStatus === 'Verification In Progress' || c.verificationStatus === 'Documents Pending').length,
-        totalAdmins: db.superAdmins.length,
-        activeJobs: db.jobs.filter((j) => (j.status || 'Active') === 'Active').length,
-        totalApplications: db.applications.length,
-        openSupportTickets: (db.supportTickets?.length || 0) + (db.companySupportTickets?.length || 0),
-      },
-      recentAuditLogs: db.superAdminAuditLogs.slice(-8).reverse(),
-    });
+    try {
+      const db = ensureSuperAdminCollections(readDb());
+      const { range = '30d', startDate = null, endDate = null, granularity = 'daily', refresh = 'false' } = req.query;
+      const payload = buildSuperAdminDashboardData(db, {
+        range: String(range),
+        startDate: startDate ? String(startDate) : null,
+        endDate: endDate ? String(endDate) : null,
+        granularity: String(granularity),
+        bypassCache: refresh === 'true',
+      });
+      res.json(payload);
+    } catch (err) {
+      res.status(500).json({ error: 'Failed to load dashboard analytics.' });
+    }
+  });
+
+  router.get('/dashboard/audit-logs', requireSuperAdminAuth, (req, res) => {
+    try {
+      const db = ensureSuperAdminCollections(readDb());
+      const {
+        search = '',
+        category = 'all',
+        range = 'all',
+        startDate = null,
+        endDate = null,
+        page = '1',
+        limit = '10',
+      } = req.query;
+
+      const { startMs, endMs } = resolveDateRange(
+        String(range),
+        startDate ? String(startDate) : null,
+        endDate ? String(endDate) : null
+      );
+
+      const q = String(search).trim().toLowerCase();
+      const cat = String(category).trim().toLowerCase();
+      const allLogs = [...(db.superAdminAuditLogs || [])].reverse();
+
+      const filtered = allLogs.filter((log) => {
+        if (startMs !== null) {
+          const ms = new Date(log.createdAt).getTime();
+          if (!Number.isFinite(ms) || ms < startMs || ms > endMs) return false;
+        }
+        if (cat !== 'all') {
+          const act = String(log.action || '').toLowerCase();
+          if (cat === 'auth' && !act.includes('login') && !act.includes('logout') && !act.includes('password')) return false;
+          if (cat === 'company' && !act.includes('company') && !act.includes('verif')) return false;
+          if (cat === 'job' && !act.includes('job')) return false;
+          if (cat === 'user' && !act.includes('user') && !act.includes('candidate')) return false;
+          if (cat === 'security' && !act.includes('security') && !act.includes('admin') && !act.includes('permission') && !act.includes('session')) return false;
+          if (cat === 'exam' && !act.includes('exam')) return false;
+        }
+        if (q) {
+          const hay = `${log.action || ''} ${log.details || ''} ${log.actorEmail || ''} ${log.actorName || ''}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      const pageNum = Math.max(1, parseInt(String(page), 10) || 1);
+      const limitNum = Math.min(50, Math.max(1, parseInt(String(limit), 10) || 10));
+      const total = filtered.length;
+      const totalPages = Math.max(1, Math.ceil(total / limitNum));
+      const safePage = Math.min(pageNum, totalPages);
+      const items = filtered.slice((safePage - 1) * limitNum, safePage * limitNum);
+
+      res.json({ items, total, page: safePage, limit: limitNum, totalPages });
+    } catch {
+      res.status(500).json({ error: 'Failed to load audit logs.' });
+    }
   });
 
   router.get('/analytics', requireSuperAdminAuth, (req, res) => {
-    const db = ensureSuperAdminCollections(readDb());
-    res.json({
-      candidatesCount: db.candidates.length,
-      companiesCount: db.companies.length,
-      jobsCount: db.jobs.length,
-      applicationsCount: db.applications.length,
-      offersCount: db.offers?.length || 0,
-    });
+    try {
+      const db = ensureSuperAdminCollections(readDb());
+      const payload = buildSuperAdminAnalyticsData(db, req.query || {});
+      res.json(payload);
+    } catch {
+      res.status(500).json({ error: 'Failed to load platform analytics.' });
+    }
   });
 
   // 5. USER MANAGEMENT & ACCOUNT GOVERNANCE
