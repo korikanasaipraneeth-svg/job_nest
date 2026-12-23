@@ -1,16 +1,15 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Search, X, RefreshCw, Newspaper, Sparkles } from 'lucide-react';
 import PostComposer from './PostComposer';
 import FeedPostCard from './FeedPostCard';
 
 const FEED_CATEGORIES = [
   { id: 'for_you', label: 'For You', sort: 'for_you', category: 'all' },
-  { id: 'all', label: 'Latest', sort: 'latest', category: 'all' },
   { id: 'following', label: 'Following', sort: 'latest', category: 'following' },
-  { id: 'jobs', label: 'Hiring & Jobs', sort: 'latest', category: 'jobs' },
-  { id: 'internships', label: 'Internships', sort: 'latest', category: 'internships' },
+  { id: 'all', label: 'Latest', sort: 'latest', category: 'all' },
+  { id: 'jobs', label: 'Jobs & Internships', sort: 'latest', category: 'jobs' },
   { id: 'companies', label: 'Companies', sort: 'latest', category: 'companies' },
-  { id: 'discussions', label: 'Tech Discussions', sort: 'latest', category: 'discussions' },
+  { id: 'recommended', label: 'Recommended', sort: 'for_you', category: 'recommended' },
   { id: 'saved', label: 'Saved', sort: 'latest', category: 'saved' },
 ];
 
@@ -33,6 +32,7 @@ export default function SocialFeedSection({
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState('');
+  const loadMoreRef = useRef(null);
 
   const fetchFeed = useCallback(
     async (targetPage = 1, append = false) => {
@@ -75,6 +75,21 @@ export default function SocialFeedSection({
   useEffect(() => {
     fetchFeed(1, false);
   }, [fetchFeed]);
+
+  useEffect(() => {
+    const el = loadMoreRef.current;
+    if (!el || !hasMore || loadingMore) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          fetchFeed(page + 1, true);
+        }
+      },
+      { rootMargin: '240px' }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [hasMore, loadingMore, page, fetchFeed]);
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
@@ -240,7 +255,7 @@ export default function SocialFeedSection({
           </div>
 
           {hasMore && (
-            <div style={{ textAlign: 'center', marginTop: 4 }}>
+            <div ref={loadMoreRef} style={{ textAlign: 'center', marginTop: 14, paddingBottom: 12 }}>
               <button
                 type="button"
                 className="cp-btn cp-btn-secondary"

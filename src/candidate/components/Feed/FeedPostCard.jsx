@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   ThumbsUp,
@@ -25,6 +25,12 @@ import {
   EyeOff,
   Link2,
   Sparkles,
+  ChevronLeft,
+  ChevronRight,
+  FileText,
+  ExternalLink,
+  X,
+  ThumbsDown,
 } from 'lucide-react';
 import ImageLightbox from './ImageLightbox';
 import './Feed.css';
@@ -92,6 +98,8 @@ export default function FeedPostCard({
   const [expanded, setExpanded] = useState(false);
   const [pendingAction, setPendingAction] = useState(null);
   const [lightboxIndex, setLightboxIndex] = useState(null);
+  const [carouselIndex, setCarouselIndex] = useState(0);
+  const carouselRef = useRef(null);
 
   if (hidden) return null;
 
@@ -327,11 +335,30 @@ export default function FeedPostCard({
 
   return (
     <article className="feed-post">
-      {post.recommendationTag && (
-        <div className="feed-post-rec" title={post.recommendationReason || ''}>
-          <Sparkles size={14} color="#6366f1" />
-          <strong>{post.recommendationTag}</strong>
-          {post.recommendationReason && <span>• {post.recommendationReason}</span>}
+      {(post.recommendationTag || post.contextLabel || post.isSponsored) && (
+        <div className="feed-post-context" title={post.recommendationReason || ''}>
+          <div className="feed-post-context-left">
+            <Sparkles size={13} color="#0a66c2" />
+            <strong>{post.contextLabel || post.recommendationTag || 'Suggested'}</strong>
+            {post.recommendationReason && <span>• {post.recommendationReason}</span>}
+          </div>
+          {!isOwner && (
+            <button
+              type="button"
+              className="feed-post-context-dismiss"
+              aria-label="Not interested"
+              title="Not interested"
+              onClick={() => {
+                setHidden(true);
+                apiFetch?.(`/api/feed/posts/${post.id}/feedback`, {
+                  method: 'POST',
+                  body: JSON.stringify({ action: 'not_interested' }),
+                }).catch(() => {});
+              }}
+            >
+              <X size={14} />
+            </button>
+          )}
         </div>
       )}
 
@@ -356,10 +383,16 @@ export default function FeedPostCard({
               {post.authorDesignation || post.authorCompany || 'Member'}
             </p>
             <div className="feed-post-time">
-              <span>{formatTimeAgo(post.createdAt)}</span>
-              <span>•</span>
-              <VisibilityIcon visibility={post.visibility} />
-              {post.isEdited && <span>• Edited</span>}
+              {post.isSponsored || post.isPromoted ? (
+                <span className="feed-sponsored-label">Promoted</span>
+              ) : (
+                <>
+                  <span>{formatTimeAgo(post.createdAt)}</span>
+                  <span>•</span>
+                  <VisibilityIcon visibility={post.visibility} />
+                  {post.isEdited && <span>• Edited</span>}
+                </>
+              )}
             </div>
           </div>
         </div>
@@ -454,7 +487,7 @@ export default function FeedPostCard({
       </div>
 
       {/* 2. POST CONTENT */}
-      <div className="px-4 pb-3">
+      <div className="feed-post-body">
         {editing ? (
           <div className="space-y-2">
             <textarea
@@ -482,31 +515,38 @@ export default function FeedPostCard({
             </div>
           </div>
         ) : (
-          <div className="text-sm leading-relaxed text-slate-800 whitespace-pre-line">
+          <div>
             {renderContentWithLinksAndTags(visibleContent)}
             {isLongText && (
               <button
                 type="button"
                 onClick={() => setExpanded((e) => !e)}
-                className="ml-1.5 font-semibold text-slate-500 hover:text-indigo-600"
+                className="feed-see-more-btn"
               >
-                {expanded ? 'See less' : '...see more'}
+                {expanded ? 'See less' : '...more'}
               </button>
             )}
           </div>
         )}
       </div>
 
-      {/* 3. IMAGE-FIRST MEDIA PRESENTATION (Edge-to-edge, original aspect ratio, no decorative card) */}
-      {mediaList.length === 1 && (
+      {/* 3. IMAGE-FIRST MEDIA PRESENTATION & HORIZONTAL CAROUSEL */}
+      {mediaList.length === 1 && mediaList[0].mimeType?.startsWith('video/') && (
+        <div className="feed-video-wrap">
+          <video controls preload="metadata" poster={mediaList[0].posterUrl || undefined}>
+            <source src={mediaList[0].dataUrl} type={mediaList[0].mimeType} />
+          </video>
+        </div>
+      )}
+
+      {mediaList.length === 1 && !mediaList[0].mimeType?.startsWith('video/') && (
         <div
-          className="w-full bg-slate-50 cursor-pointer overflow-hidden"
+          className="feed-media-single"
           onClick={() => setLightboxIndex(0)}
         >
           <img
             src={mediaList[0].dataUrl}
             alt={mediaList[0].altText || mediaList[0].caption || `${post.authorName} post image`}
-            className="w-full max-h-[640px] object-contain mx-auto block"
             loading="lazy"
             onError={(e) => {
               e.currentTarget.style.display = 'none';
@@ -516,81 +556,176 @@ export default function FeedPostCard({
       )}
 
       {mediaList.length > 1 && (
-        <div
-          className={`grid gap-1 border-y border-slate-100 bg-slate-100 ${
-            mediaList.length === 2 ? 'grid-cols-2' : 'grid-cols-2'
-          }`}
-        >
-          {mediaList.slice(0, 4).map((item, idx) => {
-            const remaining = mediaList.length - 4;
-            const isLastVisible = idx === 3 && remaining > 0;
-            return (
+        <div className="feed-carousel-wrap">
+          <span className="feed-carousel-counter">
+            {carouselIndex + 1} / {mediaList.length}
+          </span>
+
+          {carouselIndex > 0 && (
+            <button
+              type="button"
+              className="feed-carousel-nav-btn prev"
+              aria-label="Previous image"
+              onClick={() => {
+                const nextIdx = Math.max(0, carouselIndex - 1);
+                setCarouselIndex(nextIdx);
+                carouselRef.current?.children[nextIdx]?.scrollIntoView({
+                  behavior: 'smooth',
+                  inline: 'start',
+                  block: 'nearest',
+                });
+              }}
+            >
+              <ChevronLeft size={18} />
+            </button>
+          )}
+
+          <div
+            ref={carouselRef}
+            className="feed-carousel-track"
+            onScroll={(e) => {
+              const el = e.currentTarget;
+              const slideWidth = el.firstElementChild?.clientWidth || 1;
+              const idx = Math.round(el.scrollLeft / slideWidth);
+              if (idx !== carouselIndex && idx >= 0 && idx < mediaList.length) {
+                setCarouselIndex(idx);
+              }
+            }}
+          >
+            {mediaList.map((item, idx) => (
               <div
                 key={idx}
-                className="relative cursor-pointer bg-slate-50 overflow-hidden flex items-center justify-center min-h-[200px] max-h-[320px]"
+                className="feed-carousel-slide"
                 onClick={() => setLightboxIndex(idx)}
               >
-                <img
-                  src={item.dataUrl}
-                  alt={item.altText || item.caption || `Image ${idx + 1}`}
-                  className="h-full w-full object-contain"
-                  loading="lazy"
-                />
-                {isLastVisible && (
-                  <div className="absolute inset-0 flex items-center justify-center bg-slate-900/65 text-2xl font-bold text-white">
-                    +{remaining}
+                <div className="feed-carousel-slide-img-wrap">
+                  <img
+                    src={item.dataUrl}
+                    alt={item.altText || item.caption || `Slide ${idx + 1}`}
+                    loading="lazy"
+                  />
+                </div>
+                {(item.caption || item.altText) && (
+                  <div className="feed-carousel-slide-caption">
+                    {item.caption || item.altText}
                   </div>
                 )}
               </div>
-            );
-          })}
+            ))}
+          </div>
+
+          {carouselIndex < mediaList.length - 1 && (
+            <button
+              type="button"
+              className="feed-carousel-nav-btn next"
+              aria-label="Next image"
+              onClick={() => {
+                const nextIdx = Math.min(mediaList.length - 1, carouselIndex + 1);
+                setCarouselIndex(nextIdx);
+                carouselRef.current?.children[nextIdx]?.scrollIntoView({
+                  behavior: 'smooth',
+                  inline: 'start',
+                  block: 'nearest',
+                });
+              }}
+            >
+              <ChevronRight size={18} />
+            </button>
+          )}
         </div>
       )}
 
-      {/* 4. INLINE COMPACT JOB ATTACHMENT (No nested bordered box) */}
-      {post.jobAttachment && (
-        <div className="mx-4 mt-2.5 flex flex-wrap items-center justify-between gap-2 border-l-2 border-indigo-500 pl-3 py-1">
-          <div className="min-w-0">
-            <div className="flex items-center gap-1.5 text-sm font-semibold text-slate-900">
-              <Briefcase className="h-4 w-4 text-indigo-600 shrink-0" />
-              <span className="truncate">{post.jobAttachment.title}</span>
+      {/* 4. PROMOTIONAL / JOB / INTERNSHIP CTA BAR */}
+      {(post.jobAttachment || post.ctaUrl || post.promoHeadline) && (
+        <div className="feed-promo-bar">
+          <div className="feed-promo-meta">
+            <p className="feed-promo-title">
+              {post.promoHeadline || post.jobAttachment?.title || 'Opportunity'}
+            </p>
+            <p className="feed-promo-sub">
+              {post.submissionsCount
+                ? `${Number(post.submissionsCount).toLocaleString()} submits`
+                : [
+                    post.jobAttachment?.location,
+                    post.jobAttachment?.workMode,
+                    post.jobAttachment?.salary,
+                  ]
+                    .filter(Boolean)
+                    .join(' • ') || post.authorCompany || post.authorName}
+            </p>
+          </div>
+          {post.ctaUrl ? (
+            <a
+              href={post.ctaUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="feed-promo-cta"
+            >
+              {post.ctaLabel || 'Apply Now'}
+              <ArrowUpRight size={14} />
+            </a>
+          ) : (
+            <button
+              type="button"
+              onClick={() =>
+                navigate(
+                  post.jobAttachment?.jobId
+                    ? `/candidate/jobs?jobId=${post.jobAttachment.jobId}`
+                    : '/candidate/jobs'
+                )
+              }
+              className="feed-promo-cta"
+            >
+              {post.ctaLabel || 'Apply Now'}
+              <ArrowUpRight size={14} />
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* 4b. EXTERNAL LINK / ARTICLE / DOCUMENT PREVIEW */}
+      {post.externalLink && (
+        <a
+          href={post.externalLink.url || post.externalLink}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="feed-link-preview"
+        >
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontSize: 13.5, fontWeight: 700, color: '#111827' }}>
+              {post.externalLink.title || 'View External Resource'}
             </div>
-            <div className="mt-0.5 flex flex-wrap items-center gap-3 text-xs text-slate-500">
-              {post.jobAttachment.location && (
-                <span className="inline-flex items-center gap-1">
-                  <MapPin className="h-3 w-3" />
-                  {post.jobAttachment.location}
-                </span>
-              )}
-              {post.jobAttachment.workMode && (
-                <span className="inline-flex items-center gap-1">
-                  <Clock className="h-3 w-3" />
-                  {post.jobAttachment.workMode}
-                </span>
-              )}
-              {post.jobAttachment.salary && (
-                <span className="inline-flex items-center gap-1 font-medium text-slate-700">
-                  <Wallet className="h-3 w-3" />
-                  {post.jobAttachment.salary}
-                </span>
-              )}
+            {post.externalLink.description && (
+              <div style={{ fontSize: 12, color: '#6b7280', marginTop: 2 }}>
+                {post.externalLink.description}
+              </div>
+            )}
+          </div>
+          <ExternalLink size={16} color="#6b7280" style={{ flexShrink: 0 }} />
+        </a>
+      )}
+
+      {post.documentMeta && (
+        <a
+          href={post.documentMeta.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          download={post.documentMeta.fileName || true}
+          className="feed-link-preview"
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+            <FileText size={20} color="#0a66c2" style={{ flexShrink: 0 }} />
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontSize: 13.5, fontWeight: 700, color: '#111827' }}>
+                {post.documentMeta.title || post.documentMeta.fileName || 'Document'}
+              </div>
+              <div style={{ fontSize: 12, color: '#6b7280' }}>
+                {post.documentMeta.fileSize || 'PDF Document'} • Click to view or download
+              </div>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() =>
-              navigate(
-                post.jobAttachment.jobId
-                  ? `/candidate/jobs?jobId=${post.jobAttachment.jobId}`
-                  : '/candidate/jobs'
-              )
-            }
-            className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700"
-          >
-            View Job
-            <ArrowUpRight className="h-3.5 w-3.5" />
-          </button>
-        </div>
+          <ArrowUpRight size={16} color="#0a66c2" style={{ flexShrink: 0 }} />
+        </a>
       )}
 
       {/* 5. ENGAGEMENT COUNTS */}

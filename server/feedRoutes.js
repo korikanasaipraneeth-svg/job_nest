@@ -970,5 +970,23 @@ export function createFeedRouter({ readDb, writeDb, verifyToken }) {
     });
   });
 
+  router.post('/api/feed/posts/:id/feedback', (req, res) => {
+    const { id } = req.params;
+    const { action } = req.body || {};
+    const actor = req.user || req.session?.user || { id: 'guest' };
+    if (!['not_interested', 'hide', 'mute_author', 'more_like_this'].includes(action)) {
+      return res.status(400).json({ error: 'Invalid feedback action' });
+    }
+    db.feedFeedback = db.feedFeedback || [];
+    db.feedFeedback.push({
+      id: `fb-${crypto.randomUUID()}`,
+      postId: id,
+      userId: actor.id,
+      action,
+      createdAt: new Date().toISOString(),
+    });
+    res.json({ ok: true, postId: id, action });
+  });
+
   return router;
 }
