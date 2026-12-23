@@ -774,7 +774,52 @@ export default function FeedPostCard({
           <Send size={16} />
           <span>Send</span>
         </button>
+
+        <button
+          type="button"
+          onClick={handleSave}
+          className={`feed-bookmark-btn ${post.isSaved ? 'saved' : ''}`}
+          aria-label={post.isSaved ? 'Unsave post' : 'Save post'}
+          title={post.isSaved ? 'Saved' : 'Save post'}
+        >
+          <Bookmark size={16} fill={post.isSaved ? 'currentColor' : 'none'} />
+        </button>
       </div>
+
+      {post.recommendationTag && !isOwner && (
+        <div className="feed-valuable-bar">
+          <span>Do you find this post valuable?</span>
+          <div className="feed-valuable-actions">
+            <button
+              type="button"
+              className="feed-valuable-btn"
+              onClick={() => {
+                setActionNotice('Thanks for your feedback!');
+                setTimeout(() => setActionNotice(''), 2000);
+                apiFetch?.(`/api/feed/posts/${post.id}/feedback`, {
+                  method: 'POST',
+                  body: JSON.stringify({ action: 'more_like_this' }),
+                }).catch(() => {});
+              }}
+            >
+              Yes
+            </button>
+            <button
+              type="button"
+              className="feed-valuable-btn"
+              onClick={() => {
+                setHidden(true);
+                apiFetch?.(`/api/feed/posts/${post.id}/feedback`, {
+                  method: 'POST',
+                  body: JSON.stringify({ action: 'not_interested' }),
+                }).catch(() => {});
+              }}
+            >
+              No
+            </button>
+          </div>
+        </div>
+      )}
 
       {actionNotice && (
         <div className="px-4 pb-2 text-xs font-medium text-indigo-600">{actionNotice}</div>
