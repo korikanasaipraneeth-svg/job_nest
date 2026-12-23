@@ -12,9 +12,10 @@
 .feed-composer {
   background: #ffffff;
   border: 1px solid #e5e7eb;
-  border-radius: 10px;
+  border-radius: 14px;
   padding: 16px;
   margin-bottom: 12px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
 }
 
 .feed-composer-top {
@@ -68,7 +69,7 @@
 }
 
 .feed-composer-textarea:focus {
-  border-color: #0a66c2;
+  border-color: #6d28d9;
   background: #ffffff;
 }
 
@@ -469,7 +470,7 @@
 }
 
 .feed-see-more-btn:hover {
-  color: #0a66c2;
+  color: #6d28d9;
   text-decoration: underline;
 }
 
@@ -843,7 +844,7 @@
 }
 
 .feed-comment-input:focus {
-  border-color: #0a66c2;
+  border-color: #6d28d9;
 }
 
 .feed-comment-send {
@@ -851,7 +852,7 @@
   height: 34px;
   border-radius: 50%;
   border: none;
-  background: #0a66c2;
+  background: #6d28d9;
   color: #ffffff;
   display: inline-flex;
   align-items: center;

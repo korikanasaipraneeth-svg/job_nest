@@ -47,7 +47,7 @@ export default function SocialFeedSection({
           savedOnly: activeTab.category === 'saved' ? 'true' : 'false',
           search: searchQuery,
           hashtag: activeHashtag,
-          sort: activeTab.sort || sort,
+          sort: sort || activeTab.sort,
           page: String(targetPage),
           limit: '6',
         });
@@ -156,6 +156,7 @@ export default function SocialFeedSection({
             onChange={(e) => setSort(e.target.value)}
             aria-label="Sort feed"
           >
+            <option value="for_you">Top Ranked</option>
             <option value="latest">Latest</option>
             <option value="relevant">Relevant</option>
           </select>
