@@ -27,6 +27,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import ImageLightbox from './ImageLightbox';
+import './Feed.css';
 
 const POST_TYPE_LABELS = {
   hiring: 'Hiring Announcement',
@@ -325,56 +326,36 @@ export default function FeedPostCard({
     isLongText && !expanded ? `${post.content.slice(0, 260)}...` : post.content;
 
   return (
-    <article className="bg-white border-b border-slate-200 sm:border sm:border-slate-200/90 sm:rounded-lg transition-colors">
-      {/* Subtle ML Recommendation Banner */}
+    <article className="feed-post">
       {post.recommendationTag && (
-        <div
-          className="flex items-center gap-1.5 border-b border-slate-100 px-4 py-2 text-xs text-slate-500"
-          title={post.recommendationReason || ''}
-        >
-          <Sparkles className="h-3.5 w-3.5 text-indigo-500 shrink-0" />
-          <span className="font-medium text-slate-700">{post.recommendationTag}</span>
-          {post.recommendationReason && (
-            <span className="hidden sm:inline text-slate-400 truncate">
-              • {post.recommendationReason}
-            </span>
-          )}
+        <div className="feed-post-rec" title={post.recommendationReason || ''}>
+          <Sparkles size={14} color="#6366f1" />
+          <strong>{post.recommendationTag}</strong>
+          {post.recommendationReason && <span>• {post.recommendationReason}</span>}
         </div>
       )}
 
       {/* 1. POST HEADER */}
-      <div className="flex items-start justify-between gap-3 px-4 pt-4 pb-2">
-        <div className="flex items-start gap-3 min-w-0">
+      <div className="feed-post-header">
+        <div className="feed-post-author">
           {post.authorAvatar ? (
-            <img
-              src={post.authorAvatar}
-              alt={post.authorName}
-              className="h-12 w-12 rounded-full object-cover border border-slate-200 shrink-0"
-            />
+            <img src={post.authorAvatar} alt={post.authorName} className="feed-avatar" />
           ) : (
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-base font-bold text-indigo-700 border border-indigo-100">
-              {initial}
-            </div>
+            <div className="feed-avatar">{initial}</div>
           )}
 
-          <div className="min-w-0">
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="font-semibold text-slate-900 text-sm truncate">
-                {post.authorName}
-              </span>
-              {post.authorVerified && (
-                <BadgeCheck className="h-4 w-4 text-indigo-600 shrink-0" title="Verified" />
-              )}
+          <div className="feed-post-author-meta">
+            <div className="feed-post-author-row">
+              <span className="feed-post-author-name">{post.authorName}</span>
+              {post.authorVerified && <BadgeCheck size={15} color="#4f46e5" title="Verified" />}
               {post.postType && post.postType !== 'text' && POST_TYPE_LABELS[post.postType] && (
-                <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-[11px] font-medium text-indigo-700">
-                  {POST_TYPE_LABELS[post.postType]}
-                </span>
+                <span className="feed-post-badge">{POST_TYPE_LABELS[post.postType]}</span>
               )}
             </div>
-            <p className="text-xs text-slate-500 truncate">
+            <p className="feed-post-designation">
               {post.authorDesignation || post.authorCompany || 'Member'}
             </p>
-            <div className="mt-0.5 flex items-center gap-1.5 text-xs text-slate-400">
+            <div className="feed-post-time">
               <span>{formatTimeAgo(post.createdAt)}</span>
               <span>•</span>
               <VisibilityIcon visibility={post.visibility} />
@@ -383,25 +364,21 @@ export default function FeedPostCard({
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0 relative">
+        <div className="feed-post-header-actions">
           {!isOwner && (
             <button
               type="button"
               onClick={handleFollow}
-              className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
-                post.isFollowingAuthor
-                  ? 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                  : 'text-indigo-600 hover:bg-indigo-50'
-              }`}
+              className={`feed-follow-btn ${post.isFollowingAuthor ? 'following' : ''}`}
             >
               {post.isFollowingAuthor ? (
                 <>
-                  <UserCheck className="h-3.5 w-3.5" />
+                  <UserCheck size={14} />
                   Following
                 </>
               ) : (
                 <>
-                  <UserPlus className="h-3.5 w-3.5" />
+                  <UserPlus size={14} />
                   Follow
                 </>
               )}
@@ -411,34 +388,30 @@ export default function FeedPostCard({
           <button
             type="button"
             onClick={() => setMenuOpen((o) => !o)}
-            className="rounded-full p-1.5 text-slate-500 hover:bg-slate-100"
+            className="feed-icon-btn"
             aria-label="Post options"
           >
-            <MoreHorizontal className="h-5 w-5" />
+            <MoreHorizontal size={18} />
           </button>
 
           {menuOpen && (
-            <div className="absolute right-0 top-9 z-30 w-48 rounded-xl border border-slate-200 bg-white py-1.5 shadow-lg text-xs text-slate-700">
+            <div className="feed-menu-dropdown">
               <button
                 type="button"
                 onClick={() => {
                   setMenuOpen(false);
                   handleSave();
                 }}
-                className="flex w-full items-center gap-2 px-3.5 py-2 hover:bg-slate-50"
+                className="feed-menu-item"
               >
-                <Bookmark className="h-3.5 w-3.5" />
+                <Bookmark size={14} />
                 {post.isSaved ? 'Unsave post' : 'Save post'}
               </button>
-              <button
-                type="button"
-                onClick={handleCopyLink}
-                className="flex w-full items-center gap-2 px-3.5 py-2 hover:bg-slate-50"
-              >
-                <Link2 className="h-3.5 w-3.5" />
+              <button type="button" onClick={handleCopyLink} className="feed-menu-item">
+                <Link2 size={14} />
                 Copy post link
               </button>
-              {isOwner && (
+              {isOwner ? (
                 <>
                   <button
                     type="button"
@@ -446,22 +419,17 @@ export default function FeedPostCard({
                       setMenuOpen(false);
                       setEditing(true);
                     }}
-                    className="flex w-full items-center gap-2 px-3.5 py-2 hover:bg-slate-50"
+                    className="feed-menu-item"
                   >
-                    <Pencil className="h-3.5 w-3.5" />
+                    <Pencil size={14} />
                     Edit post
                   </button>
-                  <button
-                    type="button"
-                    onClick={handleDelete}
-                    className="flex w-full items-center gap-2 px-3.5 py-2 text-rose-600 hover:bg-rose-50"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
+                  <button type="button" onClick={handleDelete} className="feed-menu-item danger">
+                    <Trash2 size={14} />
                     Delete post
                   </button>
                 </>
-              )}
-              {!isOwner && (
+              ) : (
                 <>
                   <button
                     type="button"
@@ -469,17 +437,13 @@ export default function FeedPostCard({
                       setMenuOpen(false);
                       setHidden(true);
                     }}
-                    className="flex w-full items-center gap-2 px-3.5 py-2 hover:bg-slate-50"
+                    className="feed-menu-item"
                   >
-                    <EyeOff className="h-3.5 w-3.5" />
+                    <EyeOff size={14} />
                     Hide post
                   </button>
-                  <button
-                    type="button"
-                    onClick={handleReport}
-                    className="flex w-full items-center gap-2 px-3.5 py-2 text-rose-600 hover:bg-rose-50"
-                  >
-                    <Flag className="h-3.5 w-3.5" />
+                  <button type="button" onClick={handleReport} className="feed-menu-item danger">
+                    <Flag size={14} />
                     Report post
                   </button>
                 </>
@@ -630,15 +594,19 @@ export default function FeedPostCard({
       )}
 
       {/* 5. ENGAGEMENT COUNTS */}
-      <div className="flex items-center justify-between px-4 py-2.5 text-xs text-slate-500 border-b border-slate-100">
-        <div className="flex items-center gap-1.5">
-          <span className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-indigo-600 text-white">
-            <ThumbsUp className="h-2.5 w-2.5" />
+      <div className="feed-stats-row">
+        <div className="feed-stats-likes">
+          <span className="feed-like-pill">
+            <ThumbsUp size={10} />
           </span>
           <span>{post.likesCount || 0} likes</span>
         </div>
-        <div className="flex items-center gap-3">
-          <button type="button" onClick={toggleComments} className="hover:underline">
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <button
+            type="button"
+            onClick={toggleComments}
+            style={{ background: 'transparent', border: 'none', color: 'inherit', cursor: 'pointer', padding: 0 }}
+          >
             {post.commentsCount || 0} comments
           </button>
           <span>•</span>
@@ -647,44 +615,28 @@ export default function FeedPostCard({
       </div>
 
       {/* 6. FOUR EQUALLY ALIGNED INTERACTION BUTTONS */}
-      <div className="grid grid-cols-4 gap-1 px-2 py-1.5">
+      <div className="feed-actions-bar">
         <button
           type="button"
           onClick={handleLike}
-          className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs sm:text-sm font-medium transition-colors ${
-            post.isLiked
-              ? 'text-indigo-600 bg-indigo-50/70'
-              : 'text-slate-600 hover:bg-slate-100'
-          }`}
+          className={`feed-action-btn ${post.isLiked ? 'liked' : ''}`}
         >
-          <ThumbsUp className="h-4 w-4" />
+          <ThumbsUp size={16} />
           <span>Like</span>
         </button>
 
-        <button
-          type="button"
-          onClick={toggleComments}
-          className="flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs sm:text-sm font-medium text-slate-600 hover:bg-slate-100 transition-colors"
-        >
-          <MessageSquare className="h-4 w-4" />
+        <button type="button" onClick={toggleComments} className="feed-action-btn">
+          <MessageSquare size={16} />
           <span>Comment</span>
         </button>
 
-        <button
-          type="button"
-          onClick={handleRepost}
-          className="flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs sm:text-sm font-medium text-slate-600 hover:bg-slate-100 transition-colors"
-        >
-          <Repeat2 className="h-4 w-4" />
+        <button type="button" onClick={handleRepost} className="feed-action-btn">
+          <Repeat2 size={16} />
           <span>Repost</span>
         </button>
 
-        <button
-          type="button"
-          onClick={handleSend}
-          className="flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs sm:text-sm font-medium text-slate-600 hover:bg-slate-100 transition-colors"
-        >
-          <Send className="h-4 w-4" />
+        <button type="button" onClick={handleSend} className="feed-action-btn">
+          <Send size={16} />
           <span>Send</span>
         </button>
       </div>

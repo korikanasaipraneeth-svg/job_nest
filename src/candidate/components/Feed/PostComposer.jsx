@@ -10,6 +10,7 @@ import {
   Send,
   Loader2,
 } from 'lucide-react';
+import './Feed.css';
 
 const CANDIDATE_POST_TYPES = [
   { value: 'text', label: 'General Update' },
@@ -226,37 +227,28 @@ export default function PostComposer({
   const initial = (actor?.name || 'U').charAt(0).toUpperCase();
 
   return (
-    <form
-      onSubmit={handleSubmit}
-      className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm space-y-3"
-    >
-      <div className="flex items-start gap-3">
+    <form onSubmit={handleSubmit} className="feed-composer">
+      <div className="feed-composer-top">
         {actor?.avatar ? (
-          <img
-            src={actor.avatar}
-            alt={actor.name}
-            className="h-11 w-11 rounded-full object-cover border border-slate-200 shrink-0"
-          />
+          <img src={actor.avatar} alt={actor.name} className="feed-avatar" />
         ) : (
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-sm font-bold text-indigo-700 border border-indigo-100">
-            {initial}
-          </div>
+          <div className="feed-avatar">{initial}</div>
         )}
 
-        <div className="flex-1 space-y-2">
+        <div className="feed-composer-input-wrap">
           <textarea
             value={content}
             onChange={(e) => setContent(e.target.value)}
             rows={3}
             placeholder="Share a career update, hiring announcement, or technical insight... Use #hashtags"
-            className="w-full resize-none rounded-xl border border-slate-200 bg-slate-50/50 p-3 text-sm text-slate-800 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none"
+            className="feed-composer-textarea"
           />
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="feed-composer-selects">
             <select
               value={postType}
               onChange={(e) => setPostType(e.target.value)}
-              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:border-indigo-500 focus:outline-none"
+              className="feed-select"
             >
               {postTypes.map((t) => (
                 <option key={t.value} value={t.value}>
@@ -268,7 +260,7 @@ export default function PostComposer({
             <select
               value={visibility}
               onChange={(e) => setVisibility(e.target.value)}
-              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:border-indigo-500 focus:outline-none"
+              className="feed-select"
             >
               {VISIBILITY_OPTIONS.map((v) => (
                 <option key={v.value} value={v.value}>
@@ -396,22 +388,22 @@ export default function PostComposer({
       {error && <p className="text-xs font-medium text-rose-600">{error}</p>}
 
       {/* Action Bar */}
-      <div className="flex items-center justify-between border-t border-slate-100 pt-2.5">
-        <div className="flex items-center gap-2">
+      <div className="feed-composer-actions">
+        <div className="feed-composer-tools">
           <input
             ref={fileInputRef}
             type="file"
             accept="image/jpeg,image/png,image/webp,image/gif"
             multiple
             onChange={handleFilesSelected}
-            className="hidden"
+            style={{ display: 'none' }}
           />
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100"
+            className="feed-tool-btn"
           >
-            <ImageIcon className="h-4 w-4 text-indigo-600" />
+            <ImageIcon size={16} color="#4f46e5" />
             <span>Photo ({mediaItems.length}/{MAX_IMAGES})</span>
           </button>
 
@@ -419,20 +411,16 @@ export default function PostComposer({
             <button
               type="button"
               onClick={() => setShowJobForm((s) => !s)}
-              className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100"
+              className="feed-tool-btn"
             >
-              <Briefcase className="h-4 w-4 text-emerald-600" />
+              <Briefcase size={16} color="#059669" />
               <span>Attach Job</span>
             </button>
           )}
         </div>
 
-        <button
-          type="submit"
-          disabled={submitting}
-          className="inline-flex items-center gap-1.5 rounded-full bg-indigo-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
-        >
-          <Send className="h-3.5 w-3.5" />
+        <button type="submit" disabled={submitting} className="feed-publish-btn">
+          <Send size={14} />
           <span>{submitting ? 'Publishing...' : 'Post'}</span>
         </button>
       </div>
