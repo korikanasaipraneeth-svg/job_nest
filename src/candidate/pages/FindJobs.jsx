@@ -23,6 +23,7 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import { useCandidateAuth } from '../context/CandidateAuthContext';
+import ApplicationWizardModal from '../components/ApplicationWizardModal';
 
 function computeJobMatchDetails(candidate, job) {
   if (!candidate) {
@@ -825,79 +826,19 @@ export default function FindJobs() {
         </div>
       )}
 
-      {/* Application Submission Modal */}
+      {/* Multi-Step Application Wizard Modal */}
       {applyModalJob && (
-        <div
-          style={{
-            position: 'fixed',
-            inset: 0,
-            background: 'rgba(15, 23, 42, 0.6)',
-            zIndex: 70,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: 16,
+        <ApplicationWizardModal
+          job={applyModalJob}
+          candidate={candidate}
+          resumes={resumes}
+          apiFetch={apiFetch}
+          onClose={() => setApplyModalJob(null)}
+          onSuccess={() => {
+            setDetailJob(null);
+            loadAll();
           }}
-          onClick={() => setApplyModalJob(null)}
-        >
-          <form
-            className="cp-card"
-            style={{ maxWidth: 520, width: '100%', position: 'relative', display: 'flex', flexDirection: 'column', gap: 14 }}
-            onClick={(e) => e.stopPropagation()}
-            onSubmit={handleSubmitApplication}
-          >
-            <button
-              type="button"
-              onClick={() => setApplyModalJob(null)}
-              style={{ position: 'absolute', top: 14, right: 14, background: 'none', border: 'none', cursor: 'pointer' }}
-            >
-              <X size={20} color="#667085" />
-            </button>
-            <h3 style={{ margin: 0, fontSize: 18, fontWeight: 700, color: '#172033' }}>
-              Apply to {applyModalJob.title}
-            </h3>
-            <div style={{ fontSize: 13, color: '#667085' }}>{applyModalJob.company} • {applyModalJob.location}</div>
-
-            <div>
-              <label style={{ display: 'block', fontSize: 12.5, fontWeight: 600, marginBottom: 6 }}>
-                <FileText size={13} style={{ verticalAlign: 'middle', marginRight: 4 }} /> Select Resume
-              </label>
-              {resumes.length > 0 ? (
-                <select className="cp-select" value={selectedResumeId} onChange={(e) => setSelectedResumeId(e.target.value)}>
-                  {resumes.map((r) => (
-                    <option key={r.id} value={r.id}>{r.title || r.fileName || 'Resume'}</option>
-                  ))}
-                </select>
-              ) : (
-                <div style={{ fontSize: 12, color: '#667085', background: '#F8F9FC', padding: 10, borderRadius: 8 }}>
-                  Your candidate profile will be submitted. You can also upload resumes in <Link to="/candidate/resumes">Resume Tools</Link>.
-                </div>
-              )}
-            </div>
-
-            <div>
-              <label style={{ display: 'block', fontSize: 12.5, fontWeight: 600, marginBottom: 6 }}>
-                Cover Letter (Optional)
-              </label>
-              <textarea
-                className="cp-input"
-                rows={4}
-                placeholder="Share why you are a great fit for this role..."
-                value={coverLetter}
-                onChange={(e) => setCoverLetter(e.target.value)}
-              />
-            </div>
-
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
-              <button type="button" className="cp-btn cp-btn-secondary" onClick={() => setApplyModalJob(null)}>
-                Cancel
-              </button>
-              <button type="submit" className="cp-btn cp-btn-primary" disabled={submitting}>
-                {submitting ? 'Submitting...' : 'Confirm & Submit Application'}
-              </button>
-            </div>
-          </form>
-        </div>
+        />
       )}
     </div>
   );

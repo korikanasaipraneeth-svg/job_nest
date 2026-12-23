@@ -895,10 +895,26 @@ app.get('/api/candidate/applications', requireCandidateAuth, (req, res) => {
 });
 
 app.post('/api/candidate/applications', requireCandidateAuth, (req, res) => {
-  const { jobId } = req.body;
+  const {
+    jobId,
+    personalInfo,
+    education,
+    professionalInfo,
+    resumeId,
+    coverLetter,
+    answers,
+  } = req.body || {};
+
+  if (!jobId) {
+    return res.status(400).json({ error: 'Job ID is required.' });
+  }
+
   const db = readDb();
   const job = db.jobs.find((j) => j.id === jobId);
   if (!job) return res.status(404).json({ error: 'Job not found.' });
+  if (job.status && ['Closed', 'Expired', 'Draft'].includes(job.status)) {
+    return res.status(400).json({ error: 'This job is no longer accepting applications.' });
+  }
 
   const duplicate = db.applications.find(
     (a) => a.candidateId === req.candidateId && a.jobId === jobId && a.status !== 'Withdrawn'
@@ -907,22 +923,61 @@ app.post('/api/candidate/applications', requireCandidateAuth, (req, res) => {
     return res.status(409).json({ error: 'You have already applied to this job.' });
   }
 
+  const companyObj =
+    (db.companies || []).find((c) => c.id === job.companyId || c.name === job.company) || null;
+  const companyId = job.companyId || companyObj?.id || null;
+  const now = new Date().toISOString();
+  const referenceNumber = `APP-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
+
   const newApp = {
     id: `app-${crypto.randomUUID()}`,
+    referenceNumber,
     candidateId: req.candidateId,
     jobId: job.id,
+    companyId,
     jobTitle: job.title,
     company: job.company,
     location: job.location,
-    status: 'Under Review',
-    appliedAt: new Date().toISOString(),
+    personalInfo: personalInfo || null,
+    education: Array.isArray(education) ? education : [],
+    professionalInfo: professionalInfo || null,
+    resumeId: resumeId || null,
+    coverLetter: coverLetter ? String(coverLetter).slice(0, 5000) : '',
+    answers: Array.isArray(answers) ? answers : [],
+    status: 'Submitted',
+    appliedAt: now,
+    updatedAt: now,
     timeline: [
-      { stage: 'Application Submitted', date: new Date().toISOString(), completed: true },
-      { stage: 'Under Review', date: new Date().toISOString(), completed: true },
+      { stage: 'Submitted', date: now, completed: true },
     ],
   };
 
   db.applications.push(newApp);
+
+  // Candidate notification
+  if (Array.isArray(db.notifications)) {
+    db.notifications.push({
+      id: `notif-${crypto.randomUUID()}`,
+      candidateId: req.candidateId,
+      title: 'Application Submitted',
+      message: `Your application for ${job.title} at ${job.company} (Ref: ${referenceNumber}) has been submitted.`,
+      read: false,
+      createdAt: now,
+    });
+  }
+
+  // Employer / Company notification
+  if (companyId) {
+    if (!Array.isArray(db.companyNotifications)) db.companyNotifications = [];
+    db.companyNotifications.push({
+      id: `cnotif-${crypto.randomUUID()}`,
+      companyId,
+      title: 'New Job Application',
+      message: `${personalInfo?.fullName || 'A candidate'} applied for ${job.title} (Ref: ${referenceNumber}).`,
+      read: false,
+      createdAt: now,
+    });
+  }
   db.notifications.push({
     id: `notif-${crypto.randomUUID()}`,
     candidateId: req.candidateId,
