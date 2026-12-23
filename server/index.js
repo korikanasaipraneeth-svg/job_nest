@@ -236,17 +236,45 @@ const DEFAULT_DB = {
   ],
 };
 
+let memoryDb = null;
+const TMP_DB_PATH = '/tmp/jobnest-db.json';
+
 function readDb() {
+  if (memoryDb) return memoryDb;
+  try {
+    if (fs.existsSync(TMP_DB_PATH)) {
+      memoryDb = JSON.parse(fs.readFileSync(TMP_DB_PATH, 'utf-8'));
+      return memoryDb;
+    }
+  } catch {
+    // ignore tmp read error
+  }
   if (!fs.existsSync(DB_PATH)) {
-    fs.writeFileSync(DB_PATH, JSON.stringify(DEFAULT_DB, null, 2));
-    return structuredClone(DEFAULT_DB);
+    try {
+      fs.writeFileSync(DB_PATH, JSON.stringify(DEFAULT_DB, null, 2));
+    } catch {
+      // read-only filesystem fallback
+    }
+    memoryDb = structuredClone(DEFAULT_DB);
+    return memoryDb;
   }
   const raw = fs.readFileSync(DB_PATH, 'utf-8');
-  return JSON.parse(raw);
+  memoryDb = JSON.parse(raw);
+  return memoryDb;
 }
 
 function writeDb(db) {
-  fs.writeFileSync(DB_PATH, JSON.stringify(db, null, 2));
+  memoryDb = db;
+  const serialized = JSON.stringify(db, null, 2);
+  try {
+    fs.writeFileSync(DB_PATH, serialized);
+  } catch {
+    try {
+      fs.writeFileSync(TMP_DB_PATH, serialized);
+    } catch {
+      // keep in memoryDb if filesystem is completely read-only
+    }
+  }
 }
 
 function signToken(payload, expiresInMs = 7 * 24 * 60 * 60 * 1000) {
