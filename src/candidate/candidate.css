@@ -3038,3 +3038,24 @@
     max-width: 86%;
   }
 }
+
+/* Responsive 3-column social recruitment feed */
+@media (max-width: 1120px) {
+  .jobs-feed-grid {
+    grid-template-columns: minmax(200px, 240px) minmax(0, 1fr) !important;
+  }
+  .jobs-feed-grid > aside:last-child {
+    grid-column: 1 / -1;
+    display: grid !important;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  .jobs-feed-grid {
+    grid-template-columns: 1fr !important;
+  }
+  .jobs-feed-grid > aside:last-child {
+    grid-template-columns: 1fr;
+  }
+}

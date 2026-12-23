@@ -27,7 +27,7 @@ import { initElasticsearch, checkElasticsearchHealth } from './db/elasticsearch.
 import { checkSupabaseHealth } from './db/supabase.js';
 import { runMigrations } from './db/migrate.js';
 import { requestIdMiddleware, payloadMonitorMiddleware, requestTimeoutMiddleware } from './middleware/infra.js';
-import { globalApiRateLimit, sqlInjectionGuardMiddleware } from './middleware/security.js';
+import { globalApiRateLimit, createCategoryRateLimit, sqlInjectionGuardMiddleware } from './middleware/security.js';
 import { hashPassword, verifyPassword } from './utils/password.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -360,8 +360,19 @@ const app = express();
 app.set('trust proxy', 1);
 app.use(
   helmet({
-    contentSecurityPolicy: false,
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        scriptSrc: ["'self'", "'unsafe-inline'", "'unsafe-eval'"],
+        styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
+        fontSrc: ["'self'", "https://fonts.gstatic.com", "data:"],
+        imgSrc: ["'self'", "data:", "blob:", "https:"],
+        connectSrc: ["'self'", "ws:", "wss:", "https:"],
+      },
+    },
     crossOriginEmbedderPolicy: false,
+    hsts: { maxAge: 31536000, includeSubDomains: true },
+    referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
   })
 );
 app.use(compression({ threshold: 1024 }));
@@ -381,6 +392,21 @@ app.disable('x-powered-by');
 app.use(express.json({ limit: '15mb' }));
 app.use('/api', globalApiRateLimit());
 app.use('/api', sqlInjectionGuardMiddleware);
+app.use('/api/candidate/login', createCategoryRateLimit('login'));
+app.use('/api/company/login', createCategoryRateLimit('login'));
+app.use('/api/super-admin/login', createCategoryRateLimit('login'));
+app.use('/api/candidate/resend-verification', createCategoryRateLimit('otp_generate'));
+app.use('/api/company/resend-verification', createCategoryRateLimit('otp_generate'));
+app.use('/api/candidate/verify-email', createCategoryRateLimit('otp_verify'));
+app.use('/api/company/verify-email', createCategoryRateLimit('otp_verify'));
+app.use('/api/candidate/forgot-password', createCategoryRateLimit('password_reset'));
+app.use('/api/candidate/reset-password', createCategoryRateLimit('password_reset'));
+app.use('/api/company/forgot-password', createCategoryRateLimit('password_reset'));
+app.use('/api/company/reset-password', createCategoryRateLimit('password_reset'));
+app.use('/api/candidate/resumes/analyze', createCategoryRateLimit('upload'));
+app.use('/api/company/communication/reports/generate', createCategoryRateLimit('report'));
+app.use('/api/super-admin/backups', createCategoryRateLimit('report'));
+app.use('/api/super-admin', createCategoryRateLimit('admin'));
 app.use(express.urlencoded({ extended: true, limit: '2mb' }));
 
 // Health check (liveness + readiness)
