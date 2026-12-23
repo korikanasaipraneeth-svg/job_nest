@@ -3,12 +3,11 @@ import { useNavigate } from 'react-router-dom';
 import {
   ThumbsUp,
   MessageSquare,
-  Share2,
+  Repeat2,
   Bookmark,
   MoreHorizontal,
   BadgeCheck,
   Briefcase,
-  ExternalLink,
   Flag,
   Pencil,
   Trash2,
@@ -20,11 +19,18 @@ import {
   MapPin,
   Clock,
   Wallet,
-  Building2,
+  Globe,
+  Users,
+  Lock,
+  EyeOff,
+  Link2,
+  Sparkles,
 } from 'lucide-react';
+import ImageLightbox from './ImageLightbox';
 
 const POST_TYPE_LABELS = {
   hiring: 'Hiring Announcement',
+  internship: 'Internship Announcement',
   job_opportunity: 'Job Opportunity',
   company_update: 'Company Update',
   workplace_event: 'Workplace Event',
@@ -43,12 +49,18 @@ function formatTimeAgo(iso) {
   const diff = Math.max(0, Date.now() - new Date(iso).getTime());
   const mins = Math.floor(diff / 60000);
   if (mins < 1) return 'Just now';
-  if (mins < 60) return `${mins}m ago`;
+  if (mins < 60) return `${mins}m`;
   const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return `${hrs}h ago`;
+  if (hrs < 24) return `${hrs}h`;
   const days = Math.floor(hrs / 24);
-  if (days < 7) return `${days}d ago`;
+  if (days < 7) return `${days}d`;
   return new Date(iso).toLocaleDateString();
+}
+
+function VisibilityIcon({ visibility }) {
+  if (visibility === 'followers') return <Users className="h-3 w-3 text-slate-400" title="Followers only" />;
+  if (visibility === 'logged_in') return <Lock className="h-3 w-3 text-slate-400" title="Members only" />;
+  return <Globe className="h-3 w-3 text-slate-400" title="Public" />;
 }
 
 export default function FeedPostCard({
@@ -62,6 +74,7 @@ export default function FeedPostCard({
 }) {
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [hidden, setHidden] = useState(false);
   const [editing, setEditing] = useState(false);
   const [editContent, setEditContent] = useState(post.content);
   const [savingEdit, setSavingEdit] = useState(false);
@@ -77,9 +90,19 @@ export default function FeedPostCard({
   const [actionNotice, setActionNotice] = useState('');
   const [expanded, setExpanded] = useState(false);
   const [pendingAction, setPendingAction] = useState(null);
+  const [lightboxIndex, setLightboxIndex] = useState(null);
+
+  if (hidden) return null;
 
   const isOwner = currentUserId && post.authorId === currentUserId;
   const initial = (post.authorName || 'U').charAt(0).toUpperCase();
+
+  const mediaList =
+    Array.isArray(post.mediaItems) && post.mediaItems.length > 0
+      ? post.mediaItems
+      : post.media && post.media.dataUrl
+      ? [post.media]
+      : [];
 
   const handleLike = async () => {
     if (pendingAction === 'like') return;
@@ -105,81 +128,113 @@ export default function FeedPostCard({
     try {
       const res = await apiFetch(`/api/feed/posts/${post.id}/save`, { method: 'POST' });
       onPostUpdated?.({ ...post, isSaved: res.isSaved });
-      setActionNotice(res.isSaved ? 'Post saved to your bookmarks' : 'Removed from saved');
+      setActionNotice(res.isSaved ? 'Post saved' : 'Removed from saved');
       setTimeout(() => setActionNotice(''), 2000);
     } catch {
-      setActionNotice('Could not save post. Please try again.');
+      setActionNotice('Could not save post.');
       setTimeout(() => setActionNotice(''), 2500);
     } finally {
       setPendingAction(null);
     }
   };
 
-  const handleShare = async () => {
+  const handleRepost = async () => {
+    if (pendingAction === 'repost') return;
+    setPendingAction('repost');
     try {
       const res = await apiFetch(`/api/feed/posts/${post.id}/share`, { method: 'POST' });
-      onPostUpdated?.({ ...post, sharesCount: res.sharesCount });
-      if (navigator.clipboard) {
-        navigator.clipboard.writeText(window.location.href).catch(() => {});
-      }
-      setActionNotice('Post link copied & shared!');
-      setTimeout(() => setActionNotice(''), 2500);
+      onPostUpdated?.({ ...post, sharesCount: res.sharesCount ?? (post.sharesCount || 0) + 1 });
+      setActionNotice('Post reposted to your network');
+      setTimeout(() => setActionNotice(''), 2000);
     } catch {
-      // ignore
+      setActionNotice('Could not repost.');
+      setTimeout(() => setActionNotice(''), 2500);
+    } finally {
+      setPendingAction(null);
     }
   };
 
+  const handleSend = () => {
+    navigate('/candidate/communication', {
+      state: {
+        sharedPost: {
+          id: post.id,
+          authorName: post.authorName,
+          content: post.content?.slice(0, 180) || '',
+        },
+      },
+    });
+  };
+
+  const handleCopyLink = async () => {
+    try {
+      const url = `${window.location.origin}${window.location.pathname}?post=${post.id}`;
+      await navigator.clipboard.writeText(url);
+      setActionNotice('Post link copied');
+      setTimeout(() => setActionNotice(''), 2000);
+    } catch {
+      setActionNotice('Unable to copy link');
+    }
+    setMenuOpen(false);
+  };
+
   const handleFollow = async () => {
+    if (pendingAction === 'follow') return;
+    setPendingAction('follow');
     try {
       const res = await apiFetch('/api/feed/follow', {
         method: 'POST',
-        body: JSON.stringify({
-          targetId: post.authorId,
-          targetType: post.authorRole === 'company' ? 'company' : 'user',
-        }),
+        body: JSON.stringify({ targetId: post.authorId }),
       });
       onFollowToggled?.(post.authorId, res.isFollowing);
     } catch {
-      // ignore
+      setActionNotice('Could not update follow status.');
+      setTimeout(() => setActionNotice(''), 2000);
+    } finally {
+      setPendingAction(null);
     }
   };
 
   const handleSaveEdit = async () => {
-    if (!editContent.trim()) return;
+    if (!editContent.trim() || savingEdit) return;
     setSavingEdit(true);
     try {
       const res = await apiFetch(`/api/feed/posts/${post.id}`, {
-        method: 'PATCH',
+        method: 'PUT',
         body: JSON.stringify({ content: editContent.trim() }),
       });
       onPostUpdated?.({ ...post, ...res.post });
       setEditing(false);
+      setActionNotice('Post updated');
+      setTimeout(() => setActionNotice(''), 2000);
+    } catch {
+      setActionNotice('Failed to update post');
     } finally {
       setSavingEdit(false);
     }
   };
 
-  const handleDeletePost = async () => {
+  const handleDelete = async () => {
     setMenuOpen(false);
     try {
       await apiFetch(`/api/feed/posts/${post.id}`, { method: 'DELETE' });
       onPostDeleted?.(post.id);
     } catch {
-      // ignore
+      setActionNotice('Failed to delete post');
     }
   };
 
-  const handleReportPost = async () => {
+  const handleReport = async () => {
     setMenuOpen(false);
     try {
       await apiFetch(`/api/feed/posts/${post.id}/report`, {
         method: 'POST',
         body: JSON.stringify({ reason: 'Inappropriate or spam content' }),
       });
-      setActionNotice('Post reported for review.');
+      setActionNotice('Post reported for review');
       setTimeout(() => setActionNotice(''), 2500);
     } catch {
-      // ignore
+      setActionNotice('Could not submit report');
     }
   };
 
@@ -191,502 +246,533 @@ export default function FeedPostCard({
       try {
         const res = await apiFetch(`/api/feed/posts/${post.id}/comments`);
         setComments(res.comments || []);
+      } catch {
+        setActionNotice('Could not load comments');
       } finally {
         setLoadingComments(false);
       }
     }
   };
 
-  const handleAddComment = async (e, parentCommentId = null) => {
+  const handleAddComment = async (e, parentId = null) => {
     e.preventDefault();
-    const text = parentCommentId ? replyText : commentText;
-    if (!text.trim()) return;
-
-    const res = await apiFetch(`/api/feed/posts/${post.id}/comments`, {
-      method: 'POST',
-      body: JSON.stringify({ content: text.trim(), parentCommentId }),
-    });
-    setComments((prev) => [...prev, res.comment]);
-    onPostUpdated?.({ ...post, commentsCount: res.commentsCount });
-    if (parentCommentId) {
-      setReplyText('');
-      setReplyToId(null);
-    } else {
-      setCommentText('');
+    const text = (parentId ? replyText : commentText).trim();
+    if (!text) return;
+    try {
+      const res = await apiFetch(`/api/feed/posts/${post.id}/comments`, {
+        method: 'POST',
+        body: JSON.stringify({ content: text, parentId }),
+      });
+      if (res.comment) {
+        setComments((prev) => [...prev, res.comment]);
+        onPostUpdated?.({ ...post, commentsCount: (post.commentsCount || 0) + 1 });
+      }
+      if (parentId) {
+        setReplyText('');
+        setReplyToId(null);
+      } else {
+        setCommentText('');
+      }
+    } catch {
+      setActionNotice('Could not post comment');
     }
   };
 
-  const handleSaveCommentEdit = async (commentId) => {
-    if (!editingCommentText.trim()) return;
-    const res = await apiFetch(`/api/feed/comments/${commentId}`, {
-      method: 'PATCH',
-      body: JSON.stringify({ content: editingCommentText.trim() }),
-    });
-    setComments((prev) =>
-      prev.map((c) => (c.id === commentId ? res.comment : c))
-    );
-    setEditingCommentId(null);
-    setEditingCommentText('');
-  };
-
   const handleDeleteComment = async (commentId) => {
-    const res = await apiFetch(`/api/feed/comments/${commentId}`, {
-      method: 'DELETE',
-    });
-    setComments((prev) => prev.filter((c) => c.id !== commentId));
-    onPostUpdated?.({ ...post, commentsCount: res.commentsCount });
+    try {
+      await apiFetch(`/api/feed/comments/${commentId}`, { method: 'DELETE' });
+      setComments((prev) => prev.filter((c) => c.id !== commentId));
+      onPostUpdated?.({ ...post, commentsCount: Math.max(0, (post.commentsCount || 1) - 1) });
+    } catch {
+      setActionNotice('Could not delete comment');
+    }
   };
 
-  const renderContentWithHashtags = (text) => {
-    if (!text) return null;
-    const parts = text.split(/(#[a-zA-Z0-9_]+)/g);
+  const renderContentWithLinksAndTags = (text = '') => {
+    const parts = String(text).split(/(#[a-zA-Z0-9_]+|https?:\/\/[^\s]+)/g);
     return parts.map((part, idx) => {
       if (part.startsWith('#')) {
         return (
           <button
             key={idx}
             type="button"
-            className="cp-feed-hashtag-link"
             onClick={() => onHashtagClick?.(part.toLowerCase())}
+            className="font-medium text-indigo-600 hover:underline"
           >
             {part}
           </button>
         );
       }
-      return <span key={idx}>{part}</span>;
+      if (part.startsWith('http://') || part.startsWith('https://')) {
+        return (
+          <a
+            key={idx}
+            href={part}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-indigo-600 hover:underline break-all"
+          >
+            {part}
+          </a>
+        );
+      }
+      return part;
     });
   };
 
-  const topComments = comments.filter((c) => !c.parentCommentId);
-  const repliesByParent = comments.reduce((acc, c) => {
-    if (c.parentCommentId) {
-      acc[c.parentCommentId] = acc[c.parentCommentId] || [];
-      acc[c.parentCommentId].push(c);
-    }
-    return acc;
-  }, {});
+  const isLongText = (post.content || '').length > 260;
+  const visibleContent =
+    isLongText && !expanded ? `${post.content.slice(0, 260)}...` : post.content;
 
   return (
-    <article className="cp-card cp-feed-post-card">
-      {/* HEADER */}
-      <div className="cp-feed-post-header">
-        <div className="cp-feed-post-author">
-          <div className="cp-feed-avatar">
-            {post.authorAvatar ? (
-              <img src={post.authorAvatar} alt={post.authorName} loading="lazy" />
-            ) : (
-              <span>{initial}</span>
-            )}
-          </div>
-          <div className="cp-feed-author-meta">
-            <div className="cp-feed-author-name-row">
-              <strong>{post.authorName}</strong>
+    <article className="rounded-xl border border-slate-200 bg-white shadow-sm transition-shadow hover:shadow-md">
+      {/* Subtle ML Recommendation Banner */}
+      {post.recommendationTag && (
+        <div
+          className="flex items-center gap-1.5 border-b border-slate-100 px-4 py-2 text-xs text-slate-500"
+          title={post.recommendationReason || ''}
+        >
+          <Sparkles className="h-3.5 w-3.5 text-indigo-500 shrink-0" />
+          <span className="font-medium text-slate-700">{post.recommendationTag}</span>
+          {post.recommendationReason && (
+            <span className="hidden sm:inline text-slate-400 truncate">
+              • {post.recommendationReason}
+            </span>
+          )}
+        </div>
+      )}
+
+      {/* 1. POST HEADER */}
+      <div className="flex items-start justify-between gap-3 px-4 pt-4 pb-2">
+        <div className="flex items-start gap-3 min-w-0">
+          {post.authorAvatar ? (
+            <img
+              src={post.authorAvatar}
+              alt={post.authorName}
+              className="h-12 w-12 rounded-full object-cover border border-slate-200 shrink-0"
+            />
+          ) : (
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-base font-bold text-indigo-700 border border-indigo-100">
+              {initial}
+            </div>
+          )}
+
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span className="font-semibold text-slate-900 text-sm truncate">
+                {post.authorName}
+              </span>
               {post.authorVerified && (
-                <BadgeCheck size={15} color="var(--cp-primary)" title="Verified" />
+                <BadgeCheck className="h-4 w-4 text-indigo-600 shrink-0" title="Verified" />
               )}
-              {POST_TYPE_LABELS[post.postType] && (
-                <span className="cp-feed-type-pill">
+              {post.postType && post.postType !== 'text' && POST_TYPE_LABELS[post.postType] && (
+                <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-[11px] font-medium text-indigo-700">
                   {POST_TYPE_LABELS[post.postType]}
                 </span>
               )}
             </div>
-            <div className="cp-feed-author-sub">
-              {post.authorDesignation}
-              {post.authorCompany && post.authorCompany !== post.authorName
-                ? ` • ${post.authorCompany}`
-                : ''}
+            <p className="text-xs text-slate-500 truncate">
+              {post.authorDesignation || post.authorCompany || 'Member'}
+            </p>
+            <div className="mt-0.5 flex items-center gap-1.5 text-xs text-slate-400">
+              <span>{formatTimeAgo(post.createdAt)}</span>
+              <span>•</span>
+              <VisibilityIcon visibility={post.visibility} />
+              {post.isEdited && <span>• Edited</span>}
             </div>
-            <div className="cp-feed-timestamp">{formatTimeAgo(post.createdAt)}</div>
           </div>
         </div>
 
-        <div className="cp-feed-header-actions">
+        <div className="flex items-center gap-1.5 shrink-0 relative">
           {!isOwner && (
             <button
               type="button"
-              className={`cp-feed-follow-btn ${post.isFollowingAuthor ? 'following' : ''}`}
               onClick={handleFollow}
+              className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
+                post.isFollowingAuthor
+                  ? 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                  : 'text-indigo-600 hover:bg-indigo-50'
+              }`}
             >
               {post.isFollowingAuthor ? (
                 <>
-                  <UserCheck size={14} /> Following
+                  <UserCheck className="h-3.5 w-3.5" />
+                  Following
                 </>
               ) : (
                 <>
-                  <UserPlus size={14} /> Follow
+                  <UserPlus className="h-3.5 w-3.5" />
+                  Follow
                 </>
               )}
             </button>
           )}
 
-          <div style={{ position: 'relative' }}>
-            <button
-              type="button"
-              className="cp-feed-more-btn"
-              aria-label="More post actions"
-              onClick={() => setMenuOpen((o) => !o)}
-            >
-              <MoreHorizontal size={18} />
-            </button>
-            {menuOpen && (
-              <div className="cp-feed-dropdown-menu">
-                {isOwner ? (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMenuOpen(false);
-                        setEditing(true);
-                        setEditContent(post.content);
-                      }}
-                    >
-                      <Pencil size={14} /> Edit post
-                    </button>
-                    <button type="button" className="danger" onClick={handleDeletePost}>
-                      <Trash2 size={14} /> Delete post
-                    </button>
-                  </>
-                ) : (
-                  <button type="button" onClick={handleReportPost}>
-                    <Flag size={14} /> Report post
-                  </button>
-                )}
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
+          <button
+            type="button"
+            onClick={() => setMenuOpen((o) => !o)}
+            className="rounded-full p-1.5 text-slate-500 hover:bg-slate-100"
+            aria-label="Post options"
+          >
+            <MoreHorizontal className="h-5 w-5" />
+          </button>
 
-      {/* BODY */}
-      {editing ? (
-        <div className="cp-feed-edit-box">
-          <textarea
-            className="cp-textarea"
-            rows={3}
-            value={editContent}
-            onChange={(e) => setEditContent(e.target.value)}
-          />
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 8 }}>
-            <button
-              type="button"
-              className="cp-btn cp-btn-secondary cp-btn-sm"
-              onClick={() => setEditing(false)}
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              className="cp-btn cp-btn-primary cp-btn-sm"
-              onClick={handleSaveEdit}
-              disabled={savingEdit}
-            >
-              {savingEdit ? 'Saving...' : 'Save Changes'}
-            </button>
-          </div>
-        </div>
-      ) : (
-        <div className="cp-feed-post-content">
-          {post.content && post.content.length > 260 && !expanded ? (
-            <>
-              {renderContentWithHashtags(`${post.content.slice(0, 260)}...`)}
+          {menuOpen && (
+            <div className="absolute right-0 top-9 z-30 w-48 rounded-xl border border-slate-200 bg-white py-1.5 shadow-lg text-xs text-slate-700">
               <button
                 type="button"
-                className="cp-feed-see-more"
-                onClick={() => setExpanded(true)}
+                onClick={() => {
+                  setMenuOpen(false);
+                  handleSave();
+                }}
+                className="flex w-full items-center gap-2 px-3.5 py-2 hover:bg-slate-50"
               >
-                See more
+                <Bookmark className="h-3.5 w-3.5" />
+                {post.isSaved ? 'Unsave post' : 'Save post'}
               </button>
-            </>
-          ) : (
-            <>
-              {renderContentWithHashtags(post.content)}
-              {post.content && post.content.length > 260 && (
-                <button
-                  type="button"
-                  className="cp-feed-see-more"
-                  onClick={() => setExpanded(false)}
-                >
-                  Show less
-                </button>
+              <button
+                type="button"
+                onClick={handleCopyLink}
+                className="flex w-full items-center gap-2 px-3.5 py-2 hover:bg-slate-50"
+              >
+                <Link2 className="h-3.5 w-3.5" />
+                Copy post link
+              </button>
+              {isOwner && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      setEditing(true);
+                    }}
+                    className="flex w-full items-center gap-2 px-3.5 py-2 hover:bg-slate-50"
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                    Edit post
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleDelete}
+                    className="flex w-full items-center gap-2 px-3.5 py-2 text-rose-600 hover:bg-rose-50"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    Delete post
+                  </button>
+                </>
               )}
-            </>
-          )}
-        </div>
-      )}
-
-      {/* MEDIA ATTACHMENT */}
-      {post.media?.dataUrl && (
-        <div className="cp-feed-post-media">
-          {post.media.kind === 'video' ? (
-            <video src={post.media.dataUrl} controls preload="metadata" />
-          ) : (
-            <img
-              src={post.media.dataUrl}
-              alt={post.media.fileName || 'Post attachment'}
-              loading="lazy"
-            />
-          )}
-        </div>
-      )}
-
-      {/* EXTERNAL LINK */}
-      {post.externalLink && (
-        <a
-          href={post.externalLink}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="cp-feed-link-card"
-        >
-          <ExternalLink size={15} />
-          <span>{post.externalLink}</span>
-        </a>
-      )}
-
-      {/* EMBEDDED JOB CARD (LinkedIn Reference Style) */}
-      {post.jobAttachment && (
-        <div
-          className="cp-feed-job-card"
-          role="button"
-          tabIndex={0}
-          onClick={() =>
-            navigate(
-              post.jobAttachment.jobId
-                ? `/candidate/jobs?jobId=${encodeURIComponent(post.jobAttachment.jobId)}`
-                : '/candidate/jobs'
-            )
-          }
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault();
-              navigate(
-                post.jobAttachment.jobId
-                  ? `/candidate/jobs?jobId=${encodeURIComponent(post.jobAttachment.jobId)}`
-                  : '/candidate/jobs'
-              );
-            }
-          }}
-        >
-          <div className="cp-feed-job-top">
-            <div className="cp-feed-job-icon-box">
-              <Briefcase size={18} />
+              {!isOwner && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      setHidden(true);
+                    }}
+                    className="flex w-full items-center gap-2 px-3.5 py-2 hover:bg-slate-50"
+                  >
+                    <EyeOff className="h-3.5 w-3.5" />
+                    Hide post
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleReport}
+                    className="flex w-full items-center gap-2 px-3.5 py-2 text-rose-600 hover:bg-rose-50"
+                  >
+                    <Flag className="h-3.5 w-3.5" />
+                    Report post
+                  </button>
+                </>
+              )}
             </div>
-            <div className="cp-feed-job-info">
-              <div className="cp-feed-job-title">
-                <strong>{post.jobAttachment.title}</strong>
-              </div>
-              <div className="cp-feed-job-meta">
-                <span>
-                  <MapPin size={13} /> {post.jobAttachment.location || 'Remote'}
-                </span>
-                <span>•</span>
-                <span>{post.jobAttachment.workMode || 'Hybrid'}</span>
-                <span>•</span>
-                <span>
-                  <Clock size={13} /> {post.jobAttachment.employmentType || 'Full time'}
-                </span>
-              </div>
+          )}
+        </div>
+      </div>
+
+      {/* 2. POST CONTENT */}
+      <div className="px-4 pb-3">
+        {editing ? (
+          <div className="space-y-2">
+            <textarea
+              value={editContent}
+              onChange={(e) => setEditContent(e.target.value)}
+              rows={4}
+              className="w-full rounded-lg border border-slate-300 p-2.5 text-sm focus:border-indigo-500 focus:outline-none"
+            />
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setEditing(false)}
+                className="rounded-lg px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleSaveEdit}
+                disabled={savingEdit}
+                className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
+              >
+                {savingEdit ? 'Saving...' : 'Save'}
+              </button>
             </div>
           </div>
+        ) : (
+          <div className="text-sm leading-relaxed text-slate-800 whitespace-pre-line">
+            {renderContentWithLinksAndTags(visibleContent)}
+            {isLongText && (
+              <button
+                type="button"
+                onClick={() => setExpanded((e) => !e)}
+                className="ml-1.5 font-semibold text-slate-500 hover:text-indigo-600"
+              >
+                {expanded ? 'See less' : '...see more'}
+              </button>
+            )}
+          </div>
+        )}
+      </div>
 
-          {(post.jobAttachment.salary || post.hashtags?.length > 0) && (
-            <div className="cp-feed-job-details">
-              {post.jobAttachment.salary && (
-                <div className="cp-feed-job-salary">
-                  <span className="cp-feed-job-salary-label">Remuneration</span>
-                  <strong>
-                    <Wallet size={14} /> {post.jobAttachment.salary}
-                  </strong>
-                </div>
-              )}
-              <div className="cp-feed-job-actions" onClick={(e) => e.stopPropagation()}>
-                <button
-                  type="button"
-                  className="cp-btn cp-btn-secondary cp-btn-sm"
-                  onClick={() => navigate('/candidate/communication')}
-                >
-                  <MessageSquare size={14} /> Message
-                </button>
-                <button
-                  type="button"
-                  className="cp-btn cp-btn-primary cp-btn-sm cp-feed-view-job-btn"
-                  onClick={() =>
-                    navigate(
-                      post.jobAttachment.jobId
-                        ? `/candidate/jobs?jobId=${encodeURIComponent(post.jobAttachment.jobId)}`
-                        : '/candidate/jobs'
-                    )
-                  }
-                >
-                  View Job <ArrowUpRight size={14} />
-                </button>
-              </div>
-            </div>
-          )}
+      {/* 3. PROFESSIONAL IMAGE DISPLAY (Full width, original aspect ratio, no stretch/crop) */}
+      {mediaList.length === 1 && (
+        <div
+          className="w-full bg-slate-50 border-y border-slate-100 cursor-pointer overflow-hidden"
+          onClick={() => setLightboxIndex(0)}
+        >
+          <img
+            src={mediaList[0].dataUrl}
+            alt={mediaList[0].altText || mediaList[0].caption || `${post.authorName} post image`}
+            className="w-full max-h-[600px] object-contain mx-auto block"
+            loading="lazy"
+          />
         </div>
       )}
 
-      {actionNotice && <div className="cp-feed-notice-success">{actionNotice}</div>}
+      {mediaList.length > 1 && (
+        <div
+          className={`grid gap-1 border-y border-slate-100 bg-slate-100 ${
+            mediaList.length === 2 ? 'grid-cols-2' : 'grid-cols-2'
+          }`}
+        >
+          {mediaList.slice(0, 4).map((item, idx) => {
+            const remaining = mediaList.length - 4;
+            const isLastVisible = idx === 3 && remaining > 0;
+            return (
+              <div
+                key={idx}
+                className="relative cursor-pointer bg-slate-50 overflow-hidden flex items-center justify-center min-h-[200px] max-h-[320px]"
+                onClick={() => setLightboxIndex(idx)}
+              >
+                <img
+                  src={item.dataUrl}
+                  alt={item.altText || item.caption || `Image ${idx + 1}`}
+                  className="h-full w-full object-contain"
+                  loading="lazy"
+                />
+                {isLastVisible && (
+                  <div className="absolute inset-0 flex items-center justify-center bg-slate-900/65 text-2xl font-bold text-white">
+                    +{remaining}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
 
-      {/* COUNTS */}
-      <div className="cp-feed-counts-row">
-        <span>{post.likesCount || 0} likes</span>
-        <span>
-          {post.commentsCount || 0} comments • {post.sharesCount || 0} shares
-        </span>
+      {/* 4. COMPACT JOB ATTACHMENT (Secondary to post & image) */}
+      {post.jobAttachment && (
+        <div className="mx-4 mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50/70 px-3.5 py-2.5">
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5 text-sm font-semibold text-slate-900">
+              <Briefcase className="h-4 w-4 text-indigo-600 shrink-0" />
+              <span className="truncate">{post.jobAttachment.title}</span>
+            </div>
+            <div className="mt-0.5 flex flex-wrap items-center gap-3 text-xs text-slate-500">
+              {post.jobAttachment.location && (
+                <span className="inline-flex items-center gap-1">
+                  <MapPin className="h-3 w-3" />
+                  {post.jobAttachment.location}
+                </span>
+              )}
+              {post.jobAttachment.workMode && (
+                <span className="inline-flex items-center gap-1">
+                  <Clock className="h-3 w-3" />
+                  {post.jobAttachment.workMode}
+                </span>
+              )}
+              {post.jobAttachment.salary && (
+                <span className="inline-flex items-center gap-1 font-medium text-slate-700">
+                  <Wallet className="h-3 w-3" />
+                  {post.jobAttachment.salary}
+                </span>
+              )}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() =>
+              navigate(
+                post.jobAttachment.jobId
+                  ? `/candidate/jobs?jobId=${post.jobAttachment.jobId}`
+                  : '/candidate/jobs'
+              )
+            }
+            className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700"
+          >
+            View Job
+            <ArrowUpRight className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+
+      {/* 5. ENGAGEMENT COUNTS */}
+      <div className="flex items-center justify-between px-4 py-2.5 text-xs text-slate-500 border-b border-slate-100">
+        <div className="flex items-center gap-1.5">
+          <span className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-indigo-600 text-white">
+            <ThumbsUp className="h-2.5 w-2.5" />
+          </span>
+          <span>{post.likesCount || 0} likes</span>
+        </div>
+        <div className="flex items-center gap-3">
+          <button type="button" onClick={toggleComments} className="hover:underline">
+            {post.commentsCount || 0} comments
+          </button>
+          <span>•</span>
+          <span>{post.sharesCount || 0} reposts</span>
+        </div>
       </div>
 
-      {/* ACTION BAR */}
-      <div className="cp-feed-actions-bar">
+      {/* 6. FOUR EQUALLY ALIGNED INTERACTION BUTTONS */}
+      <div className="grid grid-cols-4 gap-1 px-2 py-1.5">
         <button
           type="button"
-          className={`cp-feed-action-btn ${post.isLiked ? 'active' : ''}`}
           onClick={handleLike}
+          className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs sm:text-sm font-medium transition-colors ${
+            post.isLiked
+              ? 'text-indigo-600 bg-indigo-50/70'
+              : 'text-slate-600 hover:bg-slate-100'
+          }`}
         >
-          <ThumbsUp size={16} />
-          <span>{post.isLiked ? 'Liked' : 'Like'}</span>
+          <ThumbsUp className="h-4 w-4" />
+          <span>Like</span>
         </button>
-        <button type="button" className="cp-feed-action-btn" onClick={toggleComments}>
-          <MessageSquare size={16} />
+
+        <button
+          type="button"
+          onClick={toggleComments}
+          className="flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs sm:text-sm font-medium text-slate-600 hover:bg-slate-100 transition-colors"
+        >
+          <MessageSquare className="h-4 w-4" />
           <span>Comment</span>
         </button>
-        <button type="button" className="cp-feed-action-btn" onClick={handleShare}>
-          <Share2 size={16} />
-          <span>Share</span>
-        </button>
+
         <button
           type="button"
-          className={`cp-feed-action-btn ${post.isSaved ? 'active' : ''}`}
-          onClick={handleSave}
+          onClick={handleRepost}
+          className="flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs sm:text-sm font-medium text-slate-600 hover:bg-slate-100 transition-colors"
         >
-          <Bookmark size={16} />
-          <span>{post.isSaved ? 'Saved' : 'Save'}</span>
+          <Repeat2 className="h-4 w-4" />
+          <span>Repost</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={handleSend}
+          className="flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs sm:text-sm font-medium text-slate-600 hover:bg-slate-100 transition-colors"
+        >
+          <Send className="h-4 w-4" />
+          <span>Send</span>
         </button>
       </div>
+
+      {actionNotice && (
+        <div className="px-4 pb-2 text-xs font-medium text-indigo-600">{actionNotice}</div>
+      )}
 
       {/* COMMENTS SECTION */}
       {showComments && (
-        <div className="cp-feed-comments-section">
-          <form className="cp-feed-comment-form" onSubmit={(e) => handleAddComment(e, null)}>
+        <div className="border-t border-slate-100 bg-slate-50/60 px-4 py-3 space-y-3 rounded-b-xl">
+          <form onSubmit={(e) => handleAddComment(e, null)} className="flex gap-2">
             <input
               type="text"
-              className="cp-input"
-              placeholder="Write a professional comment..."
               value={commentText}
               onChange={(e) => setCommentText(e.target.value)}
+              placeholder="Add a comment..."
+              className="flex-1 rounded-full border border-slate-300 bg-white px-3.5 py-1.5 text-xs focus:border-indigo-500 focus:outline-none"
             />
-            <button type="submit" className="cp-btn cp-btn-primary cp-btn-sm">
-              <Send size={14} />
+            <button
+              type="submit"
+              className="rounded-full bg-indigo-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700"
+            >
+              Post
             </button>
           </form>
 
           {loadingComments ? (
-            <div style={{ fontSize: 13, color: 'var(--cp-text-muted)', padding: '8px 0' }}>
-              Loading comments...
-            </div>
-          ) : topComments.length === 0 ? (
-            <div style={{ fontSize: 13, color: 'var(--cp-text-muted)', padding: '8px 0' }}>
-              No comments yet. Start the conversation!
-            </div>
+            <p className="text-xs text-slate-400">Loading comments...</p>
+          ) : comments.length === 0 ? (
+            <p className="text-xs text-slate-400">No comments yet. Be the first to comment.</p>
           ) : (
-            <div className="cp-feed-comments-list">
-              {topComments.map((c) => {
-                const isCommentOwner = currentUserId && c.authorId === currentUserId;
-                const replies = repliesByParent[c.id] || [];
-                return (
-                  <div key={c.id} className="cp-feed-comment-item">
-                    <div className="cp-feed-comment-bubble">
-                      <div className="cp-feed-comment-header">
-                        <strong>{c.authorName}</strong>
-                        <span>{formatTimeAgo(c.createdAt)}</span>
-                      </div>
-                      {editingCommentId === c.id ? (
-                        <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
-                          <input
-                            className="cp-input"
-                            value={editingCommentText}
-                            onChange={(e) => setEditingCommentText(e.target.value)}
-                          />
-                          <button
-                            type="button"
-                            className="cp-btn cp-btn-primary cp-btn-sm"
-                            onClick={() => handleSaveCommentEdit(c.id)}
-                          >
-                            Save
-                          </button>
-                        </div>
-                      ) : (
-                        <p className="cp-feed-comment-text">{c.content}</p>
+            <div className="space-y-2.5">
+              {comments.map((c) => (
+                <div key={c.id} className="rounded-lg bg-white p-2.5 border border-slate-200/80 text-xs">
+                  <div className="flex items-center justify-between">
+                    <span className="font-semibold text-slate-800">{c.authorName}</span>
+                    <div className="flex items-center gap-2 text-slate-400">
+                      <span>{formatTimeAgo(c.createdAt)}</span>
+                      {c.authorId === currentUserId && (
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteComment(c.id)}
+                          className="text-rose-500 hover:underline"
+                        >
+                          Delete
+                        </button>
                       )}
                     </div>
-
-                    <div className="cp-feed-comment-actions">
+                  </div>
+                  <p className="mt-1 text-slate-700">{c.content}</p>
+                  <button
+                    type="button"
+                    onClick={() => setReplyToId(replyToId === c.id ? null : c.id)}
+                    className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 hover:text-indigo-600"
+                  >
+                    <CornerDownRight className="h-3 w-3" />
+                    Reply
+                  </button>
+                  {replyToId === c.id && (
+                    <form onSubmit={(e) => handleAddComment(e, c.id)} className="mt-2 flex gap-2">
+                      <input
+                        type="text"
+                        value={replyText}
+                        onChange={(e) => setReplyText(e.target.value)}
+                        placeholder="Write a reply..."
+                        className="flex-1 rounded-full border border-slate-300 px-3 py-1 text-xs focus:outline-none"
+                      />
                       <button
-                        type="button"
-                        onClick={() =>
-                          setReplyToId(replyToId === c.id ? null : c.id)
-                        }
+                        type="submit"
+                        className="rounded-full bg-indigo-600 px-3 py-1 text-xs text-white"
                       >
                         Reply
                       </button>
-                      {isCommentOwner && (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setEditingCommentId(c.id);
-                              setEditingCommentText(c.content);
-                            }}
-                          >
-                            Edit
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteComment(c.id)}
-                          >
-                            Delete
-                          </button>
-                        </>
-                      )}
-                    </div>
-
-                    {replyToId === c.id && (
-                      <form
-                        className="cp-feed-reply-form"
-                        onSubmit={(e) => handleAddComment(e, c.id)}
-                      >
-                        <CornerDownRight size={14} color="var(--cp-text-muted)" />
-                        <input
-                          type="text"
-                          className="cp-input"
-                          placeholder={`Reply to ${c.authorName}...`}
-                          value={replyText}
-                          onChange={(e) => setReplyText(e.target.value)}
-                        />
-                        <button type="submit" className="cp-btn cp-btn-primary cp-btn-sm">
-                          Reply
-                        </button>
-                      </form>
-                    )}
-
-                    {replies.length > 0 && (
-                      <div className="cp-feed-replies-list">
-                        {replies.map((r) => (
-                          <div key={r.id} className="cp-feed-comment-bubble reply">
-                            <div className="cp-feed-comment-header">
-                              <strong>{r.authorName}</strong>
-                              <span>{formatTimeAgo(r.createdAt)}</span>
-                            </div>
-                            <p className="cp-feed-comment-text">{r.content}</p>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
+                    </form>
+                  )}
+                </div>
+              ))}
             </div>
           )}
         </div>
+      )}
+
+      {/* FULL-SCREEN IMAGE VIEWER */}
+      {lightboxIndex !== null && (
+        <ImageLightbox
+          images={mediaList}
+          initialIndex={lightboxIndex}
+          post={post}
+          onClose={() => setLightboxIndex(null)}
+        />
       )}
     </article>
   );

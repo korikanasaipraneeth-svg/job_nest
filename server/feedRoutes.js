@@ -1,5 +1,9 @@
 import express from 'express';
 import crypto from 'crypto';
+import { analyzePostNLP } from './ml/nlpEngine.js';
+import { analyzeUploadedImage } from './ml/imageIntelligence.js';
+import { buildUserInterestProfile, rankFeedPosts, MODEL_VERSION } from './ml/feedRanker.js';
+import { evaluateRecommendations } from './ml/evaluation.js';
 
 const ALLOWED_CANDIDATE_TYPES = new Set([
   'text',
@@ -314,8 +318,15 @@ export function createFeedRouter({ readDb, writeDb, verifyToken }) {
         if (!actor || !actorFollowIds.has(p.authorId)) return false;
       }
       if (
+        category === 'internships' &&
+        p.postType !== 'internship' &&
+        p.nlpMetadata?.category !== 'internship'
+      ) {
+        return false;
+      }
+      if (
         category === 'jobs' &&
-        !['hiring', 'job_opportunity'].includes(p.postType) &&
+        !['hiring', 'job_opportunity', 'internship'].includes(p.postType) &&
         !p.jobAttachment
       ) {
         return false;
@@ -349,13 +360,29 @@ export function createFeedRouter({ readDb, writeDb, verifyToken }) {
       return true;
     });
 
-    if (sort === 'relevant') {
-      posts = [...posts].sort((a, b) => {
-        const scoreA = (a.likesCount || 0) * 2 + (a.commentsCount || 0) * 3 + (a.sharesCount || 0) * 4;
-        const scoreB = (b.likesCount || 0) * 2 + (b.commentsCount || 0) * 3 + (b.sharesCount || 0) * 4;
-        if (scoreB !== scoreA) return scoreB - scoreA;
-        return new Date(b.createdAt) - new Date(a.createdAt);
+    if (sort === 'for_you' || sort === 'relevant') {
+      const candidateRecord = actor
+        ? (db.candidates || []).find((c) => c.id === actor.id) || actor
+        : {};
+      const likedPostsList = (db.feedPosts || []).filter((p) => actorLikedIds.has(p.id));
+      const appliedJobsList = actor
+        ? (db.applications || [])
+            .filter((a) => a.candidateId === actor.id)
+            .map((a) => (db.jobs || []).find((j) => j.id === a.jobId))
+            .filter(Boolean)
+        : [];
+      const userProfile = buildUserInterestProfile(candidateRecord, {
+        likedPosts: likedPostsList,
+        appliedJobs: appliedJobsList,
+        followedIds: [...actorFollowIds],
       });
+      posts = rankFeedPosts(
+        posts.map((p) => ({
+          ...p,
+          isFollowingAuthor: actorFollowIds.has(p.authorId),
+        })),
+        userProfile
+      );
     } else {
       posts = [...posts].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
     }
@@ -387,13 +414,20 @@ export function createFeedRouter({ readDb, writeDb, verifyToken }) {
       postType = 'text',
       visibility = 'public',
       media = null,
+      mediaItems = null,
       externalLink = null,
       jobAttachment = null,
       isDraft = false,
     } = req.body || {};
 
+    const normalizedMediaItems = Array.isArray(mediaItems)
+      ? mediaItems.filter((m) => m && m.dataUrl).slice(0, 6)
+      : media && media.dataUrl
+      ? [media]
+      : [];
+
     const trimmedContent = String(content).trim();
-    if (!trimmedContent && !media && !jobAttachment) {
+    if (!trimmedContent && normalizedMediaItems.length === 0 && !jobAttachment) {
       return res.status(400).json({ error: 'Post content, media, or job details are required.' });
     }
     if (trimmedContent.length > 3000) {
@@ -418,14 +452,14 @@ export function createFeedRouter({ readDb, writeDb, verifyToken }) {
       return res.status(400).json({ error: 'Invalid visibility setting.' });
     }
 
-    // Validate media if provided
-    if (media && media.dataUrl) {
-      if (!ALLOWED_MEDIA_MIMES.has(media.mimeType)) {
-        return res.status(400).json({ error: 'Unsupported media file type.' });
+    // Validate media items if provided
+    for (const item of normalizedMediaItems) {
+      if (!ALLOWED_MEDIA_MIMES.has(item.mimeType)) {
+        return res.status(400).json({ error: `Unsupported media file type: ${item.mimeType}` });
       }
-      const approxBytes = Math.ceil((media.dataUrl.length * 3) / 4);
+      const approxBytes = Math.ceil((item.dataUrl.length * 3) / 4);
       if (approxBytes > MAX_MEDIA_BYTES) {
-        return res.status(400).json({ error: 'Media file exceeds 5MB limit.' });
+        return res.status(400).json({ error: `Media file ${item.filename || ''} exceeds 5MB limit.` });
       }
     }
 
@@ -433,6 +467,21 @@ export function createFeedRouter({ readDb, writeDb, verifyToken }) {
     ensureFeedCollections(db);
 
     const nowIso = new Date().toISOString();
+    const enrichedMediaItems = normalizedMediaItems.map((item) => ({
+      dataUrl: item.dataUrl,
+      mimeType: item.mimeType,
+      filename: item.filename || 'image.png',
+      caption: item.caption ? String(item.caption).trim() : '',
+      description: item.description ? String(item.description).trim() : '',
+      altText: item.altText ? String(item.altText).trim() : '',
+      visibility: item.visibility || visibility,
+      uploadedAt: item.uploadedAt || nowIso,
+      uploaderName: req.actor.name,
+      ocrText: item.ocrText ? String(item.ocrText).slice(0, 1200) : '',
+    }));
+
+    const nlpMetadata = analyzePostNLP(trimmedContent, postType);
+
     const newPost = {
       id: `post-${crypto.randomUUID()}`,
       authorId: req.actor.id,
@@ -446,7 +495,9 @@ export function createFeedRouter({ readDb, writeDb, verifyToken }) {
       visibility,
       content: trimmedContent,
       hashtags: extractHashtags(trimmedContent),
-      media: media || null,
+      media: enrichedMediaItems[0] || null,
+      mediaItems: enrichedMediaItems,
+      nlpMetadata,
       externalLink: externalLink ? String(externalLink).trim() : null,
       jobAttachment:
         req.actor.role !== 'candidate' && jobAttachment ? jobAttachment : null,
@@ -805,6 +856,117 @@ export function createFeedRouter({ readDb, writeDb, verifyToken }) {
       recommendedCompanies,
       suggestedRecruiters,
       upcomingEvents,
+    });
+  });
+
+  // PUT /api/feed/posts/:id - Edit owned post
+  router.put('/posts/:id', requireActor, (req, res) => {
+    const { id } = req.params;
+    const { content, postType, visibility } = req.body || {};
+    const db = readDb();
+    ensureFeedCollections(db);
+
+    const idx = (db.feedPosts || []).findIndex((p) => p.id === id);
+    if (idx === -1) return res.status(404).json({ error: 'Post not found.' });
+    const post = db.feedPosts[idx];
+    if (post.authorId !== req.actor.id && req.actor.role !== 'super_admin') {
+      return res.status(403).json({ error: 'You can only edit your own posts.' });
+    }
+
+    const updatedContent = content !== undefined ? String(content).trim() : post.content;
+    if (updatedContent.length > 3000) {
+      return res.status(400).json({ error: 'Post content cannot exceed 3000 characters.' });
+    }
+
+    const nextType = postType || post.postType;
+    const nextVisibility =
+      visibility && ['public', 'logged_in', 'followers'].includes(visibility)
+        ? visibility
+        : post.visibility;
+
+    db.feedPosts[idx] = {
+      ...post,
+      content: updatedContent,
+      postType: nextType,
+      visibility: nextVisibility,
+      hashtags: extractHashtags(updatedContent),
+      nlpMetadata: analyzePostNLP(updatedContent, nextType),
+      updatedAt: new Date().toISOString(),
+      isEdited: true,
+    };
+
+    writeDb(db);
+    res.json({ post: db.feedPosts[idx] });
+  });
+
+  // POST /api/feed/posts/analyze-image - OCR & NLP poster intelligence
+  router.post('/posts/analyze-image', requireActor, async (req, res) => {
+    try {
+      const { dataUrl, filename = '', mimeType = '' } = req.body || {};
+      if (!dataUrl || !ALLOWED_MEDIA_MIMES.has(mimeType)) {
+        return res.status(400).json({ error: 'Valid image dataUrl and mimeType are required.' });
+      }
+      const analysis = await analyzeUploadedImage({ dataUrl, filename, mimeType });
+      res.json({ analysis });
+    } catch (err) {
+      res.status(500).json({ error: err.message || 'Image analysis failed.' });
+    }
+  });
+
+  // GET /api/feed/ml/insights - User interest insights, trending skills & model evaluation
+  router.get('/ml/insights', (req, res) => {
+    const db = readDb();
+    ensureFeedCollections(db);
+    const actor = resolveActor(req);
+
+    const candidateRecord = actor
+      ? (db.candidates || []).find((c) => c.id === actor.id) || actor
+      : {};
+    const actorLikedIds = new Set(
+      actor ? (db.feedLikes || []).filter((l) => l.userId === actor.id).map((l) => l.postId) : []
+    );
+    const actorFollowIds = new Set(
+      actor ? (db.feedFollows || []).filter((f) => f.followerId === actor.id).map((f) => f.targetId) : []
+    );
+
+    const userProfile = buildUserInterestProfile(candidateRecord, {
+      likedPosts: (db.feedPosts || []).filter((p) => actorLikedIds.has(p.id)),
+      followedIds: [...actorFollowIds],
+    });
+
+    const ranked = rankFeedPosts(db.feedPosts || [], userProfile);
+    const relevantGroundTruth = new Set(
+      (db.feedPosts || [])
+        .filter((p) => actorLikedIds.has(p.id) || (p.likesCount || 0) >= 20)
+        .map((p) => p.id)
+    );
+    const evaluation = evaluateRecommendations(
+      ranked.map((p) => p.id),
+      relevantGroundTruth,
+      5
+    );
+
+    const skillFreq = new Map();
+    for (const p of db.feedPosts || []) {
+      const skills = p.nlpMetadata?.skills || analyzePostNLP(p.content, p.postType).skills;
+      for (const s of skills) {
+        skillFreq.set(s, (skillFreq.get(s) || 0) + 1);
+      }
+    }
+    const trendingSkills = [...skillFreq.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 8)
+      .map(([skill, count]) => ({ skill, count }));
+
+    res.json({
+      modelVersion: MODEL_VERSION,
+      userInterests: {
+        skills: userProfile.skills.slice(0, 10),
+        interests: userProfile.interests.slice(0, 8),
+        location: userProfile.location || null,
+      },
+      trendingSkills,
+      evaluation,
     });
   });
 

@@ -1,17 +1,17 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Search, X, RefreshCw, Newspaper } from 'lucide-react';
+import { Search, X, RefreshCw, Newspaper, Sparkles } from 'lucide-react';
 import PostComposer from './PostComposer';
 import FeedPostCard from './FeedPostCard';
 
 const FEED_CATEGORIES = [
-  { id: 'all', label: 'All Posts' },
-  { id: 'companies', label: 'Companies' },
-  { id: 'recruiters', label: 'Recruiters' },
-  { id: 'people', label: 'People' },
-  { id: 'following', label: 'Following' },
-  { id: 'jobs', label: 'Job Announcements' },
-  { id: 'discussions', label: 'Career Discussions' },
-  { id: 'saved', label: 'Saved' },
+  { id: 'for_you', label: 'For You', sort: 'for_you', category: 'all' },
+  { id: 'all', label: 'Latest', sort: 'latest', category: 'all' },
+  { id: 'following', label: 'Following', sort: 'latest', category: 'following' },
+  { id: 'jobs', label: 'Hiring & Jobs', sort: 'latest', category: 'jobs' },
+  { id: 'internships', label: 'Internships', sort: 'latest', category: 'internships' },
+  { id: 'companies', label: 'Companies', sort: 'latest', category: 'companies' },
+  { id: 'discussions', label: 'Tech Discussions', sort: 'latest', category: 'discussions' },
+  { id: 'saved', label: 'Saved', sort: 'latest', category: 'saved' },
 ];
 
 export default function SocialFeedSection({
@@ -22,10 +22,11 @@ export default function SocialFeedSection({
   onClearHashtag,
   onSelectHashtag,
 }) {
-  const [category, setCategory] = useState('all');
+  const [category, setCategory] = useState('for_you');
   const [searchInput, setSearchInput] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
-  const [sort, setSort] = useState('latest');
+  const [sort, setSort] = useState('for_you');
+  const [mlInsights, setMlInsights] = useState(null);
   const [posts, setPosts] = useState([]);
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(false);
@@ -40,12 +41,13 @@ export default function SocialFeedSection({
       setError('');
 
       try {
+        const activeTab = FEED_CATEGORIES.find((c) => c.id === category) || FEED_CATEGORIES[0];
         const params = new URLSearchParams({
-          category: category === 'saved' ? 'all' : category,
-          savedOnly: category === 'saved' ? 'true' : 'false',
+          category: activeTab.category === 'saved' ? 'all' : activeTab.category,
+          savedOnly: activeTab.category === 'saved' ? 'true' : 'false',
           search: searchQuery,
           hashtag: activeHashtag,
-          sort,
+          sort: activeTab.sort || sort,
           page: String(targetPage),
           limit: '6',
         });

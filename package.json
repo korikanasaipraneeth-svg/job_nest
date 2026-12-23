@@ -8,7 +8,10 @@
     "server": "node server/index.js",
     "build": "vite build",
     "lint": "oxlint",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "seed:mock": "node server/scripts/mockSeeder.js --all",
+    "seed:validate": "node server/scripts/mockSeeder.js --validate",
+    "seed:clean": "node server/scripts/mockSeeder.js --clean"
   },
   "dependencies": {
     "@elastic/elasticsearch": "^9.6.1",
