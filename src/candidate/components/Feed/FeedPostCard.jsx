@@ -325,7 +325,7 @@ export default function FeedPostCard({
     isLongText && !expanded ? `${post.content.slice(0, 260)}...` : post.content;
 
   return (
-    <article className="rounded-xl border border-slate-200 bg-white shadow-sm transition-shadow hover:shadow-md">
+    <article className="bg-white border-b border-slate-200 sm:border sm:border-slate-200/90 sm:rounded-lg transition-colors">
       {/* Subtle ML Recommendation Banner */}
       {post.recommendationTag && (
         <div
@@ -533,17 +533,20 @@ export default function FeedPostCard({
         )}
       </div>
 
-      {/* 3. PROFESSIONAL IMAGE DISPLAY (Full width, original aspect ratio, no stretch/crop) */}
+      {/* 3. IMAGE-FIRST MEDIA PRESENTATION (Edge-to-edge, original aspect ratio, no decorative card) */}
       {mediaList.length === 1 && (
         <div
-          className="w-full bg-slate-50 border-y border-slate-100 cursor-pointer overflow-hidden"
+          className="w-full bg-slate-50 cursor-pointer overflow-hidden"
           onClick={() => setLightboxIndex(0)}
         >
           <img
             src={mediaList[0].dataUrl}
             alt={mediaList[0].altText || mediaList[0].caption || `${post.authorName} post image`}
-            className="w-full max-h-[600px] object-contain mx-auto block"
+            className="w-full max-h-[640px] object-contain mx-auto block"
             loading="lazy"
+            onError={(e) => {
+              e.currentTarget.style.display = 'none';
+            }}
           />
         </div>
       )}
@@ -580,9 +583,9 @@ export default function FeedPostCard({
         </div>
       )}
 
-      {/* 4. COMPACT JOB ATTACHMENT (Secondary to post & image) */}
+      {/* 4. INLINE COMPACT JOB ATTACHMENT (No nested bordered box) */}
       {post.jobAttachment && (
-        <div className="mx-4 mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50/70 px-3.5 py-2.5">
+        <div className="mx-4 mt-2.5 flex flex-wrap items-center justify-between gap-2 border-l-2 border-indigo-500 pl-3 py-1">
           <div className="min-w-0">
             <div className="flex items-center gap-1.5 text-sm font-semibold text-slate-900">
               <Briefcase className="h-4 w-4 text-indigo-600 shrink-0" />
