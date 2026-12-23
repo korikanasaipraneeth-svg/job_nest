@@ -306,7 +306,7 @@ export default function FeedPostCard({
             key={idx}
             type="button"
             onClick={() => onHashtagClick?.(part.toLowerCase())}
-            className="font-medium text-indigo-600 hover:underline"
+            className="feed-hashtag-btn"
           >
             {part}
           </button>

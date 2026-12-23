@@ -200,9 +200,8 @@
 .cp-feed-filter-pills {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 6px;
-  overflow-x: auto;
-  scrollbar-width: none;
   padding-bottom: 2px;
 }
 
@@ -478,7 +477,7 @@
   background: transparent;
   border: none;
   padding: 0;
-  color: #5b21b6;
+  color: #6d28d9;
   font-weight: 600;
   cursor: pointer;
   font-size: inherit;
