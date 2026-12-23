@@ -93,27 +93,6 @@ portal/
 
 ---
 
-## Environment Variables
-
-Create a `.env` file in the project root (see `.env.example`):
-
-```env
-PORT=5000
-CANDIDATE_TOKEN_SECRET=replace-with-a-strong-random-secret
-DATABASE_URL=postgresql://postgres:postgres@localhost:5432/jobnest
-PGSSL=false
-
-# Optional: SMTP configuration for Team & Access Management invitation emails
-SMTP_HOST=smtp.example.com
-SMTP_PORT=587
-SMTP_USER=your-smtp-user
-SMTP_PASS=your-smtp-password
-SMTP_FROM="JobNest <no-reply@example.com>"
-APP_URL=http://localhost:5173
-```
-
----
-
 ## Getting Started
 
 ### Prerequisites
