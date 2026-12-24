@@ -71,7 +71,7 @@
   left: 0;
   right: 0;
   height: 62px;
-  padding: 0 116px 0 28px;
+  padding: 0 28px;
   z-index: 25;
   display: flex;
   align-items: center;
@@ -176,21 +176,9 @@
   display: none;
 }
 
-/* Theme toggle top-right */
+/* Theme toggle removed (light-only auth pages) */
 .jn-theme-toggle {
-  position: fixed;
-  top: 16px;
-  right: 20px;
-  z-index: 30;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 4px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.85);
-  backdrop-filter: blur(12px);
-  border: 1px solid rgba(99, 102, 241, 0.18);
-  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.1);
+  display: none;
 }
 
 .jn-auth-page.is-dark .jn-theme-toggle {
@@ -840,7 +828,7 @@
 
 @media (max-width: 600px) {
   .jn-register-topbar {
-    padding: 0 96px 0 14px;
+    padding: 0 14px;
     height: 58px;
   }
 

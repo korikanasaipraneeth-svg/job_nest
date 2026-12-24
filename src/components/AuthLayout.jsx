@@ -1,14 +1,8 @@
-import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  Sun,
-  Moon,
   User,
   Building2,
   ShieldCheck,
-  Zap,
-  Users,
-  TrendingUp,
 } from 'lucide-react';
 import authIllustration from '../assets/jobnest-auth-illustration.png';
 import './AuthLayout.css';
@@ -38,49 +32,11 @@ export default function AuthLayout({
   subtitle,
   children,
 }) {
-  const [dark, setDark] = useState(() => {
-    try {
-      return localStorage.getItem('jobnest_auth_theme') === 'dark';
-    } catch {
-      return false;
-    }
-  });
-
-  useEffect(() => {
-    try {
-      localStorage.setItem('jobnest_auth_theme', dark ? 'dark' : 'light');
-    } catch {
-      // ignore storage errors
-    }
-  }, [dark]);
-
   return (
-    <div className={`jn-auth-page ${dark ? 'is-dark' : ''} ${mode === 'register' ? 'is-register' : 'is-login'}`}>
+    <div className={`jn-auth-page ${mode === 'register' ? 'is-register' : 'is-login'}`}>
       <div className="jn-auth-ambient" aria-hidden="true">
         <div className="jn-auth-blob jn-auth-blob-1" />
         <div className="jn-auth-blob jn-auth-blob-2" />
-      </div>
-
-      {/* Light / Dark Theme Toggle */}
-      <div className="jn-theme-toggle" role="group" aria-label="Theme toggle">
-        <button
-          type="button"
-          className={`jn-theme-btn ${!dark ? 'active' : ''}`}
-          onClick={() => setDark(false)}
-          aria-label="Light mode"
-          title="Light mode"
-        >
-          <Sun size={15} />
-        </button>
-        <button
-          type="button"
-          className={`jn-theme-btn ${dark ? 'active' : ''}`}
-          onClick={() => setDark(true)}
-          aria-label="Dark mode"
-          title="Dark mode"
-        >
-          <Moon size={15} />
-        </button>
       </div>
 
       {mode === 'register' ? (
