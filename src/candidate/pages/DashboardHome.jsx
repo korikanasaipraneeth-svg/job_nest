@@ -3,16 +3,15 @@ import { useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
   Bookmark,
-  Briefcase,
   ChevronLeft,
   ChevronRight,
   Eye,
-  MapPin,
   Search,
   Sparkles,
   Zap,
 } from 'lucide-react';
 import { useCandidateAuth } from '../context/CandidateAuthContext';
+import { LocationDropdown, ExperienceDropdown } from '../../components/ui/SearchDropdowns';
 
 export default function DashboardHome() {
   const { candidate, apiFetch } = useCandidateAuth();
@@ -199,35 +198,17 @@ export default function DashboardHome() {
             />
           </div>
           <div style={{ width: 1, height: 22, background: 'var(--cp-border)' }} />
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flex: '1 1 130px', minWidth: 0 }}>
-            <MapPin size={16} color="var(--cp-text-muted)" />
-            <input
-              type="text"
-              value={searchLocation}
-              onChange={(e) => setSearchLocation(e.target.value)}
-              placeholder="Location"
-              aria-label="Location"
-              style={{ border: 'none', outline: 'none', width: '100%', fontSize: 13.5, background: 'transparent', color: 'var(--cp-text)' }}
-            />
-          </div>
+          <LocationDropdown
+            value={searchLocation}
+            onChange={setSearchLocation}
+            placeholder="Location"
+          />
           <div style={{ width: 1, height: 22, background: 'var(--cp-border)' }} />
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flex: '0.9 1 120px', minWidth: 0 }}>
-            <Briefcase size={15} color="var(--cp-text-muted)" />
-            <select
-              value={searchExp}
-              onChange={(e) => setSearchExp(e.target.value)}
-              aria-label="Experience"
-              style={{ border: 'none', outline: 'none', width: '100%', fontSize: 13.5, background: 'transparent', color: 'var(--cp-text-muted)', cursor: 'pointer' }}
-            >
-              <option value="">Experience</option>
-              <option value="0">Fresher (0 Years)</option>
-              {Array.from({ length: 50 }, (_, i) => i + 1).map((yr) => (
-                <option key={yr} value={String(yr)}>
-                  {yr} {yr === 1 ? 'Year' : 'Years'}
-                </option>
-              ))}
-            </select>
-          </div>
+          <ExperienceDropdown
+            value={searchExp}
+            onChange={setSearchExp}
+            placeholder="Experience"
+          />
           <button
             type="submit"
             className="cp-btn cp-btn-primary"

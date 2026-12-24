@@ -57,6 +57,7 @@ import { PageTransition } from './components/PageTransition';
 import { TypewriterText } from './components/TypewriterText';
 import { useJobNestAnimations } from './hooks/useJobNestAnimations';
 import PopupAdModal from './components/PopupAdModal';
+import { LocationDropdown, ExperienceDropdown } from './components/ui/SearchDropdowns';
 import './App.css';
 
 const POPULAR_SEARCHES = [
@@ -287,21 +288,19 @@ export default function App() {
                 <input type="text" className="search-input" placeholder="Title, skills or company" value={jobQuery} onChange={(e) => setJobQuery(e.target.value)} aria-label="Job title, skills or company" />
               </div>
               <div className="search-divider" />
-              <div className="search-field">
-                <MapPin size={16} className="search-field-icon" />
-                <input type="text" className="search-input" placeholder="Location" value={locationQuery} onChange={(e) => setLocationQuery(e.target.value)} aria-label="Location" />
-              </div>
+              <LocationDropdown
+                className="search-field"
+                value={locationQuery}
+                onChange={setLocationQuery}
+                placeholder="Location"
+              />
               <div className="search-divider" />
-              <div className="search-field">
-                <Briefcase size={16} className="search-field-icon" />
-                <select className="search-select" value={experience} onChange={(e) => setExperience(e.target.value)} aria-label="Experience">
-                  <option value="">Experience</option>
-                  <option value="0">Fresher (0 Years)</option>
-                  {Array.from({ length: 50 }, (_, i) => i + 1).map((yr) => (
-                    <option key={yr} value={String(yr)}>{yr} {yr === 1 ? 'Year' : 'Years'}</option>
-                  ))}
-                </select>
-              </div>
+              <ExperienceDropdown
+                className="search-field"
+                value={experience}
+                onChange={setExperience}
+                placeholder="Experience"
+              />
               <button type="submit" className="btn-search-jobs">Search Jobs <ArrowRight size={15} /></button>
             </form>
 
