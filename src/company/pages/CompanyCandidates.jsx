@@ -8,11 +8,14 @@ import {
   Eye,
   LayoutGrid,
   List,
+  Lock,
   Plus,
   RefreshCw,
   Search,
   ShieldCheck,
+  Sparkles,
   Trash2,
+  Unlock,
   Upload,
   UserCheck,
   Users,
@@ -20,6 +23,8 @@ import {
   XCircle,
 } from 'lucide-react';
 import { useCompanyAuth } from '../context/CompanyAuthContext';
+import CreditBadge from '../components/candidates/CreditBadge';
+import SourcingFilterBar from '../components/candidates/SourcingFilterBar';
 
 const STATUS_OPTIONS = [
   'New',
@@ -55,9 +60,14 @@ export default function CompanyCandidates() {
 
   const [candidates, setCandidates] = useState([]);
   const [total, setTotal] = useState(0);
-  const [stats, setStats] = useState({ total: 0, active: 0, new: 0, shortlisted: 0, interview: 0, hired: 0, rejected: 0, archived: 0 });
+  const [stats, setStats] = useState({ total: 0, active: 0, new: 0, shortlisted: 0, interview: 0, hired: 0, rejected: 0, archived: 0, dormant: 0 });
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState(null);
+  const [credits, setCredits] = useState(0);
+  const [creditOpen, setCreditOpen] = useState(false);
+  const [creditLedger, setCreditLedger] = useState([]);
+  const [toppingUp, setToppingUp] = useState(false);
+  const [unlockingId, setUnlockingId] = useState('');
 
   // View & Filters
   const [viewMode, setViewMode] = useState('table');
@@ -69,6 +79,19 @@ export default function CompanyCandidates() {
   const [sortBy, setSortBy] = useState('newest');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
+
+  // Advanced Sourcing Filters
+  const [sourcingOpen, setSourcingOpen] = useState(false);
+  const [jdText, setJdText] = useState('');
+  const [appliedJd, setAppliedJd] = useState('');
+  const [jdInsights, setJdInsights] = useState(null);
+  const [mustHaveSkills, setMustHaveSkills] = useState('');
+  const [niceToHaveSkills, setNiceToHaveSkills] = useState('');
+  const [locationFilter, setLocationFilter] = useState('');
+  const [noticePeriod, setNoticePeriod] = useState('All');
+  const [recencyDays, setRecencyDays] = useState('');
+  const [recencyField, setRecencyField] = useState('lastActiveAt');
+  const [includeInactive, setIncludeInactive] = useState(false);
 
   // Selection
   const [selectedIds, setSelectedIds] = useState([]);
@@ -122,6 +145,16 @@ export default function CompanyCandidates() {
       if (sourceFilter !== 'All') params.set('source', sourceFilter);
       if (minExp !== '') params.set('minExp', minExp);
       if (maxExp !== '') params.set('maxExp', maxExp);
+      if (appliedJd.trim()) params.set('jd', appliedJd.trim());
+      if (mustHaveSkills.trim()) params.set('mustHaveSkills', mustHaveSkills.trim());
+      if (niceToHaveSkills.trim()) params.set('niceToHaveSkills', niceToHaveSkills.trim());
+      if (locationFilter.trim()) params.set('location', locationFilter.trim());
+      if (noticePeriod !== 'All') params.set('noticePeriod', noticePeriod);
+      if (recencyDays) {
+        params.set('recencyDays', recencyDays);
+        params.set('recencyField', recencyField);
+      }
+      if (includeInactive) params.set('includeInactive', 'true');
       params.set('sortBy', sortBy);
       params.set('page', String(page));
       params.set('pageSize', String(pageSize));
@@ -129,13 +162,86 @@ export default function CompanyCandidates() {
       const res = await apiFetch(`/api/company/candidates?${params.toString()}`);
       setCandidates(res.candidates || []);
       setTotal(res.total || 0);
+      if (typeof res.credits === 'number') setCredits(res.credits);
+      setJdInsights(res.jdInsights || null);
       if (res.stats) setStats(res.stats);
     } catch (e) {
       showToast(e?.message || 'Failed to load candidates', 'error');
     } finally {
       setLoading(false);
     }
-  }, [apiFetch, search, statusFilter, sourceFilter, minExp, maxExp, sortBy, page, pageSize]);
+  }, [
+    apiFetch,
+    search,
+    statusFilter,
+    sourceFilter,
+    minExp,
+    maxExp,
+    appliedJd,
+    mustHaveSkills,
+    niceToHaveSkills,
+    locationFilter,
+    noticePeriod,
+    recencyDays,
+    recencyField,
+    includeInactive,
+    sortBy,
+    page,
+    pageSize,
+  ]);
+
+  const loadCredits = async () => {
+    try {
+      const res = await apiFetch('/api/company/credits');
+      setCredits(Number(res.credits ?? 0));
+      setCreditLedger(res.ledger || []);
+      setCreditOpen(true);
+    } catch (e) {
+      showToast(e?.message || 'Failed to load credits ledger', 'error');
+    }
+  };
+
+  const handleTopUpCredits = async (amount = 10) => {
+    setToppingUp(true);
+    try {
+      const res = await apiFetch('/api/company/credits/topup', {
+        method: 'POST',
+        body: JSON.stringify({ amount, reason: `Quick top-up (+${amount} credits)` }),
+      });
+      setCredits(Number(res.credits ?? 0));
+      if (res.entry) setCreditLedger((prev) => [res.entry, ...prev]);
+      showToast(`Added +${amount} credits! Balance: ${res.credits}`);
+    } catch (err) {
+      showToast(err?.message || 'Could not top up credits.', 'error');
+    } finally {
+      setToppingUp(false);
+    }
+  };
+
+  const handleUnlockCandidate = async (candidateId) => {
+    setUnlockingId(candidateId);
+    try {
+      const res = await apiFetch(`/api/company/candidates/${candidateId}/unlock`, {
+        method: 'POST',
+      });
+      setCredits(Number(res.credits ?? 0));
+      setCandidates((prev) =>
+        prev.map((c) => (c.id === candidateId ? { ...c, ...res.candidate } : c))
+      );
+      if (profileCand?.id === candidateId) {
+        setProfileCand((prev) => ({ ...prev, ...res.candidate }));
+      }
+      showToast(
+        res.alreadyUnlocked
+          ? 'Contact already unlocked.'
+          : `Contact unlocked! ${res.credits} credits remaining.`
+      );
+    } catch (err) {
+      showToast(err?.message || 'Unable to unlock candidate contact.', 'error');
+    } finally {
+      setUnlockingId('');
+    }
+  };
 
   useEffect(() => {
     loadCandidates();
@@ -311,7 +417,8 @@ export default function CompanyCandidates() {
             Manage candidate database, recruitment statuses, bulk operations, and data health.
           </p>
         </div>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+          <CreditBadge credits={credits} onClick={loadCredits} />
           <button type="button" className="cp-btn cp-btn-secondary" onClick={loadMonitoring}>
             <Database size={15} /> Data Monitoring
           </button>
@@ -358,7 +465,7 @@ export default function CompanyCandidates() {
             <input
               className="cp-input"
               style={{ paddingLeft: 34 }}
-              placeholder="Search by name, email, phone, skill, designation, location..."
+              placeholder="Boolean search: React AND Node NOT Intern, or name/email/location..."
               value={search}
               onChange={(e) => { setSearch(e.target.value); setPage(1); }}
             />
@@ -376,6 +483,7 @@ export default function CompanyCandidates() {
           <input type="number" min="0" className="cp-input" style={{ width: 95 }} placeholder="Max Exp" value={maxExp} onChange={(e) => { setMaxExp(e.target.value); setPage(1); }} />
           <select className="cp-select" style={{ width: 150 }} value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
             <option value="newest">Newest First</option>
+            {appliedJd && <option value="match">Best JD Match</option>}
             <option value="alphabetical">Alphabetical (A-Z)</option>
             <option value="experience">Most Experience</option>
             <option value="lastActivity">Last Activity</option>
@@ -391,11 +499,74 @@ export default function CompanyCandidates() {
           <button
             type="button"
             className="cp-btn cp-btn-secondary cp-btn-sm"
-            onClick={() => { setSearch(''); setStatusFilter('All'); setSourceFilter('All'); setMinExp(''); setMaxExp(''); setPage(1); }}
+            onClick={() => {
+              setSearch('');
+              setStatusFilter('All');
+              setSourceFilter('All');
+              setMinExp('');
+              setMaxExp('');
+              setJdText('');
+              setAppliedJd('');
+              setJdInsights(null);
+              setMustHaveSkills('');
+              setNiceToHaveSkills('');
+              setLocationFilter('');
+              setNoticePeriod('All');
+              setRecencyDays('');
+              setRecencyField('lastActiveAt');
+              setIncludeInactive(false);
+              setSortBy('newest');
+              setPage(1);
+            }}
           >
-            Clear
+            Clear All
           </button>
         </div>
+
+        <SourcingFilterBar
+          open={sourcingOpen}
+          onToggle={() => setSourcingOpen((v) => !v)}
+          jdText={jdText}
+          onJdChange={(val) => {
+            setJdText(val);
+            if (!val.trim()) setAppliedJd('');
+          }}
+          jdInsights={jdInsights}
+          mustHaveSkills={mustHaveSkills}
+          onMustHaveChange={(val) => { setMustHaveSkills(val); setPage(1); }}
+          niceToHaveSkills={niceToHaveSkills}
+          onNiceToHaveChange={(val) => { setNiceToHaveSkills(val); setPage(1); }}
+          locationFilter={locationFilter}
+          onLocationChange={(val) => { setLocationFilter(val); setPage(1); }}
+          noticePeriod={noticePeriod}
+          onNoticeChange={(val) => { setNoticePeriod(val); setPage(1); }}
+          recencyDays={recencyDays}
+          onRecencyDaysChange={(val) => { setRecencyDays(val); setPage(1); }}
+          recencyField={recencyField}
+          onRecencyFieldChange={(val) => { setRecencyField(val); setPage(1); }}
+          includeInactive={includeInactive}
+          onIncludeInactiveChange={(val) => { setIncludeInactive(val); setPage(1); }}
+          dormantCount={stats.dormant || 0}
+          onApplyJd={() => {
+            setAppliedJd(jdText);
+            if (jdText.trim()) setSortBy('match');
+            setPage(1);
+          }}
+          onClearAdvanced={() => {
+            setJdText('');
+            setAppliedJd('');
+            setJdInsights(null);
+            setMustHaveSkills('');
+            setNiceToHaveSkills('');
+            setLocationFilter('');
+            setNoticePeriod('All');
+            setRecencyDays('');
+            setRecencyField('lastActiveAt');
+            setIncludeInactive(false);
+            setSortBy('newest');
+            setPage(1);
+          }}
+        />
 
         {/* Bulk Action Bar */}
         {selectedIds.length > 0 && (
@@ -456,7 +627,19 @@ export default function CompanyCandidates() {
                         onChange={() => setSelectedIds((p) => (p.includes(c.id) ? p.filter((x) => x !== c.id) : [...p, c.id]))}
                       />
                     </td>
-                    <td style={{ fontWeight: 700, cursor: 'pointer', color: 'var(--cp-primary)' }} onClick={() => setProfileCand(c)}>{c.fullName}</td>
+                    <td style={{ fontWeight: 700, cursor: 'pointer', color: 'var(--cp-primary)' }} onClick={() => setProfileCand(c)}>
+                      <div>{c.fullName}</div>
+                      <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 3 }}>
+                        {typeof c.matchScore === 'number' && (
+                          <span className="cp-badge cp-badge-purple" style={{ fontSize: 10.5 }}>
+                            <Sparkles size={10} /> {c.matchScore}% Match
+                          </span>
+                        )}
+                        {c.isDormant && (
+                          <span className="cp-badge cp-badge-warning" style={{ fontSize: 10.5 }}>Dormant</span>
+                        )}
+                      </div>
+                    </td>
                     <td>{c.email || '—'}</td>
                     <td>{c.phone || '—'}</td>
                     <td>{c.currentDesignation || 'Candidate'}</td>
@@ -471,9 +654,21 @@ export default function CompanyCandidates() {
                     <td><span className={`cp-badge ${STATUS_BADGE[c.status] || 'cp-badge-neutral'}`}>{c.status || 'New'}</span></td>
                     <td>{c.lastActivity ? new Date(c.lastActivity).toLocaleDateString() : '—'}</td>
                     <td>
-                      <button type="button" className="cp-btn cp-btn-secondary cp-btn-sm" onClick={() => setProfileCand(c)}>
-                        <Eye size={14} /> View
-                      </button>
+                      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                        {c.isGlobal && c.isUnlocked === false && (
+                          <button
+                            type="button"
+                            className="cp-btn cp-btn-primary cp-btn-sm"
+                            disabled={unlockingId === c.id}
+                            onClick={() => handleUnlockCandidate(c.id)}
+                          >
+                            <Lock size={13} /> {unlockingId === c.id ? '...' : 'Unlock (1)'}
+                          </button>
+                        )}
+                        <button type="button" className="cp-btn cp-btn-secondary cp-btn-sm" onClick={() => setProfileCand(c)}>
+                          <Eye size={14} /> View
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -484,7 +679,7 @@ export default function CompanyCandidates() {
           <div className="cp-grid-2">
             {candidates.map((c) => (
               <div key={c.id} className="cp-card" style={{ padding: 16 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
                   <div>
                     <div style={{ fontWeight: 700, fontSize: 15.5, cursor: 'pointer', color: 'var(--cp-primary)' }} onClick={() => setProfileCand(c)}>
                       {c.fullName}
@@ -493,11 +688,29 @@ export default function CompanyCandidates() {
                       {c.currentDesignation || 'Candidate'} • {c.totalExperience || 0} yrs • {c.location || 'India'}
                     </div>
                   </div>
-                  <span className={`cp-badge ${STATUS_BADGE[c.status] || 'cp-badge-neutral'}`}>{c.status || 'New'}</span>
+                  <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                    {typeof c.matchScore === 'number' && (
+                      <span className="cp-badge cp-badge-purple">{c.matchScore}% Match</span>
+                    )}
+                    {c.isDormant && <span className="cp-badge cp-badge-warning">Dormant</span>}
+                    <span className={`cp-badge ${STATUS_BADGE[c.status] || 'cp-badge-neutral'}`}>{c.status || 'New'}</span>
+                  </div>
                 </div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
                   {(c.skills || []).slice(0, 5).map((s) => <span key={s} className="cp-badge cp-badge-neutral">{s}</span>)}
                 </div>
+                {c.isGlobal && c.isUnlocked === false && (
+                  <div style={{ marginTop: 10 }}>
+                    <button
+                      type="button"
+                      className="cp-btn cp-btn-primary cp-btn-sm"
+                      disabled={unlockingId === c.id}
+                      onClick={() => handleUnlockCandidate(c.id)}
+                    >
+                      <Lock size={13} /> {unlockingId === c.id ? 'Unlocking...' : 'Unlock Contact (1 Credit)'}
+                    </button>
+                  </div>
+                )}
               </div>
             ))}
           </div>
@@ -570,6 +783,34 @@ export default function CompanyCandidates() {
               <div><strong>Source:</strong> {profileCand.source || 'JobNest Portal'}</div>
             </div>
 
+            {profileCand.isGlobal && profileCand.isUnlocked === false && (
+              <div
+                style={{
+                  padding: 12,
+                  background: 'var(--cp-primary-light)',
+                  borderRadius: 10,
+                  marginBottom: 16,
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  flexWrap: 'wrap',
+                  gap: 10,
+                }}
+              >
+                <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--cp-primary)', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                  <Lock size={14} /> Contact details are masked. Unlock permanently for 1 credit.
+                </span>
+                <button
+                  type="button"
+                  className="cp-btn cp-btn-primary cp-btn-sm"
+                  disabled={unlockingId === profileCand.id}
+                  onClick={() => handleUnlockCandidate(profileCand.id)}
+                >
+                  <Unlock size={14} /> {unlockingId === profileCand.id ? 'Unlocking...' : 'Unlock Contact (1 Credit)'}
+                </button>
+              </div>
+            )}
+
             <div style={{ marginBottom: 16 }}>
               <strong style={{ fontSize: 13 }}>Skills:</strong>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
@@ -626,6 +867,69 @@ export default function CompanyCandidates() {
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 14 }}>
               <button type="button" className="cp-btn cp-btn-primary" onClick={handleImportCSV}>Run Import</button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Credit Ledger Modal */}
+      {creditOpen && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(23,21,43,0.5)', zIndex: 75, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+          <div className="cp-card" style={{ width: '100%', maxWidth: 620, maxHeight: '85vh', overflowY: 'auto' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+              <div>
+                <h2 style={{ fontSize: 18, fontWeight: 700, margin: 0 }}>Sourcing Credits Ledger</h2>
+                <p style={{ fontSize: 13, color: 'var(--cp-text-muted)', margin: '4px 0 0' }}>
+                  Current Balance: <strong style={{ color: 'var(--cp-primary)' }}>{credits} Credits</strong> • Search previews are free; 1 credit unlocks contact details permanently.
+                </p>
+              </div>
+              <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                {['Company Owner', 'Company Admin', 'HR Manager'].includes(user?.role) && (
+                  <button
+                    type="button"
+                    className="cp-btn cp-btn-primary cp-btn-sm"
+                    disabled={toppingUp}
+                    onClick={() => handleTopUpCredits(10)}
+                  >
+                    {toppingUp ? 'Adding...' : '+10 Credits'}
+                  </button>
+                )}
+                <button type="button" className="cp-btn cp-btn-secondary cp-btn-sm" onClick={() => setCreditOpen(false)}><X size={15} /></button>
+              </div>
+            </div>
+            {creditLedger.length === 0 ? (
+              <p style={{ fontSize: 13, color: 'var(--cp-text-muted)' }}>No credit transactions yet.</p>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {creditLedger.map((entry) => (
+                  <div
+                    key={entry.id}
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      padding: '10px 12px',
+                      background: 'var(--cp-bg)',
+                      borderRadius: 8,
+                      fontSize: 13,
+                      gap: 8,
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontWeight: 600 }}>{entry.reason}</div>
+                      <div style={{ fontSize: 11.5, color: 'var(--cp-text-muted)' }}>
+                        by {entry.actor} • {new Date(entry.createdAt).toLocaleString()}
+                      </div>
+                    </div>
+                    <div style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                      <div style={{ fontWeight: 700, color: entry.amount < 0 ? 'var(--cp-error)' : 'var(--cp-success)' }}>
+                        {entry.amount > 0 ? `+${entry.amount}` : entry.amount}
+                      </div>
+                      <div style={{ fontSize: 11, color: 'var(--cp-text-muted)' }}>Bal: {entry.balanceAfter}</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       )}

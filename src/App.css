@@ -25,10 +25,11 @@
   background: var(--white);
   border: 1px solid var(--light-border);
   border-radius: 9999px;
-  padding: 10px 14px 10px 22px;
+  padding: 10px 14px 10px 20px;
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 16px;
   box-shadow: 0 4px 20px rgba(23, 27, 58, 0.04);
 }
 
@@ -63,23 +64,26 @@
 .nav-links {
   display: flex;
   align-items: center;
-  gap: 28px;
+  gap: 20px;
   list-style: none;
+  flex-shrink: 0;
 }
 
 .nav-item {
   position: relative;
+  flex-shrink: 0;
 }
 
 .nav-link-btn {
   background: none;
   border: none;
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 500;
   color: var(--dark-navy);
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
+  white-space: nowrap;
   cursor: pointer;
   padding: 6px 2px;
   transition: color 0.15s ease;
@@ -126,7 +130,8 @@
 .nav-actions {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
+  flex-shrink: 0;
 }
 
 .btn-employer-login {
@@ -135,8 +140,9 @@
   font-size: 13.5px;
   font-weight: 600;
   color: var(--dark-navy);
-  padding: 8px 12px;
+  padding: 8px 10px;
   cursor: pointer;
+  white-space: nowrap;
   transition: color 0.15s ease;
 }
 
@@ -149,10 +155,11 @@
   color: var(--white);
   border: none;
   border-radius: 9999px;
-  padding: 9px 18px;
+  padding: 9px 16px;
   font-size: 13.5px;
   font-weight: 600;
   cursor: pointer;
+  white-space: nowrap;
   transition: opacity 0.15s ease, transform 0.15s ease;
 }
 
@@ -166,10 +173,11 @@
   color: var(--white);
   border: none;
   border-radius: 9999px;
-  padding: 9px 18px;
+  padding: 9px 16px;
   font-size: 13.5px;
   font-weight: 600;
   display: inline-flex;
+  white-space: nowrap;
   align-items: center;
   gap: 6px;
   cursor: pointer;
@@ -237,6 +245,7 @@
 .hero-title-purple {
   color: var(--primary-purple);
   display: block;
+  min-height: 1.15em;
 }
 
 .hero-description {
@@ -262,10 +271,22 @@
 .search-field {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 8px;
   flex: 1;
   min-width: 0;
-  padding-right: 12px;
+  padding-right: 8px;
+}
+
+.search-field:first-child {
+  flex: 1.65;
+}
+
+.search-field:nth-of-type(2) {
+  flex: 0.9;
+}
+
+.search-field:nth-of-type(3) {
+  flex: 1;
 }
 
 .search-field-icon {
@@ -414,8 +435,8 @@
 }
 
 .float-card-opportunity {
-  top: 22px;
-  left: -10px;
+  top: 18px;
+  left: -42px;
 }
 
 .float-card-submitted {
@@ -2165,5 +2186,239 @@
   .tech-bubble,
   .popular-tag {
     transition: none;
+  }
+}
+
+/* ========================
+   FOUNDIT-STYLE ADDITIONS
+   ======================== */
+.foundit-hero {
+  align-items: center;
+}
+
+.foundit-hero-content {
+  text-align: left;
+}
+
+.foundit-hero-title {
+  font-size: 46px;
+}
+
+.foundit-hero-sub {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--muted-text);
+  margin-bottom: 24px;
+}
+
+.foundit-search-bar {
+  max-width: 920px;
+}
+
+.section-heading {
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--dark-navy);
+  margin-bottom: 18px;
+  letter-spacing: -0.02em;
+}
+
+/* Trending skills */
+.trending-skills-section {
+  margin-bottom: 44px;
+}
+
+.trending-skills-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.trending-skill-chip {
+  background: var(--white);
+  border: 1px solid var(--light-border);
+  border-radius: 9999px;
+  padding: 8px 14px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--dark-navy);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+
+.trending-skill-chip:hover {
+  border-color: var(--primary-purple);
+  color: var(--primary-purple);
+  background: var(--light-lavender);
+}
+
+.trending-skill-chip.view-all {
+  color: var(--primary-purple);
+  border-color: var(--primary-purple);
+  background: var(--light-lavender);
+}
+
+/* Trending jobs */
+.trending-jobs-section {
+  margin-bottom: 44px;
+}
+
+.trending-jobs-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+}
+
+.trending-job-card {
+  background: var(--white);
+  border: 1px solid var(--light-border);
+  border-radius: 16px;
+  padding: 16px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  cursor: pointer;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+  box-shadow: 0 4px 18px rgba(23, 27, 58, 0.03);
+}
+
+.trending-job-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 12px 28px rgba(23, 27, 58, 0.07);
+  border-color: #DCD6EA;
+}
+
+.trending-job-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--light-lavender);
+  color: var(--primary-purple);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.trending-job-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.trending-job-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--dark-navy);
+  margin-bottom: 2px;
+}
+
+.trending-job-meta {
+  font-size: 12px;
+  color: var(--muted-text);
+  margin-bottom: 4px;
+}
+
+.trending-job-salary {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--dark-teal);
+}
+
+.trending-job-arrow {
+  color: var(--muted-text);
+  flex-shrink: 0;
+}
+
+/* Scammer section */
+.scammer-section {
+  margin: 36px 0 48px;
+}
+
+.scammer-inner {
+  background: var(--light-mint);
+  border: 1px solid var(--light-border);
+  border-radius: 18px;
+  padding: 20px 24px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.scammer-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--white);
+  color: var(--dark-teal);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.scammer-text {
+  flex: 1;
+  min-width: 200px;
+}
+
+.scammer-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--dark-navy);
+  margin-bottom: 2px;
+}
+
+.scammer-desc {
+  font-size: 13px;
+  color: var(--muted-text);
+}
+
+.scammer-btn {
+  background: var(--dark-teal);
+  color: var(--white);
+  border: none;
+  border-radius: 9999px;
+  padding: 9px 18px;
+  font-size: 13px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+.scammer-btn:hover {
+  opacity: 0.92;
+  transform: translateY(-1px);
+}
+
+/* explore tabs icons */
+.explore-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+@media (max-width: 900px) {
+  .trending-jobs-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .foundit-hero-title {
+    font-size: 34px;
+  }
+}
+
+@media (max-width: 640px) {
+  .trending-jobs-grid {
+    grid-template-columns: 1fr;
+  }
+  .scammer-inner {
+    flex-direction: column;
+    align-items: flex-start;
   }
 }

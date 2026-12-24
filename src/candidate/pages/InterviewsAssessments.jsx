@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { CalendarCheck, Clock, FileText, CheckCircle2, Play, ArrowRight } from 'lucide-react';
+import { CalendarCheck, Clock, FileText, CheckCircle2, Play, ArrowRight, ShieldCheck, Award } from 'lucide-react';
 import { useCandidateAuth } from '../context/CandidateAuthContext';
 import ProctoredExamRunner from '../components/ProctoredExamRunner';
 import SystemChecksPanel from '../components/SystemChecksPanel';
@@ -32,7 +32,45 @@ export default function InterviewsAssessments() {
   };
 
   return (
-    <div className="cp-card">
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+      {/* COMPACT SUMMARY TILES */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 14 }}>
+        <div className="cp-card" style={{ padding: '16px 20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div>
+            <div style={{ fontSize: 12.5, color: 'var(--cp-text-muted)', fontWeight: 600 }}>Available Assessments</div>
+            <div style={{ fontSize: 22, fontWeight: 800, color: 'var(--cp-text)', marginTop: 2 }}>
+              {Math.max(1, (data.assessments || []).length)}
+            </div>
+          </div>
+          <div style={{ width: 40, height: 40, borderRadius: 12, background: 'var(--cp-lavender)', color: 'var(--cp-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <FileText size={18} />
+          </div>
+        </div>
+        <div className="cp-card" style={{ padding: '16px 20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div>
+            <div style={{ fontSize: 12.5, color: 'var(--cp-text-muted)', fontWeight: 600 }}>Upcoming Interviews</div>
+            <div style={{ fontSize: 22, fontWeight: 800, color: 'var(--cp-text)', marginTop: 2 }}>
+              {(data.upcomingInterviews || []).length}
+            </div>
+          </div>
+          <div style={{ width: 40, height: 40, borderRadius: 12, background: 'var(--cp-mint)', color: 'var(--cp-secondary)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <CalendarCheck size={18} />
+          </div>
+        </div>
+        <div className="cp-card" style={{ padding: '16px 20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div>
+            <div style={{ fontSize: 12.5, color: 'var(--cp-text-muted)', fontWeight: 600 }}>Past Interviews</div>
+            <div style={{ fontSize: 22, fontWeight: 800, color: 'var(--cp-text)', marginTop: 2 }}>
+              {(data.pastInterviews || []).length}
+            </div>
+          </div>
+          <div style={{ width: 40, height: 40, borderRadius: 12, background: '#F4F5F7', color: 'var(--cp-text)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <CheckCircle2 size={18} />
+          </div>
+        </div>
+      </div>
+
+      <div className="cp-card">
       <h1 style={{ fontSize: 20, fontWeight: 700, marginBottom: 16 }}>Interviews &amp; Assessments</h1>
       <div className="cp-tabs">
         <button type="button" className={`cp-tab ${tab === 'assessments' ? 'active' : ''}`} onClick={() => setTab('assessments')}>
@@ -49,17 +87,61 @@ export default function InterviewsAssessments() {
       {tab === 'assessments' && (
         <div>
           {flowStep === 'list' && (
-            <div style={{ padding: 20, border: '1px solid var(--cp-border)', borderRadius: 14, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 16 }}>
-              <div>
-                <span className="cp-badge cp-badge-primary" style={{ marginBottom: 8 }}>Career Readiness Test</span>
-                <h2 style={{ fontSize: 18, fontWeight: 700 }}>Software Developer Engineer Assessment</h2>
-                <p style={{ fontSize: 13, color: 'var(--cp-text-muted)', marginTop: 4 }}>
-                  <Clock size={13} style={{ display: 'inline' }} /> 1 Hour • <FileText size={13} style={{ display: 'inline' }} /> 36 Problems
-                </p>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+              <div style={{ padding: 20, border: '1px solid var(--cp-border)', borderRadius: 14, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 16 }}>
+                <div>
+                  <span className="cp-badge cp-badge-primary" style={{ marginBottom: 8 }}>Career Readiness Test</span>
+                  <h2 style={{ fontSize: 18, fontWeight: 700 }}>Software Developer Engineer Assessment</h2>
+                  <p style={{ fontSize: 13, color: 'var(--cp-text-muted)', marginTop: 4 }}>
+                    <Clock size={13} style={{ display: 'inline' }} /> 1 Hour • <FileText size={13} style={{ display: 'inline' }} /> 36 Problems
+                  </p>
+                </div>
+                <button type="button" className="cp-btn cp-btn-primary" onClick={() => setFlowStep('instructions')}>
+                  <Play size={15} /> Start Readiness Test
+                </button>
               </div>
-              <button type="button" className="cp-btn cp-btn-primary" onClick={() => setFlowStep('instructions')}>
-                <Play size={15} /> Start Readiness Test
-              </button>
+
+              {/* HOW VERIFIED READINESS WORKS */}
+              <div style={{ padding: 20, borderRadius: 14, background: 'var(--cp-bg)', border: '1px solid var(--cp-border)' }}>
+                <h3 style={{ fontSize: 15, fontWeight: 700, margin: '0 0 14px', color: 'var(--cp-text)' }}>
+                  How Verified Readiness Works
+                </h3>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 14 }}>
+                  <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
+                    <div style={{ width: 34, height: 34, borderRadius: 10, background: 'var(--cp-lavender)', color: 'var(--cp-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                      <ShieldCheck size={17} />
+                    </div>
+                    <div>
+                      <div style={{ fontSize: 13.5, fontWeight: 700 }}>1. Quick System Check</div>
+                      <div style={{ fontSize: 12.5, color: 'var(--cp-text-muted)', marginTop: 2 }}>
+                        Verify camera, mic, and browser readiness before starting.
+                      </div>
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
+                    <div style={{ width: 34, height: 34, borderRadius: 10, background: 'var(--cp-mint)', color: 'var(--cp-secondary)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                      <Clock size={17} />
+                    </div>
+                    <div>
+                      <div style={{ fontSize: 13.5, fontWeight: 700 }}>2. Timed Proctored Test</div>
+                      <div style={{ fontSize: 12.5, color: 'var(--cp-text-muted)', marginTop: 2 }}>
+                        Complete aptitude and technical questions fairly with AI proctoring.
+                      </div>
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
+                    <div style={{ width: 34, height: 34, borderRadius: 10, background: '#FEF3C7', color: '#D97706', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                      <Award size={17} />
+                    </div>
+                    <div>
+                      <div style={{ fontSize: 13.5, fontWeight: 700 }}>3. Stand Out to Recruiters</div>
+                      <div style={{ fontSize: 12.5, color: 'var(--cp-text-muted)', marginTop: 2 }}>
+                        Showcase verified assessment readiness alongside your profile.
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
             </div>
           )}
 
@@ -412,6 +494,7 @@ export default function InterviewsAssessments() {
       )}
 
       {tab === 'past' && <p style={{ fontSize: 14, color: 'var(--cp-text-muted)' }}>No past interviews recorded.</p>}
+      </div>
     </div>
   );
 }

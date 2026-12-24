@@ -98,8 +98,8 @@
 /* Theme toggle top-right */
 .jn-theme-toggle {
   position: fixed;
-  top: 20px;
-  right: 24px;
+  top: 16px;
+  right: 20px;
   z-index: 30;
   display: inline-flex;
   align-items: center;
@@ -418,7 +418,7 @@
   background: var(--jn-card-bg);
   border: 1px solid var(--jn-card-border);
   border-radius: 24px;
-  padding: 36px 36px 32px;
+  padding: 26px 32px 24px;
   box-shadow: var(--jn-card-shadow);
   overflow: hidden;
   transition: background 0.3s ease, border-color 0.3s ease;

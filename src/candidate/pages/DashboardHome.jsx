@@ -1,8 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Briefcase, Bookmark, CalendarCheck, ArrowRight, Sparkles, BookOpen, PenTool, GraduationCap, Video, FileCheck2, ChevronRight, ChevronLeft, TrendingUp, Building2, Users, Calendar } from 'lucide-react';
+import {
+  ArrowRight,
+  Bookmark,
+  Briefcase,
+  ChevronLeft,
+  ChevronRight,
+  Eye,
+  MapPin,
+  Search,
+  Sparkles,
+  Zap,
+} from 'lucide-react';
 import { useCandidateAuth } from '../context/CandidateAuthContext';
-import SocialFeedSection from '../components/Feed/SocialFeedSection';
 
 export default function DashboardHome() {
   const { candidate, apiFetch } = useCandidateAuth();
@@ -11,26 +21,47 @@ export default function DashboardHome() {
   const [loading, setLoading] = useState(true);
   const [roleFilter, setRoleFilter] = useState('All');
   const [quizzes, setQuizzes] = useState([]);
-  const [questions, setQuestions] = useState([]);
-  const [newQuestion, setNewQuestion] = useState('');
-  const [discovery, setDiscovery] = useState(null);
-  const [activeHashtag, setActiveHashtag] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchLocation, setSearchLocation] = useState('');
+  const [searchExp, setSearchExp] = useState('');
+  const [savedIds, setSavedIds] = useState({});
+  const [appliedIds, setAppliedIds] = useState({});
+  const [applyingId, setApplyingId] = useState('');
+  const [toast, setToast] = useState('');
+  const [featuredCompanies, setFeaturedCompanies] = useState([]);
+  const [pauseCompaniesScroll, setPauseCompaniesScroll] = useState(false);
   const quizStripRef = useRef(null);
   const rolesStripRef = useRef(null);
+  const companiesStripRef = useRef(null);
+
+  useEffect(() => {
+    if (pauseCompaniesScroll) return undefined;
+    const el = companiesStripRef.current;
+    if (!el) return undefined;
+    const timer = setInterval(() => {
+      const maxScroll = el.scrollWidth - el.clientWidth;
+      if (maxScroll <= 0) return;
+      if (el.scrollLeft >= maxScroll - 8) {
+        el.scrollTo({ left: 0, behavior: 'smooth' });
+      } else {
+        el.scrollBy({ left: 200, behavior: 'smooth' });
+      }
+    }, 2400);
+    return () => clearInterval(timer);
+  }, [pauseCompaniesScroll, featuredCompanies.length, loading]);
 
   useEffect(() => {
     let active = true;
     Promise.all([
       apiFetch('/api/candidate/dashboard'),
-      apiFetch('/api/candidate/quizzes').catch(() => ({ quizzes: [], questions: [] })),
-      apiFetch('/api/feed/discovery').catch(() => null),
+      apiFetch('/api/candidate/quizzes').catch(() => ({ quizzes: [] })),
+      apiFetch('/api/candidate/companies').catch(() => ({ companies: [] })),
     ])
-      .then(([dashData, quizData, discoveryData]) => {
+      .then(([dashData, quizData, compData]) => {
         if (active) {
           setSummary(dashData);
           setQuizzes(quizData.quizzes || []);
-          setQuestions(quizData.questions || []);
-          if (discoveryData) setDiscovery(discoveryData);
+          setFeaturedCompanies(compData.companies || []);
         }
       })
       .finally(() => {
@@ -41,15 +72,48 @@ export default function DashboardHome() {
     };
   }, [apiFetch]);
 
-  const handleAskQuestion = async (e) => {
+  const showToast = (msg) => {
+    setToast(msg);
+    setTimeout(() => setToast((prev) => (prev === msg ? '' : prev)), 3200);
+  };
+
+  const handleDashboardSearch = (e) => {
     e.preventDefault();
-    if (!newQuestion.trim()) return;
-    const res = await apiFetch('/api/candidate/questions', {
-      method: 'POST',
-      body: JSON.stringify({ question: newQuestion.trim() }),
-    });
-    setQuestions([res.question, ...questions]);
-    setNewQuestion('');
+    const params = new URLSearchParams();
+    if (searchQuery.trim()) params.set('q', searchQuery.trim());
+    if (searchLocation.trim()) params.set('loc', searchLocation.trim());
+    if (searchExp) params.set('exp', searchExp);
+    const qs = params.toString();
+    navigate(qs ? `/candidate/jobs?${qs}` : '/candidate/jobs');
+  };
+
+  const handleQuickSave = async (jobId) => {
+    try {
+      await apiFetch(`/api/candidate/saved-jobs/${jobId}`, { method: 'POST' });
+      setSavedIds((prev) => ({ ...prev, [jobId]: !prev[jobId] }));
+      showToast('Updated saved jobs.');
+    } catch (err) {
+      showToast(err?.message || 'Could not update saved job.');
+    }
+  };
+
+  const handleQuickApply = async (job) => {
+    setApplyingId(job.id);
+    try {
+      await apiFetch('/api/candidate/applications', {
+        method: 'POST',
+        body: JSON.stringify({
+          jobId: job.id,
+          coverLetter: `Quick application submitted from JobNest Dashboard (${candidate?.fullName || 'Candidate'}).`,
+        }),
+      });
+      setAppliedIds((prev) => ({ ...prev, [job.id]: true }));
+      showToast(`Applied to ${job.title} at ${job.company}!`);
+    } catch (err) {
+      showToast(err?.message || 'Could not apply right now.');
+    } finally {
+      setApplyingId('');
+    }
   };
 
   if (loading) {
@@ -57,240 +121,222 @@ export default function DashboardHome() {
   }
 
   const completion = summary?.profileCompletion ?? 0;
-  const initial = (candidate?.fullName || 'C').charAt(0).toUpperCase();
+  const firstName = (candidate?.fullName || 'there').split(' ')[0];
 
-  const quickPills = [
-    { label: 'Check readiness & prepare for a job role', icon: BookOpen, to: '/candidate/interviews', bg: '#FFF7ED', color: '#EA580C' },
-    { label: 'Test your aptitude skills', icon: PenTool, to: '/candidate/quiz/Aptitude', bg: '#EFF6FF', color: '#2563EB' },
-    { label: 'Get career guidance', icon: GraduationCap, to: '/candidate/career', bg: '#FDF2F8', color: '#DB2777' },
-    { label: "Attend expert's sessions", icon: Video, to: '/candidate/career', bg: '#F4EAFE', color: '#6900C7' },
-    { label: 'Resume & ATS scanner', icon: FileCheck2, to: '/candidate/resume', bg: '#E6F7F3', color: '#007C69' },
-    { label: 'Find jobs & internships', icon: Briefcase, to: '/candidate/jobs', bg: '#FEF2F2', color: '#DC2626' },
-  ];
+  const profileNudges = [
+    !candidate?.photoUrl && !candidate?.avatarUrl
+      ? { label: 'Add Photo', bonus: '+5%', to: '/candidate/profile' }
+      : null,
+    !candidate?.skills?.length
+      ? { label: 'Add Skills', bonus: '+10%', to: '/candidate/profile' }
+      : null,
+    !candidate?.preferredRoles && !candidate?.preferredLocations
+      ? { label: 'Add Preferences', bonus: '+5%', to: '/candidate/profile' }
+      : null,
+    !candidate?.headline && !candidate?.currentDesignation
+      ? { label: 'Add Headline', bonus: '+5%', to: '/candidate/profile' }
+      : null,
+  ]
+    .filter(Boolean)
+    .slice(0, 2);
+
+  const recommended = (summary?.recommendedJobs || []).filter(
+    (j) => roleFilter === 'All' || j.workMode === roleFilter
+  );
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
-      {/* HERO ACTION PILLS SECTION */}
-      <div style={{ textAlign: 'center', padding: '16px 8px 8px' }}>
-        <h1 style={{ fontSize: 28, fontWeight: 800, color: 'var(--cp-text)', lineHeight: 1.25, marginBottom: 20 }}>
-          Take charge of your career
-          <br />
-          with confidence
-        </h1>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 12, maxWidth: 920, margin: '0 auto' }}>
-          {quickPills.map((item) => {
-            const Icon = item.icon;
-            return (
-              <button
-                key={item.label}
-                type="button"
-                onClick={() => navigate(item.to)}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: 10,
-                  padding: '12px 16px',
-                  background: '#FFFFFF',
-                  border: '1px solid var(--cp-border)',
-                  borderRadius: 12,
-                  fontSize: 13,
-                  fontWeight: 600,
-                  color: 'var(--cp-text)',
-                  cursor: 'pointer',
-                  boxShadow: 'var(--cp-shadow)',
-                  textAlign: 'left',
-                  transition: 'transform 0.15s ease, box-shadow 0.15s ease',
-                }}
-              >
-                <span style={{ width: 28, height: 28, borderRadius: '50%', background: item.bg, color: item.color, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
-                  <Icon size={14} />
-                </span>
-                <span>{item.label}</span>
-                <ChevronRight size={15} color="var(--cp-text-muted)" />
-              </button>
-            );
-          })}
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+      {toast && (
+        <div
+          style={{
+            position: 'fixed',
+            bottom: 24,
+            right: 24,
+            zIndex: 90,
+            background: '#172033',
+            color: '#FFFFFF',
+            padding: '10px 16px',
+            borderRadius: 10,
+            fontSize: 13,
+            fontWeight: 600,
+            boxShadow: 'var(--cp-shadow-md)',
+          }}
+        >
+          {toast}
         </div>
+      )}
+
+      {/* 1. CLEAN GREETING + INLINE JOB SEARCH BAR */}
+      <div style={{ textAlign: 'center', padding: '12px 4px 4px' }}>
+        <h1 style={{ fontSize: 26, fontWeight: 800, color: 'var(--cp-text)', marginBottom: 14 }}>
+          Welcome back, {firstName}
+        </h1>
+        <form
+          onSubmit={handleDashboardSearch}
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            gap: 8,
+            maxWidth: 880,
+            margin: '0 auto',
+            padding: '7px 8px 7px 16px',
+            background: '#FFFFFF',
+            border: '1px solid var(--cp-border)',
+            borderRadius: 9999,
+            boxShadow: '0 8px 24px rgba(15, 23, 42, 0.06)',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flex: '1.6 1 200px', minWidth: 0 }}>
+            <Search size={16} color="var(--cp-text-muted)" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search by skills, company or job title"
+              aria-label="Search jobs by skills, company or job title"
+              style={{ border: 'none', outline: 'none', width: '100%', fontSize: 13.5, background: 'transparent', color: 'var(--cp-text)' }}
+            />
+          </div>
+          <div style={{ width: 1, height: 22, background: 'var(--cp-border)' }} />
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flex: '1 1 130px', minWidth: 0 }}>
+            <MapPin size={16} color="var(--cp-text-muted)" />
+            <input
+              type="text"
+              value={searchLocation}
+              onChange={(e) => setSearchLocation(e.target.value)}
+              placeholder="Location"
+              aria-label="Location"
+              style={{ border: 'none', outline: 'none', width: '100%', fontSize: 13.5, background: 'transparent', color: 'var(--cp-text)' }}
+            />
+          </div>
+          <div style={{ width: 1, height: 22, background: 'var(--cp-border)' }} />
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flex: '0.9 1 120px', minWidth: 0 }}>
+            <Briefcase size={15} color="var(--cp-text-muted)" />
+            <select
+              value={searchExp}
+              onChange={(e) => setSearchExp(e.target.value)}
+              aria-label="Experience"
+              style={{ border: 'none', outline: 'none', width: '100%', fontSize: 13.5, background: 'transparent', color: 'var(--cp-text-muted)', cursor: 'pointer' }}
+            >
+              <option value="">Experience</option>
+              <option value="0">Fresher (0 Years)</option>
+              {Array.from({ length: 50 }, (_, i) => i + 1).map((yr) => (
+                <option key={yr} value={String(yr)}>
+                  {yr} {yr === 1 ? 'Year' : 'Years'}
+                </option>
+              ))}
+            </select>
+          </div>
+          <button
+            type="submit"
+            className="cp-btn cp-btn-primary"
+            style={{ borderRadius: 9999, padding: '10px 22px', whiteSpace: 'nowrap' }}
+          >
+            Search
+          </button>
+        </form>
       </div>
 
-      <div className="jn-grid-dashboard">
-      {/* LEFT COLUMN: PROFILE COMPLETION CARD */}
-      <div
-        className="cp-card"
-        style={{
-          textAlign: 'center',
-          padding: 28,
-          background: '#FFFFFF',
-          border: '1px solid #E5E7EB',
-          borderRadius: 24,
-          boxShadow: '0 4px 20px rgba(15, 23, 42, 0.04)',
-          padding: 0,
-          overflow: 'hidden',
-        }}
-      >
-        {/* Profile Cover Banner */}
+      {/* 2. SINGLE CONSOLIDATED PROFILE STATUS & ANALYTICS STRIP */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 14 }}>
         <div
+          className="cp-card"
           style={{
-            height: 88,
-            width: '100%',
-            position: 'relative',
-            background: candidate?.bannerUrl
-              ? `url(${candidate.bannerUrl}) center/cover no-repeat`
-              : 'linear-gradient(135deg, #4C1D95 0%, #6D28D9 55%, #8B5CF6 100%)',
-          }}
-        >
-          <div
-            style={{
-              position: 'absolute',
-              inset: 0,
-              background:
-                'radial-gradient(circle at 82% 24%, rgba(255,255,255,0.22) 0%, transparent 48%), radial-gradient(circle at 18% 80%, rgba(255,255,255,0.12) 0%, transparent 42%)',
-              pointerEvents: 'none',
-            }}
-          />
-        </div>
-
-        <div style={{ padding: '0 22px 22px' }}>
-        <div
-          style={{
-            width: 88,
-            height: 88,
-            borderRadius: '50%',
-            margin: '-44px auto 12px',
-            position: 'relative',
-            zIndex: 2,
-            padding: 4,
-            background: `conic-gradient(from 0deg, #6D28D9 0deg, #8B5CF6 ${completion * 3.6}deg, #EAE7F0 ${completion * 3.6}deg)`,
-            boxShadow: '0 8px 22px rgba(109, 40, 217, 0.18)',
+            padding: '14px 18px',
             display: 'flex',
             alignItems: 'center',
-            justifyContent: 'center',
-            transition: 'background 0.4s ease',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: 12,
           }}
         >
-          <div
-            style={{
-              width: '100%',
-              height: '100%',
-              borderRadius: '50%',
-              background: '#FFFFFF',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              fontSize: 26,
-              fontWeight: 800,
-              color: '#6D28D9',
-              overflow: 'hidden',
-            }}
-          >
-            {candidate?.photoUrl || candidate?.avatarUrl ? (
-              <img
-                src={candidate.photoUrl || candidate.avatarUrl}
-                alt={candidate?.fullName || 'Candidate'}
-                style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '50%' }}
-              />
-            ) : (
-              initial
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <span
+              style={{
+                padding: '7px 13px',
+                borderRadius: 12,
+                background: 'var(--cp-mint)',
+                color: 'var(--cp-secondary)',
+                fontWeight: 800,
+                fontSize: 15,
+              }}
+            >
+              {completion}%
+            </span>
+            <div>
+              <div style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--cp-text)' }}>
+                {completion >= 100 ? 'Profile complete' : 'Boost your profile visibility'}
+              </div>
+              <div style={{ fontSize: 12, color: 'var(--cp-text-muted)' }}>
+                {completion >= 100 ? 'Recruiters can see your full profile.' : 'Finish quick steps to rank higher.'}
+              </div>
+            </div>
+          </div>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            {profileNudges.map((nudge) => (
+              <button
+                key={nudge.label}
+                type="button"
+                className="cp-btn cp-btn-secondary cp-btn-sm"
+                onClick={() => navigate(nudge.to)}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 5, borderRadius: 10 }}
+              >
+                <span style={{ color: 'var(--cp-secondary)', fontWeight: 700, fontSize: 11 }}>{nudge.bonus}</span>
+                <span>{nudge.label}</span>
+                <ArrowRight size={12} />
+              </button>
+            ))}
+            {completion < 100 && profileNudges.length === 0 && (
+              <button type="button" className="cp-btn cp-btn-secondary cp-btn-sm" onClick={() => navigate('/candidate/profile')}>
+                Edit Profile <ArrowRight size={12} />
+              </button>
             )}
           </div>
         </div>
-        <span
-          className="cp-badge cp-badge-primary"
+
+        <div
+          className="cp-card"
           style={{
-            marginBottom: 12,
-            background: '#F3E8FF',
-            color: '#6D28D9',
-            fontWeight: 700,
-            padding: '4px 12px',
-            borderRadius: 999,
+            padding: '14px 18px',
+            display: 'grid',
+            gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
+            gap: 10,
+            alignItems: 'center',
+            textAlign: 'center',
           }}
         >
-          {completion}% Complete
-        </span>
-        <h2 style={{ fontSize: 18, fontWeight: 700, color: '#172033', marginBottom: 4 }}>
-          {candidate?.fullName || 'Candidate'}
-        </h2>
-        <p style={{ fontSize: 13.5, color: '#64748B', marginBottom: 4 }}>
-          {candidate?.headline || candidate?.currentDesignation || 'Job Seeker'}
-        </p>
-        <p style={{ fontSize: 12.5, color: '#64748B', marginBottom: 18 }}>
-          {candidate?.location || 'India'}
-        </p>
-        {completion < 100 && (
-          <button
-            type="button"
-            className="cp-btn cp-btn-primary cp-btn-full"
-            style={{
-              background: '#6D28D9',
-              borderRadius: 9999,
-              fontWeight: 600,
-              padding: '10px 18px',
-            }}
-            onClick={() => navigate('/candidate/profile')}
-          >
-            Complete Profile
-          </button>
-        )}
-
-        <div style={{ marginTop: 20, paddingTop: 16, borderTop: '1px solid #EAEAEA', textAlign: 'left', display: 'flex', flexDirection: 'column', gap: 11 }}>
           <div>
-            <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color: '#64748B', marginBottom: 4 }}>
-              Career Interests
+            <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--cp-text)', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+              <Eye size={14} color="var(--cp-primary)" /> {summary?.profileViews ?? 0}
             </div>
-            <div style={{ fontSize: 13.5, fontWeight: 600, color: '#172033' }}>
-              {candidate?.preferredRoles || candidate?.careerInterest || 'Software & Product Roles'}
-            </div>
+            <div style={{ fontSize: 11.5, color: 'var(--cp-text-muted)' }}>Views</div>
           </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 13.5 }}>
-            <span style={{ color: '#64748B' }}>Saved Jobs</span>
-            <button type="button" onClick={() => navigate('/candidate/jobs')} style={{ background: 'none', border: 'none', color: '#6D28D9', fontWeight: 700, cursor: 'pointer', padding: 0 }}>
-              {summary?.savedJobsCount ?? 0}
-            </button>
-          </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 13.5 }}>
-            <span style={{ color: '#64748B' }}>Applications</span>
-            <button type="button" onClick={() => navigate('/candidate/applications')} style={{ background: 'none', border: 'none', color: '#6D28D9', fontWeight: 700, cursor: 'pointer', padding: 0 }}>
-              {summary?.totalApplications ?? 0}
-            </button>
-          </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 13.5 }}>
-            <span style={{ color: '#64748B' }}>Profile Views</span>
-            <span style={{ color: '#6D28D9', fontWeight: 700 }}>
-              {summary?.profileViews ?? 0}
-            </span>
-          </div>
-        </div>
+          <button type="button" onClick={() => navigate('/candidate/applications')} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>
+            <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--cp-primary)' }}>{summary?.totalApplications ?? 0}</div>
+            <div style={{ fontSize: 11.5, color: 'var(--cp-text-muted)' }}>Applied</div>
+          </button>
+          <button type="button" onClick={() => navigate('/candidate/jobs')} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>
+            <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--cp-text)' }}>{summary?.savedJobsCount ?? 0}</div>
+            <div style={{ fontSize: 11.5, color: 'var(--cp-text-muted)' }}>Saved</div>
+          </button>
+          <button type="button" onClick={() => navigate('/candidate/interviews')} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>
+            <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--cp-secondary)' }}>{summary?.upcomingInterviewsCount ?? 0}</div>
+            <div style={{ fontSize: 11.5, color: 'var(--cp-text-muted)' }}>Interviews</div>
+          </button>
         </div>
       </div>
 
-      {/* CENTER COLUMN: PROFESSIONAL SOCIAL FEED + RECOMMENDED ROLES */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 20, minWidth: 0 }}>
-        <SocialFeedSection
-          actor={candidate}
-          actorRole="candidate"
-          apiFetch={apiFetch}
-          activeHashtag={activeHashtag}
-          onSelectHashtag={(tag) => setActiveHashtag(tag)}
-          onClearHashtag={() => setActiveHashtag('')}
-        />
-        <div className="cp-card">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-            <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--cp-primary)', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-              <Sparkles size={14} /> RECOMMENDED FOR YOU
+      {/* 3. RECOMMENDED JOBS */}
+      <div className="cp-card">
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 14 }}>
+          <div>
+            <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--cp-primary)', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+              <Sparkles size={13} /> RECOMMENDED FOR YOU
             </span>
-            <button type="button" onClick={() => navigate('/candidate/jobs')} style={{ background: 'none', border: 'none', color: 'var(--cp-primary)', fontWeight: 600, fontSize: 13, cursor: 'pointer' }}>
-              Explore more →
-            </button>
+            <h2 style={{ fontSize: 19, fontWeight: 700, marginTop: 2 }}>Jobs matching your profile</h2>
           </div>
-          <h1 style={{ fontSize: 20, fontWeight: 700, marginBottom: 4 }}>
-            Discover the career path that&apos;s right for you!
-          </h1>
-          <p style={{ fontSize: 13, color: 'var(--cp-text-muted)', marginBottom: 14 }}>
-            Explore verified roles, check your readiness, and apply in one click.
-          </p>
-
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 18 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             {['All', 'Hybrid', 'Remote', 'On-site'].map((tab) => (
               <button
                 key={tab}
@@ -301,36 +347,40 @@ export default function DashboardHome() {
                 {tab}
               </button>
             ))}
-          </div>
-
-          <div style={{ position: 'relative' }}>
             <button
               type="button"
-              aria-label="Scroll roles left"
-              onClick={() => rolesStripRef.current?.scrollBy({ left: -300, behavior: 'smooth' })}
-              style={{ position: 'absolute', left: -12, top: '50%', transform: 'translateY(-50%)', zIndex: 5, width: 32, height: 32, borderRadius: '50%', background: '#171B3A', color: '#FFFFFF', border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', boxShadow: '0 4px 12px rgba(23,27,58,0.2)' }}
+              onClick={() => navigate('/candidate/jobs')}
+              style={{ background: 'none', border: 'none', color: 'var(--cp-primary)', fontWeight: 600, fontSize: 13, cursor: 'pointer', marginLeft: 4 }}
             >
-              <ChevronLeft size={16} />
+              View all →
             </button>
-            <div
-              ref={rolesStripRef}
-              style={{
-                display: 'flex',
-                gap: 16,
-                overflowX: 'auto',
-                paddingBottom: 8,
-                scrollSnapType: 'x mandatory',
-                scrollBehavior: 'smooth',
-              }}
-            >
-            {(summary?.recommendedJobs || [])
-              .filter((j) => roleFilter === 'All' || j.workMode === roleFilter)
-              .map((job) => (
+          </div>
+        </div>
+
+        <div style={{ position: 'relative' }}>
+          <button
+            type="button"
+            aria-label="Scroll jobs left"
+            onClick={() => rolesStripRef.current?.scrollBy({ left: -300, behavior: 'smooth' })}
+            style={{ position: 'absolute', left: -12, top: '50%', transform: 'translateY(-50%)', zIndex: 5, width: 32, height: 32, borderRadius: '50%', background: '#171B3A', color: '#FFFFFF', border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', boxShadow: '0 4px 12px rgba(23,27,58,0.2)' }}
+          >
+            <ChevronLeft size={16} />
+          </button>
+          <div
+            ref={rolesStripRef}
+            style={{ display: 'flex', gap: 14, overflowX: 'auto', paddingBottom: 6, scrollSnapType: 'x mandatory', scrollBehavior: 'smooth' }}
+          >
+            {recommended.length === 0 ? (
+              <p style={{ fontSize: 13.5, color: 'var(--cp-text-muted)', padding: '12px 4px' }}>
+                No jobs found for this work mode right now.
+              </p>
+            ) : (
+              recommended.map((job) => (
                 <div
                   key={job.id}
                   style={{
-                    minWidth: 264,
-                    flex: '0 0 264px',
+                    minWidth: 268,
+                    flex: '0 0 268px',
                     scrollSnapAlign: 'start',
                     padding: 16,
                     display: 'flex',
@@ -344,83 +394,84 @@ export default function DashboardHome() {
                   }}
                 >
                   <div>
-                    <div style={{ display: 'inline-block', fontSize: 10.5, fontWeight: 700, letterSpacing: '0.04em', textTransform: 'uppercase', color: 'var(--cp-primary)', background: '#F5F3FF', padding: '3px 8px', borderRadius: 999, marginBottom: 8 }}>
-                      Active Hiring
-                    </div>
-                    <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 3, color: '#0F172A' }}>{job.title}</div>
-                    <div style={{ fontSize: 12.5, color: 'var(--cp-text-muted)', marginBottom: 12 }}>
-                      {job.industry || 'Technology'} • {job.location}
-                    </div>
-                    <div style={{ fontSize: 12, color: 'var(--cp-text-muted)' }}>Avg. Salary</div>
-                    <div style={{ fontWeight: 700, fontSize: 15, color: 'var(--cp-text)', marginBottom: 10 }}>{job.salary}</div>
-                    <div style={{ fontSize: 12, color: 'var(--cp-text-muted)', marginBottom: 2 }}>Key Skills</div>
-                    <div style={{ fontSize: 13, color: 'var(--cp-text)', lineHeight: 1.45, marginBottom: 14 }}>
-                      {(job.skills || []).join(', ')}
-                    </div>
                     <div
-                      style={{
-                        background: 'linear-gradient(145deg, #F5F3FF, #EDE9FE)',
-                        borderRadius: 14,
-                        padding: '12px 14px',
-                        textAlign: 'center',
-                        boxShadow: 'inset 2px 2px 6px rgba(124, 58, 237, 0.08), inset -2px -2px 6px rgba(255, 255, 255, 0.9)',
-                      }}
+                      onClick={() => navigate(`/candidate/jobs/${job.id}`)}
+                      style={{ fontWeight: 700, fontSize: 15.5, color: '#0F172A', marginBottom: 2, cursor: 'pointer' }}
                     >
-                      <div style={{ fontSize: 11.5, color: 'var(--cp-text-muted)', marginBottom: 8, fontWeight: 600 }}>Hiring company</div>
-                      <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 10, padding: '7px 16px', background: '#FFFFFF', borderRadius: 12, fontWeight: 700, fontSize: 13, color: '#0F172A', boxShadow: '0 4px 12px rgba(15, 23, 42, 0.08)', border: '1px solid rgba(226, 232, 240, 0.8)' }}>
-                        {job.companyLogo ? (
-                          <img src={job.companyLogo} alt={job.company} style={{ width: 26, height: 26, borderRadius: 7, objectFit: 'contain', background: '#F8FAFC' }} />
-                        ) : (
-                          <span style={{ width: 26, height: 26, borderRadius: 7, background: 'linear-gradient(135deg, #6D28D9, #4F46E5)', color: '#FFFFFF', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 11.5, fontWeight: 800, letterSpacing: '0.03em', boxShadow: '0 2px 6px rgba(109, 40, 217, 0.3)' }}>
-                            {(job.company || 'CO').slice(0, 2).toUpperCase()}
-                          </span>
-                        )}
-                        <span>{job.company}</span>
-                      </div>
+                      {job.title}
+                    </div>
+                    <div style={{ fontSize: 12.5, color: 'var(--cp-text-muted)', marginBottom: 10 }}>
+                      {job.company} • {job.location}
+                    </div>
+                    <div style={{ fontWeight: 700, fontSize: 14, color: 'var(--cp-text)', marginBottom: 8 }}>{job.salary}</div>
+                    <div style={{ fontSize: 12, color: 'var(--cp-text-muted)', lineHeight: 1.45 }}>
+                      {(job.skills || []).slice(0, 4).join(', ')}
                     </div>
                   </div>
-                  <div style={{ display: 'flex', gap: 8, alignItems: 'center', width: '100%' }}>
-                    <button
-                      type="button"
-                      className="cp-btn cp-btn-primary cp-btn-sm"
-                      style={{ flex: 1, whiteSpace: 'nowrap', borderRadius: 999, padding: '8px 12px', fontSize: 12.5, boxShadow: '0 4px 12px rgba(91, 33, 182, 0.25)' }}
-                      onClick={() => navigate('/candidate/interviews')}
-                    >
-                      Take readiness test
-                    </button>
+                  <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                     <button
                       type="button"
                       className="cp-btn cp-btn-secondary cp-btn-sm"
-                      style={{ whiteSpace: 'nowrap', borderRadius: 999, padding: '8px 12px', fontSize: 12.5 }}
-                      onClick={() => navigate(`/candidate/role/${encodeURIComponent(job.title)}`)}
+                      style={{ borderRadius: 999, display: 'inline-flex', alignItems: 'center', gap: 4 }}
+                      onClick={() => handleQuickSave(job.id)}
                     >
-                      Know more
+                      <Bookmark size={13} fill={savedIds[job.id] ? 'var(--cp-primary)' : 'none'} />
+                      {savedIds[job.id] ? 'Saved' : 'Save'}
                     </button>
+                    {appliedIds[job.id] ? (
+                      <span
+                        style={{
+                          flex: 1,
+                          textAlign: 'center',
+                          borderRadius: 999,
+                          padding: '7px 12px',
+                          fontSize: 12.5,
+                          fontWeight: 700,
+                          background: 'var(--cp-mint)',
+                          color: 'var(--cp-secondary)',
+                        }}
+                      >
+                        Applied ✓
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        className="cp-btn cp-btn-primary cp-btn-sm"
+                        disabled={applyingId === job.id}
+                        style={{ flex: 1, borderRadius: 999, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 4 }}
+                        onClick={() => handleQuickApply(job)}
+                      >
+                        <Zap size={13} /> {applyingId === job.id ? 'Applying...' : 'Quick Apply'}
+                      </button>
+                    )}
                   </div>
                 </div>
-              ))}
-            </div>
-            <button
-              type="button"
-              aria-label="Scroll roles right"
-              onClick={() => rolesStripRef.current?.scrollBy({ left: 300, behavior: 'smooth' })}
-              style={{ position: 'absolute', right: -12, top: '50%', transform: 'translateY(-50%)', zIndex: 5, width: 32, height: 32, borderRadius: '50%', background: '#171B3A', color: '#FFFFFF', border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', boxShadow: '0 4px 12px rgba(23,27,58,0.2)' }}
-            >
-              <ChevronRight size={16} />
-            </button>
+              ))
+            )}
           </div>
+          <button
+            type="button"
+            aria-label="Scroll jobs right"
+            onClick={() => rolesStripRef.current?.scrollBy({ left: 300, behavior: 'smooth' })}
+            style={{ position: 'absolute', right: -12, top: '50%', transform: 'translateY(-50%)', zIndex: 5, width: 32, height: 32, borderRadius: '50%', background: '#171B3A', color: '#FFFFFF', border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', boxShadow: '0 4px 12px rgba(23,27,58,0.2)' }}
+          >
+            <ChevronRight size={16} />
+          </button>
         </div>
+      </div>
 
+      {/* 4. RECENT APPLICATIONS + ATS RESUME SCANNER */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 16 }}>
         <div className="cp-card">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-            <h2 style={{ fontSize: 16, fontWeight: 700 }}>Recent Application Activity</h2>
+            <h2 style={{ fontSize: 16, fontWeight: 700 }}>Recent Applications</h2>
             <button type="button" className="cp-btn cp-btn-secondary cp-btn-sm" onClick={() => navigate('/candidate/applications')}>
-              View All <ArrowRight size={14} />
+              View All <ArrowRight size={13} />
             </button>
           </div>
           {(summary?.recentApplications || []).length === 0 ? (
-            <p style={{ fontSize: 14, color: 'var(--cp-text-muted)' }}>
-              You haven&apos;t applied to any jobs yet. Click Apply Now above to get started.
+            <p style={{ fontSize: 13.5, color: 'var(--cp-text-muted)' }}>
+              You haven&apos;t applied to any jobs yet. Use Quick Apply above to get started.
             </p>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -436,238 +487,235 @@ export default function DashboardHome() {
             </div>
           )}
         </div>
-      </div>
 
-      {/* RIGHT COLUMN: QUICK STATS & CAREER INSIGHTS */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-        <div className="cp-card">
-          <h3 style={{ fontSize: 15, fontWeight: 700, marginBottom: 12 }}>Your Activity</h3>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ fontSize: 13, color: 'var(--cp-text-muted)', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                <Briefcase size={15} color="var(--cp-primary)" /> Applications
-              </span>
-              <strong>{summary?.totalApplications ?? 0}</strong>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ fontSize: 13, color: 'var(--cp-text-muted)', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                <Bookmark size={15} color="var(--cp-primary)" /> Saved Jobs
-              </span>
-              <strong>{summary?.savedJobsCount ?? 0}</strong>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ fontSize: 13, color: 'var(--cp-text-muted)', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                <CalendarCheck size={15} color="var(--cp-secondary)" /> Interviews
-              </span>
-              <strong>{summary?.upcomingInterviewsCount ?? 0}</strong>
-            </div>
+        <div className="cp-card" style={{ background: 'linear-gradient(135deg, #F4EAFE 0%, #E6F7F3 100%)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 12 }}>
+          <div>
+            <h2 style={{ fontSize: 16, fontWeight: 700, marginBottom: 6 }}>ATS Resume Scanner</h2>
+            <p style={{ fontSize: 13.5, color: 'var(--cp-text-muted)' }}>
+              Check your resume keyword match score against any job description before applying.
+            </p>
           </div>
-        </div>
-
-        <div className="cp-card" style={{ background: 'linear-gradient(135deg, #F4EAFE 0%, #E6F7F3 100%)' }}>
-          <h3 style={{ fontSize: 15, fontWeight: 700, marginBottom: 6 }}>ATS Resume Scanner</h3>
-          <p style={{ fontSize: 13, color: 'var(--cp-text-muted)', marginBottom: 12 }}>
-            Check your resume keyword match against any job description.
-          </p>
-          <button type="button" className="cp-btn cp-btn-primary cp-btn-sm cp-btn-full" onClick={() => navigate('/candidate/resume')}>
-            Open Resume Tools
+          <button type="button" className="cp-btn cp-btn-primary cp-btn-sm" style={{ alignSelf: 'flex-start' }} onClick={() => navigate('/candidate/resume')}>
+            Open Resume Tools <ArrowRight size={13} />
           </button>
         </div>
+      </div>
 
-        {discovery?.trendingTopics?.length > 0 && (
-          <div className="cp-card">
-            <h3 style={{ fontSize: 15, fontWeight: 700, marginBottom: 10, display: 'flex', alignItems: 'center', gap: 6 }}>
-              <TrendingUp size={15} color="var(--cp-primary)" /> Trending Topics
-            </h3>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-              {discovery.trendingTopics.map((t) => (
-                <button
-                  key={t.tag}
-                  type="button"
-                  className={`cp-feed-filter-pill ${activeHashtag === t.tag ? 'active' : ''}`}
-                  onClick={() => setActiveHashtag(activeHashtag === t.tag ? '' : t.tag)}
-                >
-                  {t.tag} ({t.count})
-                </button>
-              ))}
+      {/* 5. FEATURED COMPANIES */}
+      {(() => {
+        const BRAND_COLORS = {
+          infosys: { bg: '#007CC3', color: '#FFFFFF', label: 'IN' },
+          tcs: { bg: '#6900C7', color: '#FFFFFF', label: 'TCS' },
+          wipro: { bg: '#341C53', color: '#FFFFFF', label: 'W' },
+          accenture: { bg: '#A100FF', color: '#FFFFFF', label: '>' },
+          cognizant: { bg: '#0033A0', color: '#FFFFFF', label: 'C' },
+          flipkart: { bg: '#2874F0', color: '#FFE500', label: 'Fk' },
+          swiggy: { bg: '#FC8019', color: '#FFFFFF', label: 'S' },
+          phonepe: { bg: '#5F259F', color: '#FFFFFF', label: 'Pe' },
+          zoho: { bg: '#E42527', color: '#FFFFFF', label: 'Z' },
+          uber: { bg: '#111827', color: '#FFFFFF', label: 'U' },
+          bigbasket: { bg: '#84C225', color: '#FFFFFF', label: 'bb' },
+        };
+        const getBrandStyle = (name = '') => {
+          const lower = name.toLowerCase();
+          const key = Object.keys(BRAND_COLORS).find((k) => lower.includes(k));
+          if (key) return BRAND_COLORS[key];
+          const initials = name
+            .split(/\s+/)
+            .filter(Boolean)
+            .slice(0, 2)
+            .map((p) => p[0].toUpperCase())
+            .join('') || 'JN';
+          return { bg: 'linear-gradient(135deg, #6D28D9, #4F46E5)', color: '#FFFFFF', label: initials };
+        };
+        const baseCompanies =
+          featuredCompanies.length > 0
+            ? featuredCompanies.map((c) => ({ id: c.id, name: c.name, logoUrl: c.logoUrl || c.logo || '' }))
+            : [
+                { id: 'infosys', name: 'Infosys' },
+                { id: 'tcs', name: 'TCS Digital' },
+                { id: 'wipro', name: 'Wipro' },
+                { id: 'accenture', name: 'Accenture' },
+                { id: 'cognizant', name: 'Cognizant' },
+                { id: 'flipkart', name: 'Flipkart' },
+                { id: 'swiggy', name: 'Swiggy' },
+                { id: 'phonepe', name: 'PhonePe' },
+                { id: 'zoho', name: 'Zoho' },
+                { id: 'uber', name: 'Uber' },
+              ];
+        const displayCompanies = [...baseCompanies, ...baseCompanies.map((c, i) => ({ ...c, id: `${c.id}-dup-${i}` }))];
+        return (
+          <div className="cp-card" style={{ padding: '20px 22px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+              <h2 style={{ fontSize: 17, fontWeight: 700, margin: 0, color: 'var(--cp-text)' }}>
+                Featured Companies
+              </h2>
+              <button
+                type="button"
+                onClick={() => navigate('/candidate/companies')}
+                style={{ background: 'none', border: 'none', color: 'var(--cp-primary)', fontWeight: 600, fontSize: 13, cursor: 'pointer' }}
+              >
+                View all →
+              </button>
+            </div>
+            <div
+              style={{ position: 'relative' }}
+              onMouseEnter={() => setPauseCompaniesScroll(true)}
+              onMouseLeave={() => setPauseCompaniesScroll(false)}
+            >
+              <button
+                type="button"
+                aria-label="Scroll companies left"
+                onClick={() => companiesStripRef.current?.scrollBy({ left: -260, behavior: 'smooth' })}
+                style={{ position: 'absolute', left: -12, top: '50%', transform: 'translateY(-50%)', zIndex: 5, width: 30, height: 30, borderRadius: '50%', background: '#FFFFFF', color: 'var(--cp-text)', border: '1px solid var(--cp-border)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', boxShadow: '0 2px 8px rgba(15,23,42,0.08)' }}
+              >
+                <ChevronLeft size={15} />
+              </button>
+              <div
+                ref={companiesStripRef}
+                style={{ display: 'flex', gap: 12, overflowX: 'auto', padding: '4px 6px', scrollBehavior: 'smooth', scrollbarWidth: 'none' }}
+              >
+                {displayCompanies.map((comp) => {
+                  const brand = getBrandStyle(comp.name);
+                  return (
+                    <button
+                      key={comp.id}
+                      type="button"
+                      onClick={() => navigate(`/candidate/jobs?q=${encodeURIComponent(comp.name)}`)}
+                      style={{
+                        flex: '0 0 auto',
+                        minWidth: 162,
+                        padding: '12px 16px',
+                        borderRadius: 12,
+                        background: '#FFFFFF',
+                        border: '1px solid var(--cp-border)',
+                        boxShadow: '0 2px 8px rgba(15, 23, 42, 0.04)',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 10,
+                        fontSize: 14,
+                        fontWeight: 700,
+                        color: 'var(--cp-text)',
+                        cursor: 'pointer',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {comp.logoUrl ? (
+                        <img
+                          src={comp.logoUrl}
+                          alt={comp.name}
+                          style={{ width: 30, height: 30, borderRadius: 8, objectFit: 'contain', background: '#F8FAFC', flexShrink: 0 }}
+                        />
+                      ) : (
+                        <span
+                          style={{
+                            width: 30,
+                            height: 30,
+                            borderRadius: 8,
+                            background: brand.bg,
+                            color: brand.color,
+                            fontSize: brand.label.length > 2 ? 10 : 12,
+                            fontWeight: 800,
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            flexShrink: 0,
+                          }}
+                        >
+                          {brand.label}
+                        </span>
+                      )}
+                      <span>{comp.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              <button
+                type="button"
+                aria-label="Scroll companies right"
+                onClick={() => companiesStripRef.current?.scrollBy({ left: 260, behavior: 'smooth' })}
+                style={{ position: 'absolute', right: -12, top: '50%', transform: 'translateY(-50%)', zIndex: 5, width: 30, height: 30, borderRadius: '50%', background: '#FFFFFF', color: 'var(--cp-text)', border: '1px solid var(--cp-border)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', boxShadow: '0 2px 8px rgba(15,23,42,0.08)' }}
+              >
+                <ChevronRight size={15} />
+              </button>
             </div>
           </div>
-        )}
+        );
+      })()}
 
-        {discovery?.recommendedCompanies?.length > 0 && (
-          <div className="cp-card">
-            <h3 style={{ fontSize: 15, fontWeight: 700, marginBottom: 10, display: 'flex', alignItems: 'center', gap: 6 }}>
-              <Building2 size={15} color="var(--cp-primary)" /> Recommended Companies
-            </h3>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              {discovery.recommendedCompanies.map((comp) => (
-                <div key={comp.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                  <div style={{ minWidth: 0 }}>
-                    <div style={{ fontSize: 13, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{comp.name}</div>
-                    <div style={{ fontSize: 11.5, color: 'var(--cp-text-muted)' }}>{comp.industry}</div>
+      {/* 6. DAILY QUIZ CHALLENGE */}
+      {quizzes.length > 0 && (
+        <div
+          className="cp-card jn-grid-dashboard-quiz"
+          style={{ background: 'linear-gradient(135deg, #F4EAFE 0%, #FFFFFF 45%, #F4EAFE 100%)', padding: 20, gap: 20 }}
+        >
+          <div>
+            <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--cp-primary)', letterSpacing: '0.04em', marginBottom: 6 }}>
+              DAILY QUIZ CHALLENGE
+            </div>
+            <h2 style={{ fontSize: 18, fontWeight: 700, color: 'var(--cp-text)', marginBottom: 6 }}>
+              Practice essential skills in minutes
+            </h2>
+            <button type="button" className="cp-btn cp-btn-secondary cp-btn-sm" onClick={() => navigate('/candidate/interviews')}>
+              Explore quizzes
+            </button>
+          </div>
+
+          <div style={{ position: 'relative', minWidth: 0 }}>
+            <button
+              type="button"
+              aria-label="Scroll quizzes left"
+              onClick={() => quizStripRef.current?.scrollBy({ left: -240, behavior: 'smooth' })}
+              style={{ position: 'absolute', left: -12, top: '50%', transform: 'translateY(-50%)', zIndex: 5, width: 32, height: 32, borderRadius: '50%', background: '#171B3A', color: '#FFFFFF', border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', boxShadow: '0 4px 12px rgba(23,27,58,0.2)' }}
+            >
+              <ChevronLeft size={16} />
+            </button>
+            <div ref={quizStripRef} style={{ display: 'flex', alignItems: 'stretch', gap: 12, overflowX: 'auto', paddingBottom: 4, scrollBehavior: 'smooth', scrollbarWidth: 'none' }}>
+              {quizzes.map((q) => (
+                <div
+                  key={q.id}
+                  style={{
+                    minWidth: 224,
+                    flex: '0 0 224px',
+                    background: '#FFFFFF',
+                    border: '1px solid var(--cp-border)',
+                    borderRadius: 14,
+                    padding: 14,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    justifyContent: 'space-between',
+                    gap: 10,
+                  }}
+                >
+                  <div>
+                    <div style={{ fontWeight: 700, fontSize: 14.5, marginBottom: 6 }}>{q.title}</div>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
+                      {(q.tags || []).slice(0, 3).map((t) => (
+                        <span key={t} className="cp-badge cp-badge-neutral">{t}</span>
+                      ))}
+                    </div>
                   </div>
                   <button
                     type="button"
                     className="cp-btn cp-btn-secondary cp-btn-sm"
-                    onClick={() => navigate('/candidate/companies')}
+                    onClick={() => navigate(`/candidate/quiz/${encodeURIComponent(q.title)}`)}
                   >
-                    View
-                  </button>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {discovery?.suggestedRecruiters?.length > 0 && (
-          <div className="cp-card">
-            <h3 style={{ fontSize: 15, fontWeight: 700, marginBottom: 10, display: 'flex', alignItems: 'center', gap: 6 }}>
-              <Users size={15} color="var(--cp-primary)" /> Suggested Recruiters
-            </h3>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              {discovery.suggestedRecruiters.map((rec) => (
-                <div key={rec.id} style={{ fontSize: 13 }}>
-                  <div style={{ fontWeight: 600 }}>{rec.name}</div>
-                  <div style={{ fontSize: 11.5, color: 'var(--cp-text-muted)' }}>{rec.designation} • {rec.company}</div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {discovery?.upcomingEvents?.length > 0 && (
-          <div className="cp-card">
-            <h3 style={{ fontSize: 15, fontWeight: 700, marginBottom: 10, display: 'flex', alignItems: 'center', gap: 6 }}>
-              <Calendar size={15} color="var(--cp-primary)" /> Upcoming Events
-            </h3>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              {discovery.upcomingEvents.map((evt) => (
-                <div key={evt.id} style={{ fontSize: 12.5 }}>
-                  <div style={{ fontWeight: 600, color: 'var(--cp-text)' }}>{evt.title}</div>
-                  <div style={{ fontSize: 11.5, color: 'var(--cp-text-muted)' }}>{evt.date}</div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-      </div>
-      </div>
-
-      {/* DAILY QUIZ CHALLENGE + STUDENT Q&A (CONNECTED TO SUPER ADMIN) */}
-      <div
-        className="cp-card jn-grid-dashboard-quiz"
-        style={{
-          background: 'linear-gradient(135deg, #F4EAFE 0%, #FFFFFF 45%, #F4EAFE 100%)',
-          padding: 24,
-          gap: 24,
-        }}
-      >
-        <div>
-          <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--cp-primary)', letterSpacing: '0.04em', marginBottom: 8 }}>
-            DAILY QUIZ CHALLENGE
-          </div>
-          <h2 style={{ fontSize: 20, fontWeight: 700, color: 'var(--cp-text)', marginBottom: 8, lineHeight: 1.3 }}>
-            Just a few minutes to master essential skills
-          </h2>
-          <p style={{ fontSize: 13, color: 'var(--cp-text-muted)', marginBottom: 16 }}>
-            Quick daily quizzes published by Super Admin to help you prepare for placements.
-          </p>
-          <button type="button" className="cp-btn cp-btn-secondary" onClick={() => navigate('/candidate/interviews')}>
-            Explore now
-          </button>
-        </div>
-
-        <div style={{ position: 'relative', minWidth: 0 }}>
-          <div ref={quizStripRef} style={{ display: 'flex', alignItems: 'stretch', gap: 14, overflowX: 'auto', paddingBottom: 6, scrollBehavior: 'smooth', scrollbarWidth: 'none' }}>
-            {quizzes.map((q) => (
-            <div
-              key={q.id}
-              style={{
-                minWidth: 236,
-                flex: '0 0 236px',
-                minHeight: 196,
-                background: '#FFFFFF',
-                border: '1px solid var(--cp-border)',
-                borderRadius: 14,
-                padding: 16,
-                display: 'flex',
-                flexDirection: 'column',
-                justifyContent: 'space-between',
-                gap: 12,
-                boxShadow: '0 2px 8px rgba(15, 23, 42, 0.04)',
-              }}
-            >
-              <div>
-                <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 8 }}>{q.title}</div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                  {(q.tags || []).map((t) => (
-                    <span key={t} className="cp-badge cp-badge-neutral">{t}</span>
-                  ))}
-                </div>
-              </div>
-              <div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
-                  <button type="button" className="cp-btn cp-btn-secondary cp-btn-sm" style={{ flex: 1 }} onClick={() => navigate(`/candidate/quiz/${encodeURIComponent(q.title)}`)}>
                     Start now
                   </button>
-                  <button type="button" onClick={() => navigate(`/candidate/quiz-details/${encodeURIComponent(q.title)}`)} style={{ background: 'none', border: 'none', color: 'var(--cp-primary)', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>
-                    View details
-                  </button>
                 </div>
-                <div style={{ fontSize: 11, color: 'var(--cp-text-muted)' }}>+{q.participants || '1'} have started</div>
-              </div>
+              ))}
             </div>
-          ))}
+            <button
+              type="button"
+              aria-label="Scroll quizzes right"
+              onClick={() => quizStripRef.current?.scrollBy({ left: 240, behavior: 'smooth' })}
+              style={{ position: 'absolute', right: -10, top: '50%', transform: 'translateY(-50%)', zIndex: 5, width: 32, height: 32, borderRadius: '50%', background: '#171B3A', color: '#FFFFFF', border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', boxShadow: '0 4px 12px rgba(23,27,58,0.2)' }}
+            >
+              <ChevronRight size={16} />
+            </button>
           </div>
-          <button
-            type="button"
-            aria-label="Scroll quizzes right"
-            onClick={() => quizStripRef.current?.scrollBy({ left: 260, behavior: 'smooth' })}
-            style={{
-              position: 'absolute',
-              right: -10,
-              top: '50%',
-              transform: 'translateY(-50%)',
-              width: 34,
-              height: 34,
-              borderRadius: '50%',
-              background: '#171B3A',
-              color: '#FFFFFF',
-              border: 'none',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              cursor: 'pointer',
-              boxShadow: '0 4px 12px rgba(23,27,58,0.2)',
-            }}
-          >
-            <ChevronRight size={18} />
-          </button>
         </div>
-      </div>
-
-      {/* STUDENT QUESTIONS */}
-      <div className="cp-card">
-        <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 10 }}>Ask a Question (Visible to Super Admin)</h3>
-        <form onSubmit={handleAskQuestion} style={{ display: 'flex', gap: 10, marginBottom: 14 }}>
-          <input
-            className="cp-input"
-            placeholder="Ask a placement, aptitude, or career question..."
-            value={newQuestion}
-            onChange={(e) => setNewQuestion(e.target.value)}
-          />
-          <button type="submit" className="cp-btn cp-btn-primary">Ask Question</button>
-        </form>
-        {questions.length > 0 && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            {questions.map((q) => (
-              <div key={q.id} style={{ padding: 10, border: '1px solid var(--cp-border)', borderRadius: 10, fontSize: 13 }}>
-                <strong>{q.candidateName}:</strong> {q.question}
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
+      )}
     </div>
   );
 }

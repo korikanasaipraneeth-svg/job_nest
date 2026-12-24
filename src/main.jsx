@@ -30,6 +30,7 @@ import DashboardHome from './candidate/pages/DashboardHome.jsx';
 import MyProfile from './candidate/pages/MyProfile.jsx';
 import ResumeTools from './candidate/pages/ResumeTools.jsx';
 import FindJobs from './candidate/pages/FindJobs.jsx';
+import JobDetailPage from './candidate/pages/JobDetailPage.jsx';
 import MyApplications from './candidate/pages/MyApplications.jsx';
 import CompaniesRecruiters from './candidate/pages/CompaniesRecruiters.jsx';
 import InterviewsAssessments from './candidate/pages/InterviewsAssessments.jsx';
@@ -134,6 +135,7 @@ createRoot(document.getElementById('root')).render(
                 <Route path="/candidate/profile" element={<MyProfile />} />
                 <Route path="/candidate/resume" element={<ResumeTools />} />
                 <Route path="/candidate/jobs" element={<FindJobs />} />
+                <Route path="/candidate/jobs/:jobId" element={<JobDetailPage />} />
                 <Route path="/candidate/applications" element={<MyApplications />} />
                 <Route path="/candidate/companies" element={<CompaniesRecruiters />} />
                 <Route path="/candidate/interviews" element={<InterviewsAssessments />} />

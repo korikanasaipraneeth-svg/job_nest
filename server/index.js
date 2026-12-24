@@ -14,7 +14,6 @@ import { createExamRouter } from './examRoutes.js';
 import { createResumeRouter } from './resumeRoutes.js';
 import { createNetworkMlRouter } from './networkMlRoutes.js';
 import { createMessagingRouter } from './messagingRoutes.js';
-import { createFeedRouter } from './feedRoutes.js';
 import {
   ensureAdvertisementCollections,
   getEligibleAdvertisements,
@@ -1282,7 +1281,6 @@ app.use('/api/exams', createExamRouter({ readDb, writeDb, requireCandidateAuth, 
 app.use('/api/candidate/resume-engine', createResumeRouter({ readDb, writeDb, requireCandidateAuth }));
 app.use('/api/candidate/network', createNetworkMlRouter({ readDb, writeDb, requireCandidateAuth, io }));
 app.use('/api/messages', createMessagingRouter({ readDb, writeDb, requireCandidateAuth, io, onlineUsers }));
-app.use('/api/feed', createFeedRouter({ readDb, writeDb, verifyToken }));
 
 // Global error handler
 app.use((err, _req, res, _next) => {

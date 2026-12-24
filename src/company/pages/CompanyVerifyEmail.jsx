@@ -17,25 +17,19 @@ export default function CompanyVerifyEmail() {
   useEffect(() => {
     if (!token || verifiedTokenRef.current === token) return;
     verifiedTokenRef.current = token;
-    let active = true;
     (async () => {
       try {
         const res = await apiFetch('/api/company/verify-email', {
           method: 'POST',
           body: JSON.stringify({ token }),
         });
-        if (!active) return;
         completeVerificationLogin(res.token, res.user, res.company);
         setStatus('verified');
       } catch (err) {
-        if (!active) return;
         setStatus('error');
         setMessage(err.message || 'Verification failed.');
       }
     })();
-    return () => {
-      active = false;
-    };
   }, [token]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (

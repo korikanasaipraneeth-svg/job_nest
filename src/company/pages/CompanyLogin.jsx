@@ -14,11 +14,13 @@ export default function CompanyLogin() {
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [error, setError] = useState('');
+  const [needsVerification, setNeedsVerification] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+    setNeedsVerification(false);
     if (!email.trim() || !password) {
       setError('Email and password are required.');
       return;
@@ -33,6 +35,9 @@ export default function CompanyLogin() {
       }
     } catch (err) {
       setError(err.message || 'Invalid credentials.');
+      if (err.data?.needsVerification) {
+        setNeedsVerification(true);
+      }
     } finally {
       setSubmitting(false);
     }
@@ -49,7 +54,17 @@ export default function CompanyLogin() {
         {error && (
           <div className="cp-alert cp-alert-error" role="alert">
             <AlertCircle size={18} style={{ flexShrink: 0 }} />
-            <span>{error}</span>
+            <div>
+              <div>{error}</div>
+              {needsVerification && (
+                <Link
+                  to={`/company/verify-email?email=${encodeURIComponent(email.trim())}`}
+                  style={{ color: 'var(--cp-primary)', fontWeight: 600, display: 'inline-block', marginTop: 4 }}
+                >
+                  Verify your company email now →
+                </Link>
+              )}
+            </div>
           </div>
         )}
 
@@ -61,6 +76,7 @@ export default function CompanyLogin() {
               <input
                 id="clogin-email"
                 type="email"
+                autoComplete="email"
                 className="cp-input has-icon"
                 placeholder="hr@company.com"
                 value={email}

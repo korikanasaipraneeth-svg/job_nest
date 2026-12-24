@@ -1,6 +1,15 @@
 import express from 'express';
 import crypto from 'crypto';
 import { sendTeamInvitationEmail, isSmtpConfigured } from './utils/mailer.js';
+import {
+  buildCandidateSearchText,
+  computeJdMatch,
+  getCandidateTimestamps,
+  maskEmail,
+  maskPhone,
+  matchesBooleanQuery,
+} from './utils/sourcingMatcher.js';
+import { analyzePostNLP } from './ml/nlpEngine.js';
 
 const COMPANY_ROLES = [
   'Company Owner',
@@ -1793,32 +1802,68 @@ export function createCompanyRouter({
   router.get('/candidates', requireCompanyAuth, (req, res) => {
     const db = ensureCompanyCollections(readDb());
     db.companyCandidates ||= [];
+    db.companyCreditLedger ||= [];
+    db.companyUnlockedCandidates ||= [];
+    const company = db.companies.find((c) => c.id === req.companyId);
+    const creditsBalance = Number(company?.subscription?.credits ?? 0);
+    const unlockedSet = new Set(
+      db.companyUnlockedCandidates
+        .filter((u) => u.companyId === req.companyId)
+        .map((u) => u.candidateId)
+    );
+
     const companyJobs = db.jobs.filter((j) => j.companyId === req.companyId);
     const jobIds = new Set(companyJobs.map((j) => j.id));
     const companyApps = (db.applications || []).filter((a) => jobIds.has(a.jobId));
 
-    const employerCandidates = db.companyCandidates.filter((c) => c.companyId === req.companyId);
+    const employerCandidates = db.companyCandidates
+      .filter((c) => c.companyId === req.companyId)
+      .map((c) => {
+        const ts = getCandidateTimestamps(c);
+        return {
+          ...c,
+          ...ts,
+          lastActivity: ts.lastActiveAt,
+          isUnlocked: true,
+        };
+      });
+
     const publicCandidates = (db.candidates || [])
       .filter((c) => c.profileVisibility !== 'Private')
       .map((c) => {
         const app = companyApps.find((a) => a.candidateId === c.id || a.email === c.email);
         const job = app ? companyJobs.find((j) => j.id === app.jobId) : null;
+        const ts = getCandidateTimestamps({
+          ...c,
+          appliedDate: app?.appliedAt || app?.createdAt || '',
+          lastActivity: app?.updatedAt || app?.appliedAt || c.updatedAt || c.createdAt || '',
+        });
+        // Applicants who already applied to this company or previously unlocked are unlocked
+        const isUnlocked = Boolean(app) || unlockedSet.has(c.id);
         return {
           id: c.id,
           fullName: c.fullName,
-          email: c.email || '',
-          phone: c.phone || '',
+          email: isUnlocked ? c.email || '' : maskEmail(c.email),
+          phone: isUnlocked ? c.phone || '' : maskPhone(c.phone),
           location: c.location || 'India',
           currentDesignation: c.currentDesignation || 'Candidate',
+          currentCompany: c.currentCompany || '',
           totalExperience: Number(c.totalExperience) || 0,
+          noticePeriod: c.noticePeriod || '',
+          expectedSalary: c.expectedSalary || '',
           skills: c.skills || [],
           appliedJob: job?.title || '',
           appliedDate: app?.appliedAt || app?.createdAt || '',
           status: app?.status || 'New',
           source: app?.source || 'JobNest Portal',
-          resumeUrl: c.resumeUrl || app?.resumeUrl || '',
-          lastActivity: app?.updatedAt || app?.appliedAt || c.updatedAt || c.createdAt || '',
+          resumeUrl: isUnlocked ? c.resumeUrl || app?.resumeUrl || '' : '',
+          lastActivity: ts.lastActiveAt,
+          registeredAt: ts.registeredAt,
+          profileUpdatedAt: ts.profileUpdatedAt,
+          lastActiveAt: ts.lastActiveAt,
+          isDormant: ts.isDormant,
           isGlobal: true,
+          isUnlocked,
         };
       });
 
@@ -1826,33 +1871,114 @@ export function createCompanyRouter({
 
     const stats = {
       total: merged.length,
-      active: merged.filter((c) => !['Archived', 'Rejected'].includes(c.status)).length,
+      active: merged.filter((c) => !['Archived', 'Rejected'].includes(c.status) && !c.isDormant).length,
       new: merged.filter((c) => !c.status || c.status === 'New' || c.status === 'Applied').length,
       shortlisted: merged.filter((c) => c.status === 'Shortlisted').length,
       interview: merged.filter((c) => ['Interview Scheduled', 'Interview'].includes(c.status)).length,
       hired: merged.filter((c) => c.status === 'Hired').length,
       rejected: merged.filter((c) => c.status === 'Rejected').length,
       archived: merged.filter((c) => c.status === 'Archived').length,
+      dormant: merged.filter((c) => c.isDormant).length,
     };
 
-    const { search = '', status = 'All', location = 'All', skill = '', minExp = '', maxExp = '', source = 'All', sortBy = 'newest', page = 1, pageSize = 10 } = req.query;
+    const {
+      search = '',
+      jd = '',
+      mustHaveSkills = '',
+      niceToHaveSkills = '',
+      noticePeriod = 'All',
+      recencyDays = '',
+      recencyField = 'lastActiveAt',
+      includeInactive = 'false',
+      status = 'All',
+      location = 'All',
+      skill = '',
+      minExp = '',
+      maxExp = '',
+      source = 'All',
+      sortBy = 'newest',
+      page = 1,
+      pageSize = 10,
+    } = req.query;
+
     let filtered = [...merged];
+    let jdInsights = null;
+
+    if (String(includeInactive) !== 'true') {
+      filtered = filtered.filter((c) => !c.isDormant);
+    }
 
     if (search) {
-      const q = String(search).toLowerCase();
-      filtered = filtered.filter(
-        (c) =>
-          (c.fullName || '').toLowerCase().includes(q) ||
-          (c.email || '').toLowerCase().includes(q) ||
-          (c.phone || '').toLowerCase().includes(q) ||
-          (c.currentDesignation || '').toLowerCase().includes(q) ||
-          (c.appliedJob || '').toLowerCase().includes(q) ||
-          (c.location || '').toLowerCase().includes(q) ||
-          (c.skills || []).some((s) => String(s).toLowerCase().includes(q))
-      );
+      filtered = filtered.filter((c) => matchesBooleanQuery(buildCandidateSearchText(c), search));
     }
+
+    if (jd && String(jd).trim()) {
+      const nlp = analyzePostNLP(String(jd));
+      jdInsights = {
+        extractedSkills: nlp.skills || [],
+        extractedLocations: nlp.locations || [],
+        extractedExperience: nlp.experience || null,
+      };
+      filtered = filtered.map((c) => {
+        const match = computeJdMatch(c, jd);
+        return {
+          ...c,
+          matchScore: match.score,
+          matchedSkills: match.matchedSkills,
+          missingSkills: match.missingSkills,
+        };
+      });
+    }
+
+    if (mustHaveSkills) {
+      const mustList = String(mustHaveSkills)
+        .split(',')
+        .map((s) => s.trim().toLowerCase())
+        .filter(Boolean);
+      if (mustList.length) {
+        filtered = filtered.filter((c) => {
+          const text = buildCandidateSearchText(c);
+          return mustList.every((sk) => text.includes(sk));
+        });
+      }
+    }
+
+    if (niceToHaveSkills) {
+      const niceList = String(niceToHaveSkills)
+        .split(',')
+        .map((s) => s.trim().toLowerCase())
+        .filter(Boolean);
+      if (niceList.length) {
+        filtered = filtered.map((c) => {
+          const text = buildCandidateSearchText(c);
+          const niceMatches = niceList.filter((sk) => text.includes(sk)).length;
+          return { ...c, niceToHaveMatches: niceMatches };
+        });
+      }
+    }
+
+    if (noticePeriod && noticePeriod !== 'All') {
+      const np = String(noticePeriod).toLowerCase();
+      filtered = filtered.filter((c) => String(c.noticePeriod || '').toLowerCase().includes(np));
+    }
+
+    if (recencyDays && Number(recencyDays) > 0) {
+      const cutoffMs = Date.now() - Number(recencyDays) * 24 * 60 * 60 * 1000;
+      const field = ['registeredAt', 'profileUpdatedAt', 'lastActiveAt'].includes(recencyField)
+        ? recencyField
+        : 'lastActiveAt';
+      filtered = filtered.filter((c) => {
+        const tsVal = c[field] || c.lastActivity || c.createdAt;
+        if (!tsVal) return false;
+        return new Date(tsVal).getTime() >= cutoffMs;
+      });
+    }
+
     if (status && status !== 'All') filtered = filtered.filter((c) => (c.status || 'New') === status);
-    if (location && location !== 'All') filtered = filtered.filter((c) => (c.location || '') === location);
+    if (location && location !== 'All') {
+      const locQ = String(location).toLowerCase();
+      filtered = filtered.filter((c) => String(c.location || '').toLowerCase().includes(locQ));
+    }
     if (skill) {
       const sq = String(skill).toLowerCase();
       filtered = filtered.filter((c) => (c.skills || []).some((s) => String(s).toLowerCase().includes(sq)));
@@ -1861,21 +1987,188 @@ export function createCompanyRouter({
     if (maxExp !== '') filtered = filtered.filter((c) => (Number(c.totalExperience) || 0) <= Number(maxExp));
     if (source && source !== 'All') filtered = filtered.filter((c) => (c.source || 'JobNest Portal') === source);
 
-    if (sortBy === 'alphabetical') {
+    if (jd && String(jd).trim() && sortBy === 'newest') {
+      filtered.sort((a, b) => {
+        const diff = (Number(b.matchScore) || 0) - (Number(a.matchScore) || 0);
+        if (diff !== 0) return diff;
+        return (Number(b.niceToHaveMatches) || 0) - (Number(a.niceToHaveMatches) || 0);
+      });
+    } else if (sortBy === 'match') {
+      filtered.sort((a, b) => {
+        const diff = (Number(b.matchScore) || 0) - (Number(a.matchScore) || 0);
+        if (diff !== 0) return diff;
+        return (Number(b.niceToHaveMatches) || 0) - (Number(a.niceToHaveMatches) || 0);
+      });
+    } else if (sortBy === 'alphabetical') {
       filtered.sort((a, b) => (a.fullName || '').localeCompare(b.fullName || ''));
     } else if (sortBy === 'experience') {
       filtered.sort((a, b) => (Number(b.totalExperience) || 0) - (Number(a.totalExperience) || 0));
     } else if (sortBy === 'lastActivity') {
       filtered.sort((a, b) => new Date(b.lastActivity || 0) - new Date(a.lastActivity || 0));
     } else {
-      filtered.sort((a, b) => new Date(b.createdAt || b.appliedDate || 0) - new Date(a.createdAt || a.appliedDate || 0));
+      filtered.sort((a, b) => {
+        if (Boolean(a.isDormant) !== Boolean(b.isDormant)) return a.isDormant ? 1 : -1;
+        const niceDiff = (Number(b.niceToHaveMatches) || 0) - (Number(a.niceToHaveMatches) || 0);
+        if (niceDiff !== 0) return niceDiff;
+        return new Date(b.createdAt || b.appliedDate || 0) - new Date(a.createdAt || a.appliedDate || 0);
+      });
     }
 
     const p = Math.max(1, Number(page) || 1);
     const ps = Math.max(1, Math.min(100, Number(pageSize) || 10));
     const paged = filtered.slice((p - 1) * ps, p * ps);
 
-    res.json({ candidates: paged, total: filtered.length, stats, page: p, pageSize: ps });
+    res.json({
+      candidates: paged,
+      total: filtered.length,
+      stats,
+      page: p,
+      pageSize: ps,
+      credits: creditsBalance,
+      jdInsights,
+    });
+  });
+
+  // Credit balance & ledger
+  router.get('/credits', requireCompanyAuth, (req, res) => {
+    const db = ensureCompanyCollections(readDb());
+    db.companyCreditLedger ||= [];
+    const company = db.companies.find((c) => c.id === req.companyId);
+    const ledger = db.companyCreditLedger
+      .filter((entry) => entry.companyId === req.companyId)
+      .slice(-50)
+      .reverse();
+    res.json({
+      credits: Number(company?.subscription?.credits ?? 0),
+      plan: company?.subscription?.plan || 'Starter',
+      ledger,
+    });
+  });
+
+  // Top up sourcing credits (Company Owner / Admin / HR Manager)
+  router.post('/credits/topup', requireCompanyAuth, (req, res) => {
+    const role = req.companyUser?.role || '';
+    if (!['Company Owner', 'Company Admin', 'HR Manager'].includes(role)) {
+      return res.status(403).json({ error: 'Only Company Owner, Admin, or HR Manager can add credits.' });
+    }
+    const amount = Math.floor(Number(req.body?.amount) || 0);
+    if (amount < 1 || amount > 1000) {
+      return res.status(400).json({ error: 'Credit top-up amount must be between 1 and 1000.' });
+    }
+    const db = ensureCompanyCollections(readDb());
+    db.companyCreditLedger ||= [];
+    db.companyAuditLogs ||= [];
+    const company = db.companies.find((c) => c.id === req.companyId);
+    if (!company) return res.status(404).json({ error: 'Company account not found.' });
+
+    company.subscription ||= { plan: 'Starter', status: 'Active', credits: 0 };
+    const prev = Number(company.subscription.credits ?? 0);
+    company.subscription.credits = prev + amount;
+    const now = new Date().toISOString();
+    const entry = {
+      id: `crd-${crypto.randomBytes(6).toString('hex')}`,
+      companyId: req.companyId,
+      type: 'CREDIT',
+      amount,
+      balanceAfter: company.subscription.credits,
+      reason: String(req.body?.reason || `Credit pack top-up (+${amount} credits)`).slice(0, 120),
+      actor: req.companyUser?.fullName || req.companyUser?.email || 'Admin',
+      createdAt: now,
+    };
+    db.companyCreditLedger.push(entry);
+    db.companyAuditLogs.push({
+      id: `aud-${crypto.randomBytes(6).toString('hex')}`,
+      companyId: req.companyId,
+      action: 'CREDITS_TOPUP',
+      details: `Added ${amount} sourcing credits (${prev} → ${company.subscription.credits})`,
+      timestamp: now,
+    });
+    writeDb(db);
+
+    res.json({
+      credits: company.subscription.credits,
+      entry,
+    });
+  });
+
+  // Unlock a global candidate's contact details & resume (costs 1 credit, idempotent)
+  router.post('/candidates/:id/unlock', requireCompanyAuth, (req, res) => {
+    const db = ensureCompanyCollections(readDb());
+    db.companyCreditLedger ||= [];
+    db.companyUnlockedCandidates ||= [];
+    const candidateId = req.params.id;
+    const company = db.companies.find((c) => c.id === req.companyId);
+    if (!company) return res.status(404).json({ error: 'Company account not found.' });
+
+    const candidate = (db.candidates || []).find((c) => c.id === candidateId);
+    if (!candidate) {
+      return res.status(404).json({ error: 'Candidate not found.' });
+    }
+
+    const alreadyUnlocked = db.companyUnlockedCandidates.some(
+      (u) => u.companyId === req.companyId && u.candidateId === candidateId
+    );
+    company.subscription ||= { plan: 'Starter', status: 'Active', credits: 10 };
+
+    if (!alreadyUnlocked) {
+      const currentCredits = Number(company.subscription.credits ?? 0);
+      if (currentCredits < 1) {
+        return res.status(402).json({
+          error: 'Insufficient sourcing credits. Please upgrade or top up your plan to unlock contacts.',
+          credits: currentCredits,
+        });
+      }
+      company.subscription.credits = currentCredits - 1;
+      const now = new Date().toISOString();
+      db.companyUnlockedCandidates.push({
+        id: `unl-${crypto.randomBytes(6).toString('hex')}`,
+        companyId: req.companyId,
+        candidateId,
+        unlockedBy: req.companyUser?.fullName || req.companyUser?.email || 'Recruiter',
+        unlockedAt: now,
+      });
+      db.companyCreditLedger.push({
+        id: `crd-${crypto.randomBytes(6).toString('hex')}`,
+        companyId: req.companyId,
+        type: 'DEBIT',
+        amount: -1,
+        balanceAfter: company.subscription.credits,
+        reason: `Unlocked contact: ${candidate.fullName}`,
+        candidateId,
+        actor: req.companyUser?.fullName || req.companyUser?.email || 'Recruiter',
+        createdAt: now,
+      });
+      db.companyAuditLogs ||= [];
+      db.companyAuditLogs.push({
+        id: `aud-${crypto.randomBytes(6).toString('hex')}`,
+        companyId: req.companyId,
+        action: 'CANDIDATE_CONTACT_UNLOCKED',
+        details: `Unlocked ${candidate.fullName} (1 credit used, ${company.subscription.credits} left)`,
+        timestamp: now,
+      });
+      writeDb(db);
+    }
+
+    const ts = getCandidateTimestamps(candidate);
+    res.json({
+      credits: Number(company.subscription.credits ?? 0),
+      alreadyUnlocked,
+      candidate: {
+        id: candidate.id,
+        fullName: candidate.fullName,
+        email: candidate.email || '',
+        phone: candidate.phone || '',
+        location: candidate.location || 'India',
+        currentDesignation: candidate.currentDesignation || 'Candidate',
+        totalExperience: Number(candidate.totalExperience) || 0,
+        skills: candidate.skills || [],
+        resumeUrl: candidate.resumeUrl || '',
+        ...ts,
+        lastActivity: ts.lastActiveAt,
+        isGlobal: true,
+        isUnlocked: true,
+      },
+    });
   });
 
   router.get('/candidates/monitoring', requireCompanyAuth, (req, res) => {

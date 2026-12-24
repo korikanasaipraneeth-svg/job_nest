@@ -20,26 +20,20 @@ export default function CandidateVerifyEmail() {
   useEffect(() => {
     if (!token || verifiedTokenRef.current === token) return;
     verifiedTokenRef.current = token;
-    let active = true;
     (async () => {
       try {
         const res = await apiFetch('/api/candidate/verify-email', {
           method: 'POST',
           body: JSON.stringify({ token }),
         });
-        if (!active) return;
         completeVerificationLogin(res.token, res.candidate);
         setStatus('verified');
         setMessage('Your email has been verified! Redirecting to onboarding...');
       } catch (err) {
-        if (!active) return;
         setStatus('error');
         setMessage(err.message || 'Verification link is invalid or expired.');
       }
     })();
-    return () => {
-      active = false;
-    };
   }, [token]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleResend = async () => {

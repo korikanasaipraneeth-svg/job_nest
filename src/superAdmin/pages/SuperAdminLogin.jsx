@@ -51,7 +51,7 @@ export default function SuperAdminLogin() {
             <label className="cp-label" htmlFor="sa-email">Official Admin Email</label>
             <div className="cp-input-wrap">
               <Mail size={16} className="cp-input-icon" />
-              <input id="sa-email" type="email" className="cp-input has-icon" placeholder="admin@jobnest.in" value={email} onChange={(e) => setEmail(e.target.value)} />
+              <input id="sa-email" type="email" autoComplete="email" className="cp-input has-icon" placeholder="admin@jobnest.in" value={email} onChange={(e) => setEmail(e.target.value)} />
             </div>
           </div>
 
@@ -64,7 +64,7 @@ export default function SuperAdminLogin() {
             </div>
             <div className="cp-input-wrap">
               <Lock size={16} className="cp-input-icon" />
-              <input id="sa-pass" type={showPassword ? 'text' : 'password'} autoComplete="current-password" className="cp-input has-icon has-right-btn" value={password} onChange={(e) => setPassword(e.target.value)} />
+              <input id="sa-pass" type={showPassword ? 'text' : 'password'} autoComplete="current-password" placeholder="Enter your password" className="cp-input has-icon has-right-btn" value={password} onChange={(e) => setPassword(e.target.value)} />
               <button
                 type="button"
                 className="cp-input-right-btn"
