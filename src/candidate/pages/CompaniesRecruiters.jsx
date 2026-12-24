@@ -8,6 +8,7 @@ import {
   Search,
 } from 'lucide-react';
 import { useCandidateAuth } from '../context/CandidateAuthContext';
+import { getCompanyLogo } from '../../utils/companyLogos';
 
 const BRAND_COLORS = {
   infosys: { bg: '#007CC3', color: '#FFFFFF', label: 'IN' },
@@ -246,7 +247,8 @@ export default function CompaniesRecruiters() {
               openJobsByCompany[String(comp.name || '').toLowerCase()] ??
               comp.openJobs ??
               0;
-            const logoUrl = comp.logoUrl || comp.logo || '';
+            const brandLogo = getCompanyLogo(comp.name);
+            const logoUrl = comp.logoUrl || comp.logo || brandLogo?.logo || '';
             return (
               <div
                 key={comp.id}
@@ -262,11 +264,31 @@ export default function CompaniesRecruiters() {
               >
                 <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
                   {logoUrl ? (
-                    <img
-                      src={logoUrl}
-                      alt={comp.name}
-                      style={{ width: 46, height: 46, borderRadius: 12, objectFit: 'contain', background: '#F8FAFC', flexShrink: 0 }}
-                    />
+                    <div
+                      style={{
+                        width: 62,
+                        height: 46,
+                        padding: '6px 8px',
+                        borderRadius: 12,
+                        background: '#FFFFFF',
+                        border: '1px solid var(--cp-border)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        flexShrink: 0,
+                      }}
+                    >
+                      <img
+                        src={logoUrl}
+                        alt={comp.name}
+                        style={{
+                          maxWidth: '100%',
+                          maxHeight: '100%',
+                          objectFit: 'contain',
+                          borderRadius: brandLogo?.rounded ? 4 : 0,
+                        }}
+                      />
+                    </div>
                   ) : (
                     <div
                       style={{

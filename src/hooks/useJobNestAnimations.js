@@ -41,11 +41,7 @@ export function useJobNestAnimations() {
 
       if (navbarWrapper) {
         navbarWrapper.style.setProperty('--scroll-progress', `${progress * 100}%`);
-        if (currentScrollY > 120 && currentScrollY > lastScrollY) {
-          navbarWrapper.classList.add('navbar-hidden');
-        } else {
-          navbarWrapper.classList.remove('navbar-hidden');
-        }
+        navbarWrapper.classList.remove('navbar-hidden');
         if (currentScrollY > 24) {
           navbarWrapper.classList.add('navbar-scrolled');
         } else {
@@ -58,7 +54,10 @@ export function useJobNestAnimations() {
     window.addEventListener('scroll', handleScroll, { passive: true });
 
     // 3. GSAP Context for clean React 19 cleanup
+    // Skip below-the-fold opacity:0 reveals on mobile so sections are never stuck hidden
+    const isMobile = window.innerWidth <= 768;
     const ctx = gsap.context(() => {
+      if (isMobile) return;
       const has = (sel) => document.querySelectorAll(sel).length > 0;
 
       // Hero entrance timeline (only animate elements currently mounted)

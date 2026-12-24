@@ -135,6 +135,8 @@ export default function CompanyDashboard() {
         <form
           onSubmit={handleTalentSearch}
           style={{
+            position: 'relative',
+            zIndex: 20,
             display: 'flex',
             flexWrap: 'wrap',
             alignItems: 'center',

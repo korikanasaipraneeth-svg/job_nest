@@ -17,12 +17,15 @@
 .navbar-wrapper {
   max-width: 1200px;
   margin: 0 auto 36px;
-  position: relative;
-  z-index: 50;
+  position: sticky;
+  top: 14px;
+  z-index: 60;
 }
 
 .navbar {
-  background: var(--white);
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   border: 1px solid var(--light-border);
   border-radius: 9999px;
   padding: 10px 14px 10px 20px;
@@ -30,7 +33,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  box-shadow: 0 4px 20px rgba(23, 27, 58, 0.04);
+  box-shadow: 0 6px 24px rgba(23, 27, 58, 0.08);
 }
 
 .nav-logo {
@@ -258,6 +261,8 @@
 
 /* Search Bar */
 .search-bar {
+  position: relative;
+  z-index: 30;
   background: var(--white);
   border: 1px solid var(--light-border);
   border-radius: 9999px;
@@ -346,6 +351,8 @@
 
 /* Popular Searches */
 .popular-searches {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -1560,6 +1567,10 @@
   padding: 48px 24px 28px;
 }
 
+.site-footer-fullbleed {
+  margin: 0 -24px;
+}
+
 .footer-inner {
   max-width: 1200px;
   margin: 0 auto;
@@ -1711,7 +1722,7 @@
   align-items: center;
   gap: 12px;
   width: max-content;
-  animation: marquee-ltr 20s linear infinite;
+  animation: marquee-ltr 28s linear infinite;
 }
 
 .footer-partners-viewport:hover .footer-partners-track {
@@ -1720,11 +1731,12 @@
 
 .footer-partner-card {
   background: var(--white);
+  color: #17152B;
   border: none;
   border-radius: 10px;
-  padding: 10px 18px;
-  min-width: 118px;
-  height: 46px;
+  padding: 8px 18px;
+  min-width: 132px;
+  height: 50px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1733,6 +1745,12 @@
   cursor: pointer;
   white-space: nowrap;
   flex-shrink: 0;
+  transition: transform 0.15s ease, color 0.15s ease;
+}
+
+.footer-partner-card:hover {
+  color: var(--primary-purple);
+  transform: translateY(-1px);
 }
 
 .footer-bottom-bar {
@@ -1901,6 +1919,10 @@
     grid-template-columns: repeat(2, 1fr);
   }
 
+  .trending-jobs-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
   .why-comparison {
     grid-template-columns: 1fr;
     gap: 28px;
@@ -1923,30 +1945,49 @@
     grid-template-columns: 1fr;
   }
 
+  .trending-jobs-grid {
+    grid-template-columns: 1fr;
+  }
+
   .trending-title {
     font-size: 30px;
   }
   .jobnest-page {
-    padding: 14px 16px 28px;
+    padding: 14px 16px 0;
+  }
+
+  .site-footer {
+    margin: 0 -16px;
+    padding: 36px 16px 24px;
+  }
+
+  .site-footer-fullbleed {
+    margin: 0 -16px;
   }
 
   .hero-title {
-    font-size: 33px;
+    font-size: 32px;
   }
 
   .search-bar {
     flex-direction: column;
     align-items: stretch;
     border-radius: 18px;
-    padding: 12px;
-    gap: 10px;
+    padding: 12px 14px;
+    gap: 4px;
   }
 
+  .search-bar > div,
   .search-field {
-    padding: 6px 4px;
+    flex: 0 0 auto !important;
+    width: 100%;
+    min-height: 40px;
+    padding: 8px 2px;
     border-bottom: 1px solid var(--light-border);
+    box-sizing: border-box;
   }
 
+  .search-bar > div:last-of-type,
   .search-field:last-of-type {
     border-bottom: none;
   }
@@ -1958,30 +1999,21 @@
   .btn-search-jobs {
     width: 100%;
     justify-content: center;
+    margin-top: 6px;
   }
 
-  .float-card-opportunity {
-    top: 8px;
-    left: 0;
-    padding: 8px 10px;
+  .tech-bubbles-row {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 12px;
   }
 
-  .float-card-submitted {
-    top: 90px;
-    right: 0;
-    padding: 8px 10px;
-  }
-
-  .float-card-career {
-    bottom: 8px;
-    right: 0;
-    padding: 8px 10px;
+  .trusted-carousel {
+    gap: 8px;
   }
 
   .trusted-logos-row {
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 14px 20px;
+    overflow: hidden;
   }
 
   .path-card {

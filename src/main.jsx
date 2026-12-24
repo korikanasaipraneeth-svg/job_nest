@@ -15,6 +15,8 @@ import FaqsPage from './pages/FaqsPage.jsx';
 import RecruiterIndiaPage from './pages/RecruiterIndiaPage.jsx';
 import TrendingBlogsPage from './pages/TrendingBlogsPage.jsx';
 import TrendingJobsPage from './pages/TrendingJobsPage.jsx';
+import PublicJobsPage from './pages/PublicJobsPage.jsx';
+import PublicJobDetailPage from './pages/PublicJobDetailPage.jsx';
 import CompaniesPage from './pages/CompaniesPage.jsx';
 import LegalPage from './pages/LegalPage.jsx';
 import { CandidateAuthProvider } from './candidate/context/CandidateAuthContext.jsx';
@@ -113,6 +115,8 @@ createRoot(document.getElementById('root')).render(
             <Route path="/recruiter-india" element={<RecruiterIndiaPage />} />
             <Route path="/trending-blogs" element={<TrendingBlogsPage />} />
             <Route path="/trending-jobs" element={<TrendingJobsPage />} />
+            <Route path="/jobs" element={<PublicJobsPage />} />
+            <Route path="/jobs/:jobId" element={<PublicJobDetailPage />} />
             <Route path="/companies" element={<CompaniesPage />} />
             <Route path="/legal/:doc" element={<LegalPage />} />
 

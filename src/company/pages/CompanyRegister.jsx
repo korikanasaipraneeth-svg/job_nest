@@ -3,11 +3,12 @@ import { Link, useNavigate } from 'react-router-dom';
 import { AlertCircle, CheckCircle2, Loader2 } from 'lucide-react';
 import { useCompanyAuth } from '../context/CompanyAuthContext';
 import AuthLayout from '../../components/AuthLayout';
+import GoogleSignInButton from '../../components/GoogleSignInButton';
 import '../../candidate/candidate.css';
 
 export default function CompanyRegister() {
   const navigate = useNavigate();
-  const { apiFetch } = useCompanyAuth();
+  const { apiFetch, googleLogin } = useCompanyAuth();
 
   const [form, setForm] = useState({
     companyName: '',
@@ -95,6 +96,15 @@ export default function CompanyRegister() {
     );
   }
 
+  const handleGoogleCredential = async (credential) => {
+    const data = await googleLogin(credential);
+    if (!data.company?.setupCompleted) {
+      navigate('/company/setup', { replace: true });
+    } else {
+      navigate('/company/dashboard', { replace: true });
+    }
+  };
+
   return (
     <AuthLayout
       role="employer"
@@ -102,6 +112,8 @@ export default function CompanyRegister() {
       title="Register Company ✨"
       subtitle="Create an employer account to post jobs, manage your hiring team, and screen candidates."
     >
+
+        <GoogleSignInButton onCredential={handleGoogleCredential} label="Sign up with Google" />
 
         {error && (
           <div className="cp-alert cp-alert-error">

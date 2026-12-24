@@ -3,11 +3,12 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Mail, Lock, Eye, EyeOff, AlertCircle, Loader2, ArrowRight } from 'lucide-react';
 import { useCompanyAuth } from '../context/CompanyAuthContext';
 import AuthLayout from '../../components/AuthLayout';
+import GoogleSignInButton from '../../components/GoogleSignInButton';
 import '../../candidate/candidate.css';
 
 export default function CompanyLogin() {
   const navigate = useNavigate();
-  const { login } = useCompanyAuth();
+  const { login, googleLogin } = useCompanyAuth();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -43,6 +44,15 @@ export default function CompanyLogin() {
     }
   };
 
+  const handleGoogleCredential = async (credential) => {
+    const data = await googleLogin(credential);
+    if (!data.company?.setupCompleted) {
+      navigate('/company/setup', { replace: true });
+    } else {
+      navigate('/company/dashboard', { replace: true });
+    }
+  };
+
   return (
     <AuthLayout
       role="employer"
@@ -50,6 +60,8 @@ export default function CompanyLogin() {
       title="Welcome Back 👋"
       subtitle="Sign in to your JobNest Employer account to manage job postings and hiring pipelines."
     >
+
+        <GoogleSignInButton onCredential={handleGoogleCredential} label="Continue with Google" />
 
         {error && (
           <div className="cp-alert cp-alert-error" role="alert">

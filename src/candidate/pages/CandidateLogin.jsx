@@ -1,13 +1,17 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Mail, Lock, Eye, EyeOff, AlertCircle, Loader2, ArrowRight } from 'lucide-react';
 import { useCandidateAuth } from '../context/CandidateAuthContext';
 import AuthLayout from '../../components/AuthLayout';
+import GoogleSignInButton from '../../components/GoogleSignInButton';
 import '../candidate.css';
 
 export default function CandidateLogin() {
   const navigate = useNavigate();
-  const { login } = useCandidateAuth();
+  const [searchParams] = useSearchParams();
+  const { login, googleLogin } = useCandidateAuth();
+  const rawNext = searchParams.get('next') || '';
+  const safeNext = rawNext.startsWith('/') && !rawNext.startsWith('//') ? rawNext : '';
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -39,7 +43,7 @@ export default function CandidateLogin() {
       if (!candidate.onboardingCompleted) {
         navigate('/candidate/onboarding', { replace: true });
       } else {
-        navigate('/candidate/dashboard', { replace: true });
+        navigate(safeNext || '/candidate/dashboard', { replace: true });
       }
     } catch (err) {
       setServerError(err.message || 'Unable to sign in.');
@@ -51,6 +55,15 @@ export default function CandidateLogin() {
     }
   };
 
+  const handleGoogleCredential = async (credential) => {
+    const candidate = await googleLogin(credential);
+    if (!candidate.onboardingCompleted) {
+      navigate('/candidate/onboarding', { replace: true });
+    } else {
+      navigate(safeNext || '/candidate/dashboard', { replace: true });
+    }
+  };
+
   return (
     <AuthLayout
       role="candidate"
@@ -58,6 +71,8 @@ export default function CandidateLogin() {
       title="Welcome Back 👋"
       subtitle="Sign in to your JobNest account to explore opportunities and manage your career."
     >
+
+        <GoogleSignInButton onCredential={handleGoogleCredential} label="Continue with Google" />
 
         {serverError && (
           <div className="cp-alert cp-alert-error" role="alert">

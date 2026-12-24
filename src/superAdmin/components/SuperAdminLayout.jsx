@@ -8,6 +8,7 @@ import {
   X,
 } from 'lucide-react';
 import { useSuperAdminAuth } from '../context/SuperAdminAuthContext';
+import SiteFooter from '../../components/SiteFooter';
 import '../../candidate/candidate.css';
 
 const PRIMARY_NAV = [
@@ -310,60 +311,9 @@ export default function SuperAdminLayout() {
         <Outlet />
       </main>
 
-      {/* MATCHING DARK FOOTER */}
-      <footer style={{ background: '#1A132F', color: '#E2E8F0', marginTop: 40 }}>
-        <div
-          style={{
-            maxWidth: 1280,
-            margin: '0 auto',
-            padding: '28px 24px 20px',
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-            gap: 24,
-            borderBottom: '1px solid rgba(255,255,255,0.08)',
-          }}
-        >
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
-              <span className="cp-brand-mark" style={{ width: 32, height: 32, fontSize: 15 }}>J</span>
-              <span style={{ fontSize: 17, fontWeight: 800, color: '#FFFFFF' }}>JobNest Admin</span>
-            </div>
-            <p style={{ fontSize: 13, color: '#94A3B8', lineHeight: 1.55, margin: 0 }}>
-              Central governance console for users, employers, job moderation, security, and platform analytics.
-            </p>
-          </div>
-          <div>
-            <h4 style={{ fontSize: 13, fontWeight: 700, color: '#FFFFFF', marginBottom: 10 }}>Core</h4>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 7, fontSize: 13 }}>
-              <NavLink to="/super-admin/dashboard" style={{ color: '#CBD5E1', textDecoration: 'none' }}>Dashboard</NavLink>
-              <NavLink to="/super-admin/analytics" style={{ color: '#CBD5E1', textDecoration: 'none' }}>Analytics</NavLink>
-              <NavLink to="/super-admin/users" style={{ color: '#CBD5E1', textDecoration: 'none' }}>Users</NavLink>
-              <NavLink to="/super-admin/companies" style={{ color: '#CBD5E1', textDecoration: 'none' }}>Companies</NavLink>
-            </div>
-          </div>
-          <div>
-            <h4 style={{ fontSize: 13, fontWeight: 700, color: '#FFFFFF', marginBottom: 10 }}>Governance</h4>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 7, fontSize: 13 }}>
-              <NavLink to="/super-admin/job-moderation" style={{ color: '#CBD5E1', textDecoration: 'none' }}>Job Moderation</NavLink>
-              <NavLink to="/super-admin/admin-management" style={{ color: '#CBD5E1', textDecoration: 'none' }}>Admins &amp; Access</NavLink>
-              <NavLink to="/super-admin/exam-proctoring" style={{ color: '#CBD5E1', textDecoration: 'none' }}>Exam Proctoring</NavLink>
-              <NavLink to="/super-admin/finance" style={{ color: '#CBD5E1', textDecoration: 'none' }}>Subscription &amp; Finance</NavLink>
-            </div>
-          </div>
-          <div>
-            <h4 style={{ fontSize: 13, fontWeight: 700, color: '#FFFFFF', marginBottom: 10 }}>System</h4>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 7, fontSize: 13 }}>
-              <NavLink to="/super-admin/security" style={{ color: '#CBD5E1', textDecoration: 'none' }}>Security &amp; Audit</NavLink>
-              <NavLink to="/super-admin/system-monitoring" style={{ color: '#CBD5E1', textDecoration: 'none' }}>System Monitoring</NavLink>
-              <NavLink to="/super-admin/settings" style={{ color: '#CBD5E1', textDecoration: 'none' }}>Platform Settings</NavLink>
-            </div>
-          </div>
-        </div>
-        <div style={{ maxWidth: 1280, margin: '0 auto', padding: '14px 24px', display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, fontSize: 12, color: '#9CA3AF' }}>
-          <span>{admin?.role || 'Super Admin'} Control Center</span>
-          <span>© 2026 JobNest &nbsp;|&nbsp; All rights reserved</span>
-        </div>
-      </footer>
+      <div style={{ marginTop: 40 }}>
+        <SiteFooter />
+      </div>
     </div>
   );
 }

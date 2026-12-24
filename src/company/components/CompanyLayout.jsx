@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { useCompanyAuth } from '../context/CompanyAuthContext';
+import SiteFooter from '../../components/SiteFooter';
 import '../../candidate/candidate.css';
 import '../company.css';
 
@@ -458,63 +459,9 @@ export default function CompanyLayout() {
         <Outlet />
       </main>
 
-      {/* MATCHING EMPLOYER FOOTER */}
-      <footer style={{ background: '#1A132F', color: '#E2E8F0', marginTop: 40 }}>
-        <div
-          style={{
-            maxWidth: 1280,
-            margin: '0 auto',
-            padding: '32px 24px 24px',
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-            gap: 24,
-            borderBottom: '1px solid rgba(255,255,255,0.08)',
-          }}
-        >
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
-              <span className="cp-brand-mark" style={{ width: 32, height: 32, fontSize: 15 }}>J</span>
-              <span style={{ fontSize: 17, fontWeight: 800, color: '#FFFFFF' }}>JobNest Recruiter</span>
-            </div>
-            <p style={{ fontSize: 13, color: '#94A3B8', lineHeight: 1.55, margin: 0 }}>
-              Source verified talent with AI JD matching, manage hiring pipelines, and close roles faster.
-            </p>
-          </div>
-          <div>
-            <h4 style={{ fontSize: 13, fontWeight: 700, color: '#FFFFFF', marginBottom: 10 }}>Hiring Suite</h4>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 7, fontSize: 13 }}>
-              <NavLink to="/company/jobs" style={{ color: '#CBD5E1', textDecoration: 'none' }}>Job Management</NavLink>
-              <NavLink to="/company/candidates" style={{ color: '#CBD5E1', textDecoration: 'none' }}>Talent Search</NavLink>
-              <NavLink to="/company/applications" style={{ color: '#CBD5E1', textDecoration: 'none' }}>Applications</NavLink>
-              <NavLink to="/company/recruitment-pipeline" style={{ color: '#CBD5E1', textDecoration: 'none' }}>Recruitment Pipeline</NavLink>
-            </div>
-          </div>
-          <div>
-            <h4 style={{ fontSize: 13, fontWeight: 700, color: '#FFFFFF', marginBottom: 10 }}>Organization</h4>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 7, fontSize: 13 }}>
-              <NavLink to="/company/profile" style={{ color: '#CBD5E1', textDecoration: 'none' }}>Company Profile</NavLink>
-              <NavLink to="/company/team" style={{ color: '#CBD5E1', textDecoration: 'none' }}>Team &amp; Access</NavLink>
-              <NavLink to="/company/job-analytics" style={{ color: '#CBD5E1', textDecoration: 'none' }}>Job Analytics</NavLink>
-              <NavLink to="/company/settings" style={{ color: '#CBD5E1', textDecoration: 'none' }}>Billing &amp; Settings</NavLink>
-            </div>
-          </div>
-          <div>
-            <h4 style={{ fontSize: 13, fontWeight: 700, color: '#FFFFFF', marginBottom: 10 }}>Support</h4>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 7, fontSize: 13 }}>
-              <NavLink to="/contact-us" style={{ color: '#CBD5E1', textDecoration: 'none' }}>Contact Support</NavLink>
-              <NavLink to="/fraud-alert" style={{ color: '#FDE68A', textDecoration: 'none' }}>Security &amp; Fraud</NavLink>
-              <NavLink to="/faqs" style={{ color: '#CBD5E1', textDecoration: 'none' }}>Employer FAQs</NavLink>
-            </div>
-          </div>
-        </div>
-        <div style={{ maxWidth: 1280, margin: '0 auto', padding: '14px 24px', display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, fontSize: 12, color: '#9CA3AF' }}>
-          <div style={{ display: 'flex', gap: 14 }}>
-            <NavLink to="/legal/privacy" style={{ color: '#9CA3AF', textDecoration: 'none' }}>Privacy Policy</NavLink>
-            <NavLink to="/legal/terms" style={{ color: '#9CA3AF', textDecoration: 'none' }}>Terms of Use</NavLink>
-          </div>
-          <div>© 2026 JobNest Employer &nbsp;|&nbsp; All rights reserved</div>
-        </div>
-      </footer>
+      <div style={{ marginTop: 40 }}>
+        <SiteFooter />
+      </div>
     </div>
   );
 }

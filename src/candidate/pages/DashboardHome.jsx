@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { useCandidateAuth } from '../context/CandidateAuthContext';
 import { LocationDropdown, ExperienceDropdown } from '../../components/ui/SearchDropdowns';
+import { getCompanyLogo } from '../../utils/companyLogos';
 
 export default function DashboardHome() {
   const { candidate, apiFetch } = useCandidateAuth();
@@ -173,6 +174,8 @@ export default function DashboardHome() {
         <form
           onSubmit={handleDashboardSearch}
           style={{
+            position: 'relative',
+            zIndex: 20,
             display: 'flex',
             flexWrap: 'wrap',
             alignItems: 'center',
@@ -558,21 +561,26 @@ export default function DashboardHome() {
               >
                 {displayCompanies.map((comp) => {
                   const brand = getBrandStyle(comp.name);
+                  const brandLogo = getCompanyLogo(comp.name);
+                  const resolvedLogo = comp.logoUrl || brandLogo?.logo || '';
                   return (
                     <button
                       key={comp.id}
                       type="button"
                       onClick={() => navigate(`/candidate/jobs?q=${encodeURIComponent(comp.name)}`)}
+                      title={comp.name}
                       style={{
                         flex: '0 0 auto',
-                        minWidth: 162,
-                        padding: '12px 16px',
+                        minWidth: 152,
+                        height: 54,
+                        padding: '10px 18px',
                         borderRadius: 12,
                         background: '#FFFFFF',
                         border: '1px solid var(--cp-border)',
                         boxShadow: '0 2px 8px rgba(15, 23, 42, 0.04)',
                         display: 'inline-flex',
                         alignItems: 'center',
+                        justifyContent: 'center',
                         gap: 10,
                         fontSize: 14,
                         fontWeight: 700,
@@ -581,32 +589,42 @@ export default function DashboardHome() {
                         whiteSpace: 'nowrap',
                       }}
                     >
-                      {comp.logoUrl ? (
+                      {resolvedLogo ? (
                         <img
-                          src={comp.logoUrl}
+                          src={resolvedLogo}
                           alt={comp.name}
-                          style={{ width: 30, height: 30, borderRadius: 8, objectFit: 'contain', background: '#F8FAFC', flexShrink: 0 }}
+                          style={{
+                            height: brandLogo?.height || 26,
+                            width: 'auto',
+                            maxWidth: 118,
+                            objectFit: 'contain',
+                            borderRadius: brandLogo?.rounded ? 6 : 0,
+                            flexShrink: 0,
+                            display: 'block',
+                          }}
                         />
                       ) : (
-                        <span
-                          style={{
-                            width: 30,
-                            height: 30,
-                            borderRadius: 8,
-                            background: brand.bg,
-                            color: brand.color,
-                            fontSize: brand.label.length > 2 ? 10 : 12,
-                            fontWeight: 800,
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            flexShrink: 0,
-                          }}
-                        >
-                          {brand.label}
-                        </span>
+                        <>
+                          <span
+                            style={{
+                              width: 30,
+                              height: 30,
+                              borderRadius: 8,
+                              background: brand.bg,
+                              color: brand.color,
+                              fontSize: brand.label.length > 2 ? 10 : 12,
+                              fontWeight: 800,
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              flexShrink: 0,
+                            }}
+                          >
+                            {brand.label}
+                          </span>
+                          <span>{comp.name}</span>
+                        </>
                       )}
-                      <span>{comp.name}</span>
                     </button>
                   );
                 })}

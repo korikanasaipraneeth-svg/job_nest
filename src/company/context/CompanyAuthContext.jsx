@@ -113,6 +113,17 @@ export function CompanyAuthProvider({ children }) {
     return data;
   };
 
+  const googleLogin = async (credential) => {
+    const data = await apiFetch('/api/company/google-auth', {
+      method: 'POST',
+      body: JSON.stringify({ credential }),
+    });
+    saveToken(data.token, true);
+    setUser(data.user);
+    setCompany(data.company);
+    return data;
+  };
+
   const completeVerificationLogin = useCallback((newToken, usr, comp) => {
     saveToken(newToken, true);
     setUser(usr);
@@ -135,6 +146,7 @@ export function CompanyAuthProvider({ children }) {
         loading,
         isAuthenticated: Boolean(token && user && company),
         login,
+        googleLogin,
         logout,
         refreshCompany,
         completeVerificationLogin,

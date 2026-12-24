@@ -58,6 +58,8 @@ import { TypewriterText } from './components/TypewriterText';
 import { useJobNestAnimations } from './hooks/useJobNestAnimations';
 import PopupAdModal from './components/PopupAdModal';
 import { LocationDropdown, ExperienceDropdown } from './components/ui/SearchDropdowns';
+import SiteFooter from './components/SiteFooter';
+import { getCompanyLogo } from './utils/companyLogos';
 import './App.css';
 
 const POPULAR_SEARCHES = [
@@ -174,7 +176,7 @@ export default function App() {
     if (locationQuery.trim()) params.set('loc', locationQuery.trim());
     if (experience) params.set('exp', experience);
     const qs = params.toString();
-    navigate(qs ? `/candidate/jobs?${qs}` : '/candidate/jobs');
+    navigate(qs ? `/jobs?${qs}` : '/jobs');
   };
 
   const handlePopularClick = (term) => {
@@ -214,16 +216,7 @@ export default function App() {
 
           <ul className="nav-links">
             <li className="nav-item">
-              <button type="button" className="nav-link-btn" onClick={() => toggleDropdown('jobs')} aria-expanded={openDropdown === 'jobs'}>
-                Jobs <ChevronDown size={14} />
-              </button>
-              {openDropdown === 'jobs' && (
-                <div className="nav-dropdown">
-                  <button type="button" className="nav-dropdown-item" onClick={() => { setOpenDropdown(null); showToast('Browsing Recommended Jobs'); }}>Recommended Jobs</button>
-                  <button type="button" className="nav-dropdown-item" onClick={() => { setOpenDropdown(null); navigate('/trending-jobs'); }}>Remote &amp; Hybrid</button>
-                  <button type="button" className="nav-dropdown-item" onClick={() => { setOpenDropdown(null); navigate('/trending-jobs'); }}>Fresher Openings</button>
-                </div>
-              )}
+              <button type="button" className="nav-link-btn" onClick={() => navigate('/jobs')}>Jobs</button>
             </li>
             <li className="nav-item">
               <button type="button" className="nav-link-btn" onClick={() => navigate('/companies')}>Companies</button>
@@ -258,7 +251,7 @@ export default function App() {
 
         {mobileMenuOpen && (
           <div className="mobile-drawer">
-            <button type="button" className="mobile-drawer-link" onClick={() => { setMobileMenuOpen(false); navigate('/trending-jobs'); }}>Jobs</button>
+            <button type="button" className="mobile-drawer-link" onClick={() => { setMobileMenuOpen(false); navigate('/jobs'); }}>Jobs</button>
             <button type="button" className="mobile-drawer-link" onClick={() => { setMobileMenuOpen(false); navigate('/companies'); }}>Companies</button>
             <button type="button" className="mobile-drawer-link" onClick={() => { setMobileMenuOpen(false); navigate('/career-solutions'); }}>Services</button>
             <button type="button" className="mobile-drawer-link" onClick={() => { setMobileMenuOpen(false); navigate('/interview-prep'); }}>Resources</button>
@@ -326,16 +319,29 @@ export default function App() {
             <button type="button" className="carousel-arrow-btn" onClick={handlePrevCompanies} aria-label="Previous companies"><ChevronLeft size={16} /></button>
             <div className="trusted-logos-row">
               <div className="trusted-logos-track">
-                {[...orderedCompanies, ...orderedCompanies].map((company, idx) => (
-                  <div key={`${company.id}-${idx}`} className="company-logo-item">
-                    {company.type === 'tcs' && (<span className="company-tcs"><span style={{ color: '#6900C7', fontWeight: 800 }}>tcs</span><span className="company-tcs-sub">TATA<br />CONSULTANCY</span></span>)}
-                    {company.type === 'wipro' && (<span><span className="company-dot-purple" /> {company.name}</span>)}
-                    {company.type === 'cognizant' && (<span><span className="company-ring-teal" /> {company.name}</span>)}
-                    {company.type === 'flipkart' && (<span className="company-flipkart">{company.name}</span>)}
-                    {company.type === 'bigbasket' && (<span><span className="company-bb-badge">bb</span> {company.name}</span>)}
-                    {company.type === 'text' && <span>{company.name}</span>}
-                  </div>
-                ))}
+                {[...orderedCompanies, ...orderedCompanies].map((company, idx) => {
+                  const brandLogo = getCompanyLogo(company.id) || getCompanyLogo(company.name);
+                  return (
+                    <div key={`${company.id}-${idx}`} className="company-logo-item" title={company.name}>
+                      {brandLogo ? (
+                        <img
+                          src={brandLogo.logo}
+                          alt={company.name}
+                          style={{
+                            height: Math.max(22, (brandLogo.height || 24) + 2),
+                            width: 'auto',
+                            maxWidth: 130,
+                            objectFit: 'contain',
+                            borderRadius: brandLogo.rounded ? 6 : 0,
+                            display: 'block',
+                          }}
+                        />
+                      ) : (
+                        <span>{company.name}</span>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             </div>
             <button type="button" className="carousel-arrow-btn" onClick={handleNextCompanies} aria-label="Next companies"><ChevronRight size={16} /></button>
@@ -532,19 +538,50 @@ export default function App() {
           <h2 className="tech-connect-title">Where India&apos;s Product &amp; Tech Talent Connects</h2>
           <p className="tech-connect-sub">Discover open roles and direct hiring alerts from leading technology teams.</p>
           <div className="tech-bubbles-row">
-            {orderedTechCompanies.map((comp) => (
-              <div key={comp.id} className={`tech-bubble ${comp.bubbleClass}${selectedTechCompany?.id === comp.id ? ' active' : ''}`} onClick={() => { setSelectedTechCompany(comp); showToast(`${comp.name}: ${comp.role} (${comp.location})`); }}>
-                {comp.id === 'google' && (<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.4h6.5c-.3 1.5-1.1 2.7-2.4 3.6v3h3.8c2.2-2.1 3.6-5.1 3.6-8.7z" /><path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-3l-3.8-3c-1.1.7-2.5 1.2-4.2 1.2-3.2 0-5.9-2.2-6.9-5.1H1.2v3.1C3.2 21.2 7.3 24 12 24z" /><path fill="#FBBC05" d="M5.1 14.1c-.2-.7-.4-1.4-.4-2.1s.2-1.4.4-2.1V6.8H1.2C.4 8.4 0 10.1 0 12s.4 3.6 1.2 5.2l3.9-3.1z" /><path fill="#EA4335" d="M12 4.8c1.8 0 3.4.6 4.6 1.8l3.5-3.5C18 1.1 15.2 0 12 0 7.3 0 3.2 2.8 1.2 6.8l3.9 3.1c1-2.9 3.7-5.1 6.9-5.1z" /></svg>)}
-                {comp.id === 'amazon' && (<svg width="28" height="10" viewBox="0 0 48 14" aria-hidden="true"><path d="M4 3 C16 12, 30 12, 42 4" stroke="#FF9900" strokeWidth="2.5" fill="none" strokeLinecap="round" /><path d="M38 2 L44 4 L40 9" stroke="#FF9900" strokeWidth="2.2" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>)}
-                {comp.id === 'swiggy' && (<svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 2C8.1 2 5 5.1 5 9c0 5.2 7 13 7 13s7-7.8 7-13c0-3.9-3.1-7-7-7z" fill="#6900C7" /><circle cx="12" cy="9" r="2.5" fill="#FFFFFF" /></svg>)}
-                {comp.id === 'uber' && (<svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4" stroke="#FFFFFF" strokeWidth="2" /><rect x="9" y="9" width="6" height="6" rx="1" fill="#FFFFFF" /></svg>)}
-                {comp.id === 'zoho' && (<svg width="20" height="8" viewBox="0 0 36 12" fill="none" aria-hidden="true"><rect x="1" y="2" width="7" height="8" rx="1.5" stroke="#E42527" strokeWidth="1.6" /><rect x="10" y="2" width="7" height="8" rx="1.5" stroke="#089949" strokeWidth="1.6" /><rect x="19" y="2" width="7" height="8" rx="1.5" stroke="#226DB4" strokeWidth="1.6" /><rect x="28" y="2" width="7" height="8" rx="1.5" stroke="#F4B400" strokeWidth="1.6" /></svg>)}
-                {comp.id === 'myntra' && (<svg width="18" height="14" viewBox="0 0 24 18" fill="none" aria-hidden="true"><path d="M2 15 L6 3 L12 11 L18 3 L22 15" stroke="#007C69" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /></svg>)}
-                {comp.id === 'phonepe' && (<svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#FFFFFF" /><text x="12" y="16" textAnchor="middle" fontSize="11" fontWeight="800" fill="#6900C7">Pe</text></svg>)}
-                {comp.id === 'microsoft' && (<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="1" width="10" height="10" fill="#F25022" /><rect x="13" y="1" width="10" height="10" fill="#7FBA00" /><rect x="1" y="13" width="10" height="10" fill="#00A4EF" /><rect x="13" y="13" width="10" height="10" fill="#FFB900" /></svg>)}
-                <span>{comp.name}</span>
-              </div>
-            ))}
+            {orderedTechCompanies.map((comp) => {
+              const brandLogo = getCompanyLogo(comp.id) || getCompanyLogo(comp.name);
+              return (
+                <div
+                  key={comp.id}
+                  className={`tech-bubble ${comp.bubbleClass}${selectedTechCompany?.id === comp.id ? ' active' : ''}`}
+                  onClick={() => { setSelectedTechCompany(comp); showToast(`${comp.name}: ${comp.role} (${comp.location})`); }}
+                  title={comp.name}
+                  style={
+                    brandLogo
+                      ? {
+                          background: comp.id === 'uber' ? '#111827' : '#FFFFFF',
+                          border: comp.id === 'uber' ? '1px solid #111827' : '1px solid #EAE8F0',
+                          boxShadow: '0 8px 22px rgba(23, 21, 43, 0.08)',
+                          padding: '0 10px',
+                          overflow: 'hidden',
+                        }
+                      : undefined
+                  }
+                >
+                  {brandLogo ? (
+                    <img
+                      src={brandLogo.logo}
+                      alt={comp.name}
+                      style={{
+                        height: comp.id === 'uber' ? 16 : comp.id === 'phonepe' ? 18 : 20,
+                        width: 'auto',
+                        maxWidth: '82%',
+                        objectFit: 'contain',
+                        borderRadius: brandLogo.rounded ? 4 : 0,
+                        filter: comp.id === 'uber' ? 'invert(1)' : 'none',
+                        display: 'block',
+                      }}
+                    />
+                  ) : (
+                    <>
+                      {comp.id === 'google' && (<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.4h6.5c-.3 1.5-1.1 2.7-2.4 3.6v3h3.8c2.2-2.1 3.6-5.1 3.6-8.7z" /><path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-3l-3.8-3c-1.1.7-2.5 1.2-4.2 1.2-3.2 0-5.9-2.2-6.9-5.1H1.2v3.1C3.2 21.2 7.3 24 12 24z" /><path fill="#FBBC05" d="M5.1 14.1c-.2-.7-.4-1.4-.4-2.1s.2-1.4.4-2.1V6.8H1.2C.4 8.4 0 10.1 0 12s.4 3.6 1.2 5.2l3.9-3.1z" /><path fill="#EA4335" d="M12 4.8c1.8 0 3.4.6 4.6 1.8l3.5-3.5C18 1.1 15.2 0 12 0 7.3 0 3.2 2.8 1.2 6.8l3.9 3.1c1-2.9 3.7-5.1 6.9-5.1z" /></svg>)}
+                      {comp.id === 'microsoft' && (<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="1" width="10" height="10" fill="#F25022" /><rect x="13" y="1" width="10" height="10" fill="#7FBA00" /><rect x="1" y="13" width="10" height="10" fill="#00A4EF" /><rect x="13" y="13" width="10" height="10" fill="#FFB900" /></svg>)}
+                      <span>{comp.name}</span>
+                    </>
+                  )}
+                </div>
+              );
+            })}
           </div>
         </section>
 
@@ -602,84 +639,10 @@ export default function App() {
         </section>
       </main>
 
-      {/* SECTION 11: DARK FOOTER */}
-      <footer className="site-footer">
-        <div className="footer-inner">
-          <div className="footer-top-grid">
-            <div>
-              <button type="button" className="footer-accordion-btn" onClick={() => navigate('/trending-blogs')}>Trending Blogs <ChevronDown size={15} /></button>
-              <button type="button" className="footer-accordion-btn" onClick={() => navigate('/trending-jobs')}>Trending Jobs <ChevronDown size={15} /></button>
-            </div>
-            <div>
-              <h3 className="footer-col-title">Important Links</h3>
-              <ul className="footer-col-links">
-                {[{ label: 'Employer Home', to: '/company/login' }, { label: 'About Us', to: '/about-us' }, { label: 'Contact Us', to: '/contact-us' }, { label: 'Fraud Alert', to: '/fraud-alert' }].map((link) => (
-                  <li key={link.label}><button type="button" className="footer-link-btn" onClick={() => navigate(link.to)}>{link.label}</button></li>
-                ))}
-              </ul>
-            </div>
-            <div>
-              <h3 className="footer-col-title">Job Seekers</h3>
-              <ul className="footer-col-links">
-                {[{ label: 'Register / Login', to: '/candidate/login' }, { label: 'Job Search', to: '/candidate/jobs' }, { label: 'Create Free Job Alert', to: '/job-alerts' }, { label: 'Career Solutions', to: '/career-solutions' }, { label: 'Skill Assessments', to: '/candidate/interviews' }].map((link) => (
-                  <li key={link.label}><button type="button" className="footer-link-btn" onClick={() => navigate(link.to)}>{link.label}</button></li>
-                ))}
-              </ul>
-            </div>
-            <div>
-              <h3 className="footer-col-title">Resources</h3>
-              <ul className="footer-col-links">
-                {[{ label: 'Career Insights', to: '/career-insights' }, { label: 'Salary Guide', to: '/salary-guide' }, { label: 'Interview Prep', to: '/interview-prep' }, { label: 'FAQs', to: '/faqs' }].map((link) => (
-                  <li key={link.label}><button type="button" className="footer-link-btn" onClick={() => navigate(link.to)}>{link.label}</button></li>
-                ))}
-              </ul>
-            </div>
-            <div>
-              <h3 className="footer-col-title">Employers</h3>
-              <ul className="footer-col-links">
-                {[{ label: 'Employer Login', to: '/company/login' }, { label: 'Recruiter India', to: '/recruiter-india' }, { label: 'Post a Job', to: '/company/jobs' }, { label: 'Hiring Plans', to: '/recruiter-india' }].map((link) => (
-                  <li key={link.label}><button type="button" className="footer-link-btn" onClick={() => navigate(link.to)}>{link.label}</button></li>
-                ))}
-              </ul>
-            </div>
-          </div>
-
-          <div className="footer-mid-row">
-            <div className="footer-app-box">
-              <div>
-                <div className="footer-app-title">Get the JobNest App</div>
-                <div className="footer-app-sub">Apply on the go, get instant alerts.</div>
-              </div>
-              <button type="button" className="footer-get-app-btn" onClick={() => showToast('Opening app download...')}><Smartphone size={14} /> Get App</button>
-            </div>
-            <div className="footer-ecosystem">
-              <div className="footer-eco-header">
-                <span className="footer-eco-line" />
-                <span className="footer-eco-label">Our Ecosystem</span>
-                <span className="footer-eco-line" />
-              </div>
-              <div className="footer-partners-viewport">
-                <div className="footer-partners-track">
-                  {['Infosys', 'TCS', 'Wipro', 'Flipkart', 'Swiggy', 'Uber', 'Zoho', 'PhonePe'].map((p) => (
-                    <div key={p} className="footer-partner-card">{p}</div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div className="footer-bottom-bar">
-            <div className="footer-copy">
-              <span>&copy; {new Date().getFullYear()} JobNest. All rights reserved.</span>
-            </div>
-            <div className="footer-legal-links">
-              <button type="button" className="footer-link-btn" onClick={() => navigate('/legal/privacy')}>Privacy Policy</button>
-              <button type="button" className="footer-link-btn" onClick={() => navigate('/legal/terms')}>Terms of Use</button>
-              <button type="button" className="footer-link-btn" onClick={() => navigate('/fraud-alert')}>Fraud Alert</button>
-            </div>
-          </div>
-        </div>
-      </footer>
+      {/* SECTION 11: UNIFIED DARK FOOTER */}
+      <div className="site-footer-fullbleed">
+        <SiteFooter onGetApp={() => showToast('Opening app download...')} />
+      </div>
 
       {toastMessage && (
         <div className="toast-banner" role="status" aria-live="polite">

@@ -303,6 +303,97 @@ export function createCompanyRouter({
     res.json({ token, user: sanitizeUser(user), company });
   });
 
+  // 3B. GOOGLE SIGN-IN FOR EMPLOYERS (Requires GOOGLE_CLIENT_ID env var)
+  router.post('/google-auth', rateLimit(20, 60000), async (req, res) => {
+    const { credential } = req.body || {};
+    const googleClientId = process.env.GOOGLE_CLIENT_ID || '';
+    if (!googleClientId) {
+      return res.status(503).json({
+        error: 'Google Sign-In is not configured yet. Add GOOGLE_CLIENT_ID to your server .env file.',
+      });
+    }
+    if (!credential) {
+      return res.status(400).json({ error: 'Google credential token is required.' });
+    }
+    try {
+      const verifyRes = await fetch(
+        `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`
+      );
+      const payload = await verifyRes.json().catch(() => ({}));
+      if (!verifyRes.ok || !payload.email) {
+        return res.status(401).json({ error: 'Invalid or expired Google token.' });
+      }
+      if (payload.aud !== googleClientId) {
+        return res.status(401).json({ error: 'Google token audience mismatch.' });
+      }
+      if (String(payload.email_verified) !== 'true') {
+        return res.status(403).json({ error: 'Your Google email address is not verified.' });
+      }
+
+      const email = String(payload.email).trim().toLowerCase();
+      const db = ensureCompanyCollections(readDb());
+      let user = db.companyUsers.find((u) => u.email === email);
+      let company = user ? db.companies.find((c) => c.id === user.companyId) : null;
+
+      if (!user) {
+        const companyId = `comp-${crypto.randomUUID()}`;
+        const userId = `cu-${crypto.randomUUID()}`;
+        const domain = email.split('@')[1] || '';
+        const derivedName =
+          domain && !['gmail.com', 'yahoo.com', 'outlook.com', 'hotmail.com'].includes(domain)
+            ? domain.split('.')[0].replace(/[-_]/g, ' ').replace(/\b\w/g, (ch) => ch.toUpperCase())
+            : `${payload.name || 'My'} Company`;
+
+        company = {
+          id: companyId,
+          name: derivedName,
+          officialEmail: email,
+          industry: 'IT Services & Consulting',
+          companySize: '1-50 employees',
+          country: 'India',
+          verificationStatus: 'Pending',
+          setupCompleted: false,
+          subscription: { plan: 'Starter', credits: 10 },
+          createdAt: new Date().toISOString(),
+        };
+        user = {
+          id: userId,
+          companyId,
+          name: payload.name || email.split('@')[0],
+          email,
+          passwordHash: '',
+          authProvider: 'google',
+          avatarUrl: payload.picture || '',
+          role: 'Company Owner',
+          status: 'Active',
+          emailVerified: true,
+          createdAt: new Date().toISOString(),
+        };
+        db.companies.push(company);
+        db.companyUsers.push(user);
+        writeDb(db);
+      } else {
+        if (user.status !== 'Active') {
+          return res.status(403).json({ error: 'Your team account has been deactivated.' });
+        }
+        if (!company) return res.status(404).json({ error: 'Associated company not found.' });
+        if (company.verificationStatus === 'Suspended') {
+          return res.status(403).json({ error: 'This company account is currently suspended.' });
+        }
+        if (!user.emailVerified) {
+          user.emailVerified = true;
+          writeDb(db);
+        }
+      }
+
+      const token = signToken({ id: user.id, companyId: company.id, role: user.role, scope: 'company' });
+      res.json({ token, user: sanitizeUser(user), company });
+    } catch (err) {
+      console.error('Company Google auth error:', err);
+      res.status(502).json({ error: 'Could not verify Google sign-in right now.' });
+    }
+  });
+
   // 4. FORGOT & RESET PASSWORD
   router.post('/forgot-password', rateLimit(10, 60000), (req, res) => {
     const { email } = req.body;

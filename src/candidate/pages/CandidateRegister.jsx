@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { User, Mail, Phone, Lock, Eye, EyeOff, MapPin, AlertCircle, CheckCircle2, Loader2 } from 'lucide-react';
+import { User, Mail, Phone, Lock, Eye, EyeOff, AlertCircle, CheckCircle2, Loader2 } from 'lucide-react';
 import { useCandidateAuth } from '../context/CandidateAuthContext';
 import AuthLayout from '../../components/AuthLayout';
+import GoogleSignInButton from '../../components/GoogleSignInButton';
 import '../candidate.css';
 
 export default function CandidateRegister() {
   const navigate = useNavigate();
-  const { apiFetch } = useCandidateAuth();
+  const { apiFetch, googleLogin } = useCandidateAuth();
 
   const [form, setForm] = useState({
     fullName: '',
@@ -112,6 +113,15 @@ export default function CandidateRegister() {
     );
   }
 
+  const handleGoogleCredential = async (credential) => {
+    const candidate = await googleLogin(credential);
+    if (!candidate.onboardingCompleted) {
+      navigate('/candidate/onboarding', { replace: true });
+    } else {
+      navigate('/candidate/dashboard', { replace: true });
+    }
+  };
+
   return (
     <AuthLayout
       role="candidate"
@@ -119,6 +129,8 @@ export default function CandidateRegister() {
       title="Create Account ✨"
       subtitle="Join thousands of professionals discovering verified opportunities on JobNest."
     >
+
+        <GoogleSignInButton onCredential={handleGoogleCredential} label="Sign up with Google" />
 
         {serverError && (
           <div className="cp-alert cp-alert-error" role="alert">
@@ -234,73 +246,24 @@ export default function CandidateRegister() {
             ))}
           </div>
 
-          <div className="cp-grid-2">
-            <div className="cp-form-group">
-              <label className="cp-label" htmlFor="reg-location">Current Location (Optional)</label>
-              <div className="cp-input-wrap">
-                <MapPin size={16} className="cp-input-icon" />
-                <input
-                  id="reg-location"
-                  type="text"
-                  className="cp-input has-icon"
-                  placeholder="Bengaluru, India"
-                  value={form.location}
-                  onChange={(e) => setForm({ ...form, location: e.target.value })}
-                />
-              </div>
-            </div>
-
-            <div className="cp-form-group">
-              <label className="cp-label" htmlFor="reg-exp">Experience Level (Optional)</label>
-              <select
-                id="reg-exp"
-                className="cp-select"
-                value={form.experienceLevel}
-                onChange={(e) => setForm({ ...form, experienceLevel: e.target.value })}
-              >
-                <option value="">Select experience</option>
-                <option value="Fresher">Fresher (0-1 years)</option>
-                <option value="Junior">Junior (1-3 years)</option>
-                <option value="Mid-Level">Mid-Level (3-6 years)</option>
-                <option value="Senior">Senior (6+ years)</option>
-              </select>
-            </div>
-          </div>
-
-          <div className="cp-form-group">
-            <label className="cp-label" htmlFor="reg-interest">Career Interest (Optional)</label>
-            <input
-              id="reg-interest"
-              type="text"
-              className="cp-input"
-              placeholder="e.g., Frontend Engineering, Product Design, Data Analytics"
-              value={form.careerInterest}
-              onChange={(e) => setForm({ ...form, careerInterest: e.target.value })}
-            />
-          </div>
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 20 }}>
-            <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, cursor: 'pointer' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 18 }}>
+            <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, fontSize: 12.5, lineHeight: 1.45, color: 'var(--jn-text-secondary, #475569)', cursor: 'pointer' }}>
               <input
                 type="checkbox"
-                checked={form.agreeTerms}
-                onChange={(e) => setForm({ ...form, agreeTerms: e.target.checked })}
-                style={{ accentColor: 'var(--cp-primary)' }}
+                checked={form.agreeTerms && form.agreePrivacy}
+                onChange={(e) => setForm({ ...form, agreeTerms: e.target.checked, agreePrivacy: e.target.checked })}
+                style={{ accentColor: 'var(--cp-primary)', marginTop: 2 }}
               />
-              I agree to the Terms and Conditions *
+              <span>
+                I agree to JobNest&apos;s{' '}
+                <Link to="/legal/terms" style={{ color: 'var(--cp-primary)', fontWeight: 600 }}>Terms &amp; Conditions</Link>
+                {' '}and{' '}
+                <Link to="/legal/privacy" style={{ color: 'var(--cp-primary)', fontWeight: 600 }}>Privacy Policy</Link>.
+              </span>
             </label>
-            {errors.agreeTerms && <div className="cp-field-error">{errors.agreeTerms}</div>}
-
-            <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, cursor: 'pointer' }}>
-              <input
-                type="checkbox"
-                checked={form.agreePrivacy}
-                onChange={(e) => setForm({ ...form, agreePrivacy: e.target.checked })}
-                style={{ accentColor: 'var(--cp-primary)' }}
-              />
-              I agree to the Privacy Policy *
-            </label>
-            {errors.agreePrivacy && <div className="cp-field-error">{errors.agreePrivacy}</div>}
+            {(errors.agreeTerms || errors.agreePrivacy) && (
+              <div className="cp-field-error">Please accept the Terms &amp; Privacy Policy to continue.</div>
+            )}
           </div>
 
           <button type="submit" className="cp-btn cp-btn-primary cp-btn-full" disabled={submitting}>

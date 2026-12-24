@@ -656,6 +656,82 @@ app.post('/api/candidate/login', rateLimit(20, 60000), (req, res) => {
   });
 });
 
+// 4B. GOOGLE SIGN-IN (Requires GOOGLE_CLIENT_ID env var)
+app.post('/api/candidate/google-auth', rateLimit(20, 60000), async (req, res) => {
+  const { credential } = req.body || {};
+  const googleClientId = process.env.GOOGLE_CLIENT_ID || '';
+  if (!googleClientId) {
+    return res.status(503).json({
+      error: 'Google Sign-In is not configured yet. Add GOOGLE_CLIENT_ID to your server .env file.',
+    });
+  }
+  if (!credential) {
+    return res.status(400).json({ error: 'Google credential token is required.' });
+  }
+  try {
+    const verifyRes = await fetch(
+      `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`
+    );
+    const payload = await verifyRes.json().catch(() => ({}));
+    if (!verifyRes.ok || !payload.email) {
+      return res.status(401).json({ error: 'Invalid or expired Google token.' });
+    }
+    if (payload.aud !== googleClientId) {
+      return res.status(401).json({ error: 'Google token audience mismatch.' });
+    }
+    if (String(payload.email_verified) !== 'true') {
+      return res.status(403).json({ error: 'Your Google email address is not verified.' });
+    }
+
+    const email = String(payload.email).trim().toLowerCase();
+    const db = readDb();
+    let candidate = db.candidates.find((c) => c.email === email);
+    if (!candidate) {
+      candidate = {
+        id: `cand-${crypto.randomUUID()}`,
+        fullName: payload.name || email.split('@')[0],
+        email,
+        mobile: '',
+        passwordHash: '',
+        authProvider: 'google',
+        avatarUrl: payload.picture || '',
+        emailVerified: true,
+        onboardingCompleted: false,
+        skills: [],
+        location: '',
+        experienceLevel: '',
+        careerInterest: '',
+        createdAt: new Date().toISOString(),
+        registeredAt: new Date().toISOString(),
+        profileUpdatedAt: new Date().toISOString(),
+        lastActiveAt: new Date().toISOString(),
+      };
+      db.candidates.push(candidate);
+      writeDb(db);
+    } else if (!candidate.emailVerified) {
+      candidate.emailVerified = true;
+      if (!candidate.avatarUrl && payload.picture) candidate.avatarUrl = payload.picture;
+      candidate.lastActiveAt = new Date().toISOString();
+      writeDb(db);
+    } else {
+      candidate.lastActiveAt = new Date().toISOString();
+      writeDb(db);
+    }
+
+    const token = signToken({ id: candidate.id, role: 'candidate' });
+    res.json({
+      token,
+      candidate: {
+        ...sanitizeCandidate(candidate),
+        profileCompletion: computeProfileCompletion(candidate),
+      },
+    });
+  } catch (err) {
+    console.error('Google auth verification error:', err);
+    res.status(502).json({ error: 'Could not verify Google sign-in right now.' });
+  }
+});
+
 // 5. FORGOT PASSWORD
 app.post('/api/candidate/forgot-password', rateLimit(10, 60000), (req, res) => {
   const { email } = req.body;
@@ -851,6 +927,71 @@ app.post('/api/candidate/resumes/analyze', requireCandidateAuth, (req, res) => {
       missing.length > 0 ? `Consider incorporating relevant terms: ${missing.slice(0, 5).join(', ')}.` : 'Strong keyword alignment with the job description.',
       resumeText.length < 400 ? 'Expand your experience bullet points with measurable outcomes.' : 'Good resume length and detail.',
     ],
+  });
+});
+
+// 9B. PUBLIC LIVE JOBS (No auth required)
+app.get('/api/jobs', (req, res) => {
+  const db = readDb();
+  const companiesMap = new Map(
+    (db.companies || []).map((c) => [
+      c.id,
+      {
+        id: c.id,
+        name: c.name,
+        industry: c.industry || '',
+        logoUrl: c.logoUrl || c.logo || '',
+        verified: Boolean(c.verified || c.isVerified || c.verificationStatus === 'Approved'),
+      },
+    ])
+  );
+
+  const jobs = (db.jobs || [])
+    .filter((j) => !j.status || ['Active', 'Open', 'Published'].includes(j.status))
+    .map((j) => {
+      const comp = companiesMap.get(j.companyId) || null;
+      return {
+        ...j,
+        companyLogo: j.companyLogo || comp?.logoUrl || '',
+        industry: j.industry || comp?.industry || '',
+        companyVerified: Boolean(comp?.verified),
+      };
+    });
+
+  res.json({ jobs, companies: Array.from(companiesMap.values()) });
+});
+
+app.get('/api/jobs/:jobId', (req, res) => {
+  const db = readDb();
+  const job = (db.jobs || []).find((j) => j.id === req.params.jobId);
+  if (!job) return res.status(404).json({ error: 'Job not found.' });
+  const comp = (db.companies || []).find((c) => c.id === job.companyId) || null;
+  const similarJobs = (db.jobs || [])
+    .filter(
+      (j) =>
+        j.id !== job.id &&
+        (!j.status || ['Active', 'Open', 'Published'].includes(j.status))
+    )
+    .slice(0, 6);
+  res.json({
+    job: {
+      ...job,
+      companyLogo: job.companyLogo || comp?.logoUrl || '',
+      industry: job.industry || comp?.industry || '',
+    },
+    company: comp
+      ? {
+          id: comp.id,
+          name: comp.name,
+          industry: comp.industry || '',
+          logoUrl: comp.logoUrl || comp.logo || '',
+          location: comp.location || comp.headquarters || '',
+          website: comp.website || '',
+          description: comp.description || '',
+          verified: Boolean(comp.verified || comp.isVerified || comp.verificationStatus === 'Approved'),
+        }
+      : null,
+    similarJobs,
   });
 });
 

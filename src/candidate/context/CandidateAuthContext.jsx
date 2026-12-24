@@ -93,6 +93,16 @@ export function CandidateAuthProvider({ children }) {
     return data.candidate;
   };
 
+  const googleLogin = async (credential) => {
+    const data = await apiFetch('/api/candidate/google-auth', {
+      method: 'POST',
+      body: JSON.stringify({ credential }),
+    });
+    saveToken(data.token, true);
+    setCandidate(data.candidate);
+    return data.candidate;
+  };
+
   const completeVerificationLogin = useCallback((newToken, cand) => {
     saveToken(newToken, true);
     setCandidate(cand);
@@ -112,6 +122,7 @@ export function CandidateAuthProvider({ children }) {
         loading,
         isAuthenticated: Boolean(token && candidate),
         login,
+        googleLogin,
         logout,
         refreshCandidate,
         completeVerificationLogin,
