@@ -46,14 +46,19 @@ export const EXPERIENCE_OPTIONS = [
 ];
 
 function useOutsideClose(ref, onClose) {
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  });
+
   useEffect(() => {
     const handleClick = (e) => {
       if (ref.current && !ref.current.contains(e.target)) {
-        onClose();
+        onCloseRef.current();
       }
     };
     const handleKey = (e) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') onCloseRef.current();
     };
     document.addEventListener('mousedown', handleClick);
     document.addEventListener('keydown', handleKey);
@@ -61,7 +66,7 @@ function useOutsideClose(ref, onClose) {
       document.removeEventListener('mousedown', handleClick);
       document.removeEventListener('keydown', handleKey);
     };
-  }, [ref, onClose]);
+  }, [ref]);
 }
 
 const MENU_STYLE = {
@@ -99,8 +104,12 @@ export function LocationDropdown({
   className = '',
 }) {
   const [open, setOpen] = useState(false);
+  const [activeIdx, setActiveIdx] = useState(-1);
   const wrapRef = useRef(null);
-  useOutsideClose(wrapRef, () => setOpen(false));
+  useOutsideClose(wrapRef, () => {
+    setOpen(false);
+    setActiveIdx(-1);
+  });
 
   const q = String(value || '').trim().toLowerCase();
 
@@ -114,9 +123,31 @@ export function LocationDropdown({
     [q]
   );
 
+  const allVisible = useMemo(() => [...filteredTop, ...filteredOther], [filteredTop, filteredOther]);
+
   const handleSelect = (loc) => {
     onChange(loc);
     setOpen(false);
+    setActiveIdx(-1);
+  };
+
+  const handleInputKeyDown = (e) => {
+    if (!open && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+      setOpen(true);
+      setActiveIdx(0);
+      return;
+    }
+    if (!allVisible.length) return;
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setActiveIdx((prev) => (prev + 1) % allVisible.length);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setActiveIdx((prev) => (prev <= 0 ? allVisible.length - 1 : prev - 1));
+    } else if (e.key === 'Enter' && open && activeIdx >= 0 && allVisible[activeIdx]) {
+      e.preventDefault();
+      handleSelect(allVisible[activeIdx]);
+    }
   };
 
   return (
@@ -140,7 +171,9 @@ export function LocationDropdown({
         onChange={(e) => {
           onChange(e.target.value);
           setOpen(true);
+          setActiveIdx(-1);
         }}
+        onKeyDown={handleInputKeyDown}
         placeholder={placeholder}
         aria-label={placeholder}
         autoComplete="off"

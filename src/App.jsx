@@ -637,7 +637,7 @@ export default function App() {
             <div>
               <h3 className="footer-col-title">Employers</h3>
               <ul className="footer-col-links">
-                {[{ label: 'Employer Login', to: '/company/login' }, { label: 'Recruiter India', to: '/recruiter-india' }, { label: 'Post a Job', to: '/company/jobs' }, { label: 'Pricing', to: '/pricing' }].map((link) => (
+                {[{ label: 'Employer Login', to: '/company/login' }, { label: 'Recruiter India', to: '/recruiter-india' }, { label: 'Post a Job', to: '/company/jobs' }, { label: 'Hiring Plans', to: '/recruiter-india' }].map((link) => (
                   <li key={link.label}><button type="button" className="footer-link-btn" onClick={() => navigate(link.to)}>{link.label}</button></li>
                 ))}
               </ul>
@@ -673,8 +673,8 @@ export default function App() {
               <span>&copy; {new Date().getFullYear()} JobNest. All rights reserved.</span>
             </div>
             <div className="footer-legal-links">
-              <button type="button" className="footer-link-btn" onClick={() => navigate('/privacy')}>Privacy Policy</button>
-              <button type="button" className="footer-link-btn" onClick={() => navigate('/terms')}>Terms of Use</button>
+              <button type="button" className="footer-link-btn" onClick={() => navigate('/legal/privacy')}>Privacy Policy</button>
+              <button type="button" className="footer-link-btn" onClick={() => navigate('/legal/terms')}>Terms of Use</button>
               <button type="button" className="footer-link-btn" onClick={() => navigate('/fraud-alert')}>Fraud Alert</button>
             </div>
           </div>

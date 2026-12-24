@@ -243,7 +243,7 @@ export default function SuperAdminDashboard() {
       </div>
 
       {/* 4 Advanced Analytics Sections */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 16 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: 16 }}>
         <div className="cp-card">
           <h3 style={{ fontSize: 15, fontWeight: 700, marginBottom: 8, color: 'var(--cp-primary)' }}>Candidate Analytics</h3>
           <MetricRow label="Total Registered" value={cand.total} />

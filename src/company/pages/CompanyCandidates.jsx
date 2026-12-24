@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   Activity,
   Archive,
@@ -57,6 +58,7 @@ const STATUS_BADGE = {
 
 export default function CompanyCandidates() {
   const { apiFetch, user } = useCompanyAuth();
+  const [searchParams] = useSearchParams();
 
   const [candidates, setCandidates] = useState([]);
   const [total, setTotal] = useState(0);
@@ -71,23 +73,23 @@ export default function CompanyCandidates() {
 
   // View & Filters
   const [viewMode, setViewMode] = useState('table');
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(searchParams.get('search') || '');
   const [statusFilter, setStatusFilter] = useState('All');
   const [sourceFilter, setSourceFilter] = useState('All');
-  const [minExp, setMinExp] = useState('');
+  const [minExp, setMinExp] = useState(searchParams.get('minExp') || '');
   const [maxExp, setMaxExp] = useState('');
   const [sortBy, setSortBy] = useState('newest');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
 
   // Advanced Sourcing Filters
-  const [sourcingOpen, setSourcingOpen] = useState(false);
+  const [sourcingOpen, setSourcingOpen] = useState(Boolean(searchParams.get('location')));
   const [jdText, setJdText] = useState('');
   const [appliedJd, setAppliedJd] = useState('');
   const [jdInsights, setJdInsights] = useState(null);
   const [mustHaveSkills, setMustHaveSkills] = useState('');
   const [niceToHaveSkills, setNiceToHaveSkills] = useState('');
-  const [locationFilter, setLocationFilter] = useState('');
+  const [locationFilter, setLocationFilter] = useState(searchParams.get('location') || '');
   const [noticePeriod, setNoticePeriod] = useState('All');
   const [recencyDays, setRecencyDays] = useState('');
   const [recencyField, setRecencyField] = useState('lastActiveAt');
@@ -605,15 +607,13 @@ export default function CompanyCandidates() {
                     />
                   </th>
                   <th>Candidate</th>
-                  <th>Email</th>
-                  <th>Phone</th>
+                  <th>Contact</th>
                   <th>Title</th>
                   <th>Exp</th>
                   <th>Location</th>
                   <th>Skills</th>
                   <th>Applied Job</th>
                   <th>Status</th>
-                  <th>Last Activity</th>
                   <th>Actions</th>
                 </tr>
               </thead>
@@ -640,19 +640,20 @@ export default function CompanyCandidates() {
                         )}
                       </div>
                     </td>
-                    <td>{c.email || '—'}</td>
-                    <td>{c.phone || '—'}</td>
+                    <td style={{ fontSize: 12.5 }}>
+                      <div>{c.email || '—'}</div>
+                      <div style={{ color: 'var(--cp-text-muted)', fontSize: 11.5 }}>{c.phone || '—'}</div>
+                    </td>
                     <td>{c.currentDesignation || 'Candidate'}</td>
                     <td>{c.totalExperience || 0}y</td>
                     <td>{c.location || '—'}</td>
                     <td>
-                      <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', maxWidth: 180 }}>
+                      <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', maxWidth: 160 }}>
                         {(c.skills || []).slice(0, 3).map((s) => <span key={s} className="cp-badge cp-badge-neutral">{s}</span>)}
                       </div>
                     </td>
                     <td>{c.appliedJob || '—'}</td>
                     <td><span className={`cp-badge ${STATUS_BADGE[c.status] || 'cp-badge-neutral'}`}>{c.status || 'New'}</span></td>
-                    <td>{c.lastActivity ? new Date(c.lastActivity).toLocaleDateString() : '—'}</td>
                     <td>
                       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                         {c.isGlobal && c.isUnlocked === false && (
@@ -720,7 +721,7 @@ export default function CompanyCandidates() {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 14, fontSize: 13, color: 'var(--cp-text-muted)' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <span>Showing {candidates.length} of {total} candidates</span>
-            <select className="cp-select" style={{ width: 80, height: 30 }} value={pageSize} onChange={(e) => { setPageSize(Number(e.target.value)); setPage(1); }}>
+            <select className="cp-select" style={{ width: 104, height: 30 }} value={pageSize} onChange={(e) => { setPageSize(Number(e.target.value)); setPage(1); }}>
               {[10, 20, 50].map((n) => <option key={n} value={n}>{n} / pg</option>)}
             </select>
           </div>

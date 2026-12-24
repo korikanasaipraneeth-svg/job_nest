@@ -336,23 +336,20 @@ export default function CompanyApplications() {
                   />
                 </th>
                 <th>Candidate</th>
-                <th>Email</th>
                 <th>Job Title</th>
                 <th>Department</th>
                 <th>Exp</th>
-                <th>Applied Date</th>
+                <th>Applied</th>
                 <th>Resume</th>
-                <th>Score</th>
                 <th>Status</th>
-                <th>Recruiter</th>
                 <th>Actions</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
-                <tr><td colSpan={12} style={{ textAlign: 'center', padding: 32, color: 'var(--cp-text-muted)' }}>Loading applications...</td></tr>
+                <tr><td colSpan={9} style={{ textAlign: 'center', padding: 32, color: 'var(--cp-text-muted)' }}>Loading applications...</td></tr>
               ) : pagedApps.length === 0 ? (
-                <tr><td colSpan={12} style={{ textAlign: 'center', padding: 36, color: 'var(--cp-text-muted)' }}>No applications match your filters.</td></tr>
+                <tr><td colSpan={9} style={{ textAlign: 'center', padding: 36, color: 'var(--cp-text-muted)' }}>No applications match your filters.</td></tr>
               ) : (
                 pagedApps.map((a) => (
                   <tr key={a.id}>
@@ -363,13 +360,13 @@ export default function CompanyApplications() {
                         onChange={() => setSelectedIds((p) => (p.includes(a.id) ? p.filter((x) => x !== a.id) : [...p, a.id]))}
                       />
                     </td>
-                    <td style={{ fontWeight: 700, cursor: 'pointer', color: 'var(--cp-primary)' }} onClick={() => { setActiveApp(a); setScreenForm(a.screening || { rating: 4, score: '', strengths: '', improvements: '', decision: 'Shortlisted', notes: '' }); }}>
-                      {a.candidateName}
+                    <td style={{ cursor: 'pointer' }} onClick={() => { setActiveApp(a); setScreenForm(a.screening || { rating: 4, score: '', strengths: '', improvements: '', decision: 'Shortlisted', notes: '' }); }}>
+                      <div style={{ fontWeight: 700, color: 'var(--cp-primary)' }}>{a.candidateName}</div>
+                      <div style={{ fontSize: 11.5, color: 'var(--cp-text-muted)' }}>{a.candidateEmail || '—'}</div>
                     </td>
-                    <td>{a.candidateEmail || '—'}</td>
                     <td style={{ fontWeight: 600 }}>{a.jobTitle}</td>
                     <td>{a.department}</td>
-                    <td>{a.experience}y</td>
+                    <td>{a.experience ? (String(a.experience).toLowerCase().includes('year') || String(a.experience).toLowerCase().includes('yr') ? a.experience : `${a.experience} yrs`) : '—'}</td>
                     <td>{a.appliedAt ? new Date(a.appliedAt).toLocaleDateString() : '—'}</td>
                     <td>
                       {a.resumeUrl ? (
@@ -380,7 +377,6 @@ export default function CompanyApplications() {
                         <span style={{ color: 'var(--cp-text-muted)', fontSize: 12 }}>None</span>
                       )}
                     </td>
-                    <td>{a.screeningScore !== null && a.screeningScore !== undefined ? <strong>{a.screeningScore}%</strong> : '—'}</td>
                     <td>
                       <select
                         className="cp-select"
@@ -391,7 +387,6 @@ export default function CompanyApplications() {
                         {STAGES.map((s) => <option key={s} value={s}>{s}</option>)}
                       </select>
                     </td>
-                    <td>{a.assignedRecruiter || '—'}</td>
                     <td>
                       <button
                         type="button"
@@ -415,7 +410,7 @@ export default function CompanyApplications() {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 14, fontSize: 13, color: 'var(--cp-text-muted)' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <span>Showing {pagedApps.length} of {applications.length} applications</span>
-            <select className="cp-select" style={{ width: 80, height: 30 }} value={pageSize} onChange={(e) => { setPageSize(Number(e.target.value)); setPage(1); }}>
+            <select className="cp-select" style={{ width: 104, height: 30 }} value={pageSize} onChange={(e) => { setPageSize(Number(e.target.value)); setPage(1); }}>
               {[10, 20, 50].map((n) => <option key={n} value={n}>{n} / pg</option>)}
             </select>
           </div>

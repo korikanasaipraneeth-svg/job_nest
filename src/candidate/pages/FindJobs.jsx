@@ -78,7 +78,8 @@ export default function FindJobs() {
   const { apiFetch, candidate } = useCandidateAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const initialQuery = searchParams.get('q') || searchParams.get('loc') || '';
+  const initialQuery = searchParams.get('q') || '';
+  const initialLoc = searchParams.get('loc') || '';
   const initialExp = searchParams.get('exp') || 'All';
 
   const [jobs, setJobs] = useState([]);
@@ -89,10 +90,13 @@ export default function FindJobs() {
   const [error, setError] = useState('');
 
   // Top Tab Switcher
-  const [activeTab, setActiveTab] = useState(initialQuery || initialExp !== 'All' ? 'search' : 'recommended');
+  const [activeTab, setActiveTab] = useState(
+    initialQuery || initialLoc || initialExp !== 'All' ? 'search' : 'recommended'
+  );
 
   // Search & Filters
   const [query, setQuery] = useState(initialQuery);
+  const [locationQuery, setLocationQuery] = useState(initialLoc);
   const [workMode, setWorkMode] = useState('All');
   const [empType, setEmpType] = useState('All');
   const [expFilter, setExpFilter] = useState(initialExp);
@@ -188,6 +192,11 @@ export default function FindJobs() {
           j.company.toLowerCase().includes(q) ||
           j.location.toLowerCase().includes(q) ||
           (j.skills || []).some((s) => s.toLowerCase().includes(q));
+        const loc = locationQuery.trim().toLowerCase();
+        const matchesLoc =
+          !loc ||
+          String(j.location || '').toLowerCase().includes(loc) ||
+          String(j.workMode || '').toLowerCase().includes(loc);
         const matchesMode = workMode === 'All' || j.workMode === workMode;
         const matchesType = empType === 'All' || j.employmentType === empType;
         const matchesIndustry = industryFilter === 'All' || (j.industry || '') === industryFilter;
@@ -221,7 +230,7 @@ export default function FindJobs() {
           matchesFreshness = new Date(j.postedAt).getTime() >= cutoffMs;
         }
 
-        return matchesQ && matchesMode && matchesType && matchesIndustry && matchesExp && matchesSalary && matchesFreshness;
+        return matchesQ && matchesLoc && matchesMode && matchesType && matchesIndustry && matchesExp && matchesSalary && matchesFreshness;
       })
       .sort((a, b) => {
         if (sortBy === 'newest') {
@@ -229,7 +238,7 @@ export default function FindJobs() {
         }
         return (b.matchScore || 0) - (a.matchScore || 0);
       });
-  }, [enrichedAll, activeTab, query, workMode, empType, expFilter, minSalaryLpa, industryFilter, freshnessDays, sortBy, nowMs]);
+  }, [enrichedAll, activeTab, query, locationQuery, workMode, empType, expFilter, minSalaryLpa, industryFilter, freshnessDays, sortBy, nowMs]);
 
   const totalPages = Math.max(1, Math.ceil(filteredJobs.length / PAGE_SIZE));
   const safePage = Math.min(currentPage, totalPages);
@@ -360,6 +369,7 @@ export default function FindJobs() {
 
   const clearFilters = () => {
     setQuery('');
+    setLocationQuery('');
     setWorkMode('All');
     setEmpType('All');
     setExpFilter('All');
@@ -378,6 +388,7 @@ export default function FindJobs() {
 
   const hasActiveFilters =
     Boolean(query) ||
+    Boolean(locationQuery) ||
     workMode !== 'All' ||
     empType !== 'All' ||
     expFilter !== 'All' ||
@@ -504,6 +515,21 @@ export default function FindJobs() {
               value={query}
               onChange={(e) => {
                 setQuery(e.target.value);
+                if (e.target.value.trim()) setActiveTab('search');
+              }}
+            />
+          </div>
+
+          <div>
+            <label className="cp-label" style={{ fontSize: 11.5, marginBottom: 3 }}>Location</label>
+            <input
+              className="cp-input"
+              style={{ height: 34, fontSize: 12.5 }}
+              placeholder="City or Remote..."
+              value={locationQuery}
+              onChange={(e) => {
+                setLocationQuery(e.target.value);
+                setCurrentPage(1);
                 if (e.target.value.trim()) setActiveTab('search');
               }}
             />

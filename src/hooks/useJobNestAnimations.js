@@ -59,16 +59,18 @@ export function useJobNestAnimations() {
 
     // 3. GSAP Context for clean React 19 cleanup
     const ctx = gsap.context(() => {
-      // Hero entrance timeline
+      const has = (sel) => document.querySelectorAll(sel).length > 0;
+
+      // Hero entrance timeline (only animate elements currently mounted)
       const heroTl = gsap.timeline({ defaults: { ease: 'power3.out' }, delay: 0.25 });
-      heroTl
-        .from('.hero-badge', { y: 18, opacity: 0, duration: 0.55 })
-        .from('.hero-title', { y: 24, opacity: 0, duration: 0.65 }, '-=0.35')
-        .from('.hero-description', { y: 18, opacity: 0, duration: 0.55 }, '-=0.4')
-        .from('.search-bar', { y: 20, opacity: 0, scale: 0.98, duration: 0.6 }, '-=0.35')
-        .from('.popular-searches', { y: 14, opacity: 0, duration: 0.5 }, '-=0.35')
-        .from('.hero-person-img', { y: 28, opacity: 0, scale: 0.96, duration: 0.75 }, '-=0.55')
-        .from(
+      if (has('.hero-badge')) heroTl.from('.hero-badge', { y: 18, opacity: 0, duration: 0.55 });
+      if (has('.hero-title')) heroTl.from('.hero-title', { y: 24, opacity: 0, duration: 0.65 }, '-=0.35');
+      if (has('.hero-description')) heroTl.from('.hero-description', { y: 18, opacity: 0, duration: 0.55 }, '-=0.4');
+      if (has('.search-bar')) heroTl.from('.search-bar', { y: 20, opacity: 0, scale: 0.98, duration: 0.6 }, '-=0.35');
+      if (has('.popular-searches')) heroTl.from('.popular-searches', { y: 14, opacity: 0, duration: 0.5 }, '-=0.35');
+      if (has('.hero-person-img')) heroTl.from('.hero-person-img', { y: 28, opacity: 0, scale: 0.96, duration: 0.75 }, '-=0.55');
+      if (has('.float-card')) {
+        heroTl.from(
           '.float-card',
           {
             y: 20,
@@ -79,174 +81,203 @@ export function useJobNestAnimations() {
           },
           '-=0.45'
         );
+      }
 
-      // Gentle continuous float on hero floating badges
-      gsap.to('.float-card-opportunity', {
-        y: -8,
-        duration: 2.8,
-        repeat: -1,
-        yoyo: true,
-        ease: 'sine.inOut',
-      });
-      gsap.to('.float-card-submitted', {
-        y: 7,
-        duration: 3.2,
-        repeat: -1,
-        yoyo: true,
-        ease: 'sine.inOut',
-        delay: 0.4,
-      });
-      gsap.to('.float-card-career', {
-        y: -6,
-        duration: 3.0,
-        repeat: -1,
-        yoyo: true,
-        ease: 'sine.inOut',
-        delay: 0.8,
-      });
+      // Gentle continuous float on hero floating badges (if present)
+      if (has('.float-card-opportunity')) {
+        gsap.to('.float-card-opportunity', {
+          y: -8,
+          duration: 2.8,
+          repeat: -1,
+          yoyo: true,
+          ease: 'sine.inOut',
+        });
+      }
+      if (has('.float-card-submitted')) {
+        gsap.to('.float-card-submitted', {
+          y: 7,
+          duration: 3.2,
+          repeat: -1,
+          yoyo: true,
+          ease: 'sine.inOut',
+          delay: 0.4,
+        });
+      }
+      if (has('.float-card-career')) {
+        gsap.to('.float-card-career', {
+          y: -6,
+          duration: 3.0,
+          repeat: -1,
+          yoyo: true,
+          ease: 'sine.inOut',
+          delay: 0.8,
+        });
+      }
 
       // Trusted companies bar reveal
-      gsap.from('.trusted-section', {
-        y: 28,
-        opacity: 0,
-        duration: 0.7,
-        ease: 'power3.out',
-        scrollTrigger: {
-          trigger: '.trusted-section',
-          start: 'top 88%',
-          once: true,
-        },
-      });
+      if (has('.trusted-section')) {
+        gsap.from('.trusted-section', {
+          y: 28,
+          opacity: 0,
+          duration: 0.7,
+          ease: 'power3.out',
+          scrollTrigger: {
+            trigger: '.trusted-section',
+            start: 'top 88%',
+            once: true,
+          },
+        });
+      }
 
       // Choose Your Path cards
-      gsap.from('.path-header', {
-        y: 24,
-        opacity: 0,
-        duration: 0.65,
-        ease: 'power3.out',
-        scrollTrigger: {
-          trigger: '.path-section',
-          start: 'top 85%',
-          once: true,
-        },
-      });
+      if (has('.path-header')) {
+        gsap.from('.path-header', {
+          y: 24,
+          opacity: 0,
+          duration: 0.65,
+          ease: 'power3.out',
+          scrollTrigger: {
+            trigger: '.path-section',
+            start: 'top 85%',
+            once: true,
+          },
+        });
+      }
 
-      gsap.from('.path-card', {
-        y: 32,
-        opacity: 0,
-        duration: 0.7,
-        stagger: 0.15,
-        ease: 'power3.out',
-        scrollTrigger: {
-          trigger: '.path-cards-grid',
-          start: 'top 85%',
-          once: true,
-        },
-      });
+      if (has('.path-card')) {
+        gsap.from('.path-card', {
+          y: 32,
+          opacity: 0,
+          duration: 0.7,
+          stagger: 0.15,
+          ease: 'power3.out',
+          scrollTrigger: {
+            trigger: '.path-cards-grid',
+            start: 'top 85%',
+            once: true,
+          },
+        });
+      }
 
       // Trending / Popular Searches section
-      gsap.from('.trending-intro', {
-        x: -24,
-        opacity: 0,
-        duration: 0.7,
-        ease: 'power3.out',
-        scrollTrigger: {
-          trigger: '.trending-section',
-          start: 'top 82%',
-          once: true,
-        },
-      });
+      if (has('.trending-intro')) {
+        gsap.from('.trending-intro', {
+          x: -24,
+          opacity: 0,
+          duration: 0.7,
+          ease: 'power3.out',
+          scrollTrigger: {
+            trigger: '.trending-section',
+            start: 'top 82%',
+            once: true,
+          },
+        });
+      }
 
-      gsap.from('.trending-card', {
-        y: 28,
-        opacity: 0,
-        duration: 0.65,
-        stagger: 0.1,
-        ease: 'power3.out',
-        scrollTrigger: {
-          trigger: '.trending-section',
-          start: 'top 80%',
-          once: true,
-        },
-      });
+      if (has('.trending-card')) {
+        gsap.from('.trending-card', {
+          y: 28,
+          opacity: 0,
+          duration: 0.65,
+          stagger: 0.1,
+          ease: 'power3.out',
+          scrollTrigger: {
+            trigger: '.trending-section',
+            start: 'top 80%',
+            once: true,
+          },
+        });
+      }
 
       // Why JobNest comparison
-      gsap.from('.why-header', {
-        y: 24,
-        opacity: 0,
-        duration: 0.65,
-        ease: 'power3.out',
-        scrollTrigger: {
-          trigger: '.why-section',
-          start: 'top 85%',
-          once: true,
-        },
-      });
+      if (has('.why-header')) {
+        gsap.from('.why-header', {
+          y: 24,
+          opacity: 0,
+          duration: 0.65,
+          ease: 'power3.out',
+          scrollTrigger: {
+            trigger: '.why-section',
+            start: 'top 85%',
+            once: true,
+          },
+        });
+      }
 
-      gsap.from('.why-col', {
-        y: 30,
-        opacity: 0,
-        duration: 0.7,
-        stagger: 0.18,
-        ease: 'power3.out',
-        scrollTrigger: {
-          trigger: '.why-comparison',
-          start: 'top 82%',
-          once: true,
-        },
-      });
+      if (has('.why-col')) {
+        gsap.from('.why-col', {
+          y: 30,
+          opacity: 0,
+          duration: 0.7,
+          stagger: 0.18,
+          ease: 'power3.out',
+          scrollTrigger: {
+            trigger: '.why-comparison',
+            start: 'top 82%',
+            once: true,
+          },
+        });
+      }
 
       // Mobile App Showcase
-      gsap.from('.app-content', {
-        x: -24,
-        opacity: 0,
-        duration: 0.7,
-        ease: 'power3.out',
-        scrollTrigger: {
-          trigger: '.app-section',
-          start: 'top 82%',
-          once: true,
-        },
-      });
+      if (has('.app-content')) {
+        gsap.from('.app-content', {
+          x: -24,
+          opacity: 0,
+          duration: 0.7,
+          ease: 'power3.out',
+          scrollTrigger: {
+            trigger: '.app-section',
+            start: 'top 82%',
+            once: true,
+          },
+        });
+      }
 
-      gsap.from('.app-mockup-wrap', {
-        y: 32,
-        opacity: 0,
-        scale: 0.96,
-        duration: 0.75,
-        ease: 'power3.out',
-        scrollTrigger: {
-          trigger: '.app-section',
-          start: 'top 82%',
-          once: true,
-        },
-      });
+      if (has('.app-mockup-wrap')) {
+        gsap.from('.app-mockup-wrap', {
+          y: 32,
+          opacity: 0,
+          scale: 0.96,
+          duration: 0.75,
+          ease: 'power3.out',
+          scrollTrigger: {
+            trigger: '.app-section',
+            start: 'top 82%',
+            once: true,
+          },
+        });
+      }
 
       // Tech Companies Bubbles
-      gsap.from('.tech-connect-section', {
-        y: 28,
-        opacity: 0,
-        duration: 0.7,
-        ease: 'power3.out',
-        scrollTrigger: {
-          trigger: '.tech-connect-section',
-          start: 'top 85%',
-          once: true,
-        },
-      });
+      if (has('.tech-connect-section')) {
+        gsap.from('.tech-connect-section', {
+          y: 28,
+          opacity: 0,
+          duration: 0.7,
+          ease: 'power3.out',
+          scrollTrigger: {
+            trigger: '.tech-connect-section',
+            start: 'top 85%',
+            once: true,
+          },
+        });
+      }
 
       // Explore Jobs Directory
-      gsap.from('.explore-section', {
-        y: 24,
-        opacity: 0,
-        duration: 0.65,
-        ease: 'power3.out',
-        scrollTrigger: {
-          trigger: '.explore-section',
-          start: 'top 86%',
-          once: true,
-        },
-      });
+      if (has('.explore-section')) {
+        gsap.from('.explore-section', {
+          y: 24,
+          opacity: 0,
+          duration: 0.65,
+          ease: 'power3.out',
+          scrollTrigger: {
+            trigger: '.explore-section',
+            start: 'top 86%',
+            once: true,
+          },
+        });
+      }
     });
 
     return () => {

@@ -1316,16 +1316,18 @@ export function createCompanyRouter({
     const sevenDaysMs = 7 * 24 * 60 * 60 * 1000;
 
     const enriched = companyJobs.map((j) => {
+      const status = j.status || 'Active';
       const jobApps = apps.filter((a) => a.jobId === j.id);
       const jobInterviews = interviews.filter((i) => i.jobId === j.id);
       const jobOffers = offers.filter((o) => o.jobId === j.id);
       const deadlineMs = j.applicationDeadline ? new Date(j.applicationDeadline).getTime() : null;
       const isExpiringSoon = Boolean(
-        deadlineMs && deadlineMs > now && deadlineMs - now <= sevenDaysMs && j.status === 'Active'
+        deadlineMs && deadlineMs > now && deadlineMs - now <= sevenDaysMs && status === 'Active'
       );
 
       return {
         ...j,
+        status,
         totalApplications: jobApps.length,
         newApplications: jobApps.filter((a) => !a.status || a.status === 'Applied' || a.status === 'New').length,
         shortlistedCount: jobApps.filter((a) => a.status === 'Shortlisted').length,

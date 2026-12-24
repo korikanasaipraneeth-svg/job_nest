@@ -269,7 +269,7 @@ export default function CompanyJobs() {
               <option key={s} value={s}>{s === 'All' ? 'All Statuses' : s}</option>
             ))}
           </select>
-          <select className="cp-select" style={{ width: 145 }} value={deptFilter} onChange={(e) => { setDeptFilter(e.target.value); setPage(1); }}>
+          <select className="cp-select" style={{ width: 170 }} value={deptFilter} onChange={(e) => { setDeptFilter(e.target.value); setPage(1); }}>
             {departments.map((d) => <option key={d} value={d}>{d === 'All' ? 'All Departments' : d}</option>)}
           </select>
           <select className="cp-select" style={{ width: 140 }} value={typeFilter} onChange={(e) => { setTypeFilter(e.target.value); setPage(1); }}>
@@ -418,7 +418,7 @@ export default function CompanyJobs() {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 16, fontSize: 13, color: 'var(--cp-text-muted)', flexWrap: 'wrap', gap: 10 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <span>Showing {pagedJobs.length} of {jobs.length} jobs</span>
-            <select className="cp-select" style={{ width: 80, height: 30 }} value={pageSize} onChange={(e) => { setPageSize(Number(e.target.value)); setPage(1); }}>
+            <select className="cp-select" style={{ width: 104, height: 30 }} value={pageSize} onChange={(e) => { setPageSize(Number(e.target.value)); setPage(1); }}>
               {[5, 10, 20, 50].map((n) => <option key={n} value={n}>{n} / pg</option>)}
             </select>
           </div>

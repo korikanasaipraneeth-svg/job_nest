@@ -26,7 +26,6 @@ const PRIMARY_NAV = [
 
 const MORE_NAV = [
   { to: '/candidate/companies', label: 'Companies' },
-  { to: '/candidate/career', label: 'Career Development' },
   { to: '/candidate/communication', label: 'Messages & Alerts' },
   { to: '/candidate/profile', label: 'My Profile' },
   { to: '/candidate/account', label: 'Account & Support' },
